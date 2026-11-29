@@ -12,18 +12,23 @@
 
 ## Benchmarks
 
-50k-job bursts, 20 workers, real HTTP scheduling (not in-process microbenchmarks):
+AWS `m6id` NVMe benchmarks — 5 bursts of 5,000 regular jobs (`300–750 ms` each, 25,000 total) across **40 workers** (`2 CPU / 4 GB` each, 30 slots per worker, real HTTP single-job scheduling, `0` lost / `0` duplicated):
 
-| Config                    | Scheduling throughput |
-|---------------------------|-----------------------|
-| RavenDB + NATS             | **23.8k jobs/sec**    |
-| RavenDB (single DB)*       | 6.5k jobs/sec         |
-| PostgreSQL                 | 6.1k jobs/sec         |
-| MySQL                      | 4.4k jobs/sec         |
+| Backend | Scheduling | End-to-End | Backend CPU |
+|---|---:|---:|---:|
+| **RavenDB Hybrid** (`T=NATS, E=RavenDB`) | **23.2k jobs/sec** | 618 jobs/sec | 212% DB + 35% NATS |
+| **RavenDB + NATS** (`T=NATS, E=NATS`) | **19.9k jobs/sec** | **630 jobs/sec** | 246% DB + 25% NATS |
+| **RavenDB** (single DB)\* | 7.2k jobs/sec | 612 jobs/sec | **203% DB** |
+| **PostgreSQL** (single DB) | 5.8k jobs/sec | 628 jobs/sec | 405% DB |
+| **MySQL** (single DB) | 1.1k jobs/sec | 447 jobs/sec | 527% DB |
 
-*RavenDB ran at half the CPU/memory of the other engines (a Community Edition license cap) and still led the field.
+*\*RavenDB Community Edition caps itself at 3 CPU cores (half the 6-CPU container limit given to PostgreSQL and MySQL) and still led single-DB burst scheduling. NATS JetStream works with any supported Master DB (PostgreSQL, MySQL, SQL Server, or RavenDB).*
 
-Full methodology, resource limits, and detailed results: [docs.jobmaster.hugoj0s3.dev/docs/benchmarks/results](https://docs.jobmaster.hugoj0s3.dev/docs/benchmarks/results).
+On steady paced traffic (10 workers, PostgreSQL), JobMaster schedules at **29.2k jobs/sec** (`12 ms` p50).
+
+- [Framework Comparison (JobMaster vs. TickerQ, Hangfire & Quartz.NET)](https://docs.jobmaster.hugoj0s3.dev/docs/benchmarks/frameworks-comparison)
+- [JobMaster Storage & NATS Comparison](https://docs.jobmaster.hugoj0s3.dev/docs/benchmarks/jobmaster-storage-comparison)
+- [Reproducible benchmark harness (`bg-scheduler-benchmark`)](https://github.com/hugoj0s3/bg-scheduler-benchmark)
 
 ---
 
