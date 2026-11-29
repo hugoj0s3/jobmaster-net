@@ -4,16 +4,6 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Folder Name="/misc/" />
-  <Folder Name="/misc/Benchmarks/">
-    <Project Path="misc/Benchmarks/JobMaster.Benchmarks.Common/JobMaster.Benchmarks.Common.csproj" />
-    <Project Path="misc/Benchmarks/JobMaster.Benchmarks.HangfireHost/JobMaster.Benchmarks.HangfireHost.csproj" />
-    <Project Path="misc/Benchmarks/JobMaster.Benchmarks.HangfireRunner/JobMaster.Benchmarks.HangfireRunner.csproj" />
-    <Project Path="misc/Benchmarks/JobMaster.Benchmarks.JobMasterHost/JobMaster.Benchmarks.JobMasterHost.csproj" />
-    <Project Path="misc/Benchmarks/JobMaster.Benchmarks.QuartzHost/JobMaster.Benchmarks.QuartzHost.csproj" />
-    <Project Path="misc/Benchmarks/JobMaster.Benchmarks.QuartzRunner/JobMaster.Benchmarks.QuartzRunner.csproj" />
-    <Project Path="misc/Benchmarks/JobMaster.Benchmarks.Runner/JobMaster.Benchmarks.Runner.csproj" />
-  </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/JobMaster.SampleWeb/JobMaster.SampleWeb.csproj" />
   </Folder>
