@@ -14,13 +14,13 @@
 
 AWS `m6id` NVMe benchmarks — 5 bursts of 5,000 regular jobs (`300–750 ms` each, 25,000 total) across **40 workers** (`2 CPU / 4 GB` each, 30 slots per worker, real HTTP single-job scheduling, `0` lost / `0` duplicated):
 
-| Backend | Scheduling | End-to-End | Backend CPU |
+| Backend | Scheduling | End-to-End | Backend CPU (used / limit) |
 |---|---:|---:|---:|
-| **RavenDB Hybrid** (`T=NATS, E=RavenDB`) | **23.2k jobs/sec** | 618 jobs/sec | 212% DB + 35% NATS |
-| **RavenDB + NATS** (`T=NATS, E=NATS`) | **19.9k jobs/sec** | **630 jobs/sec** | 246% DB + 25% NATS |
-| **RavenDB** (single DB)\* | 7.2k jobs/sec | 612 jobs/sec | **203% DB** |
-| **PostgreSQL** (single DB) | 5.8k jobs/sec | 628 jobs/sec | 405% DB |
-| **MySQL** (single DB) | 1.1k jobs/sec | 447 jobs/sec | 527% DB |
+| **RavenDB Hybrid** (`T=NATS, E=RavenDB`) | **23.2k jobs/sec** | 618 jobs/sec | DB 2.12 / 3 CPU (71%) + NATS 0.35 / 6 CPU (6%) |
+| **RavenDB + NATS** (`T=NATS, E=NATS`) | **19.9k jobs/sec** | **630 jobs/sec** | DB 2.46 / 3 CPU (82%) + NATS 0.25 / 6 CPU (4%) |
+| **RavenDB** (single DB)\* | 7.2k jobs/sec | 612 jobs/sec | **2.03 / 3 CPU (68%)** |
+| **PostgreSQL** (single DB) | 5.8k jobs/sec | 628 jobs/sec | 4.05 / 6 CPU (67%) |
+| **MySQL** (single DB) | 1.1k jobs/sec | 447 jobs/sec | 5.27 / 6 CPU (88%) |
 
 *\*RavenDB Community Edition caps itself at 3 CPU cores (half the 6-CPU container limit given to PostgreSQL and MySQL) and still led single-DB burst scheduling. NATS JetStream works with any supported Master DB (PostgreSQL, MySQL, SQL Server, or RavenDB).*
 
