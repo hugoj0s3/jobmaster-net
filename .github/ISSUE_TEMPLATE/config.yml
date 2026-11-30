@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://docs.jobmaster.hugoj0s3.dev
+    about: Read guides, architecture overview, and API documentation.
+  - name: Live Dashboard Sandbox
+    url: https://sandbox.jobmaster.hugoj0s3.dev/jm-dashboard/
+    about: Explore a preloaded multi-cluster JobMaster deployment in your browser.
+  - name: Benchmarks Repository
+    url: https://github.com/hugoj0s3/bg-scheduler-benchmark
+    about: Reproducible benchmarks comparing JobMaster, TickerQ, Hangfire, and Quartz.NET.

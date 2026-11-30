@@ -1,0 +1,77 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in JobMaster
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a bug! Please fill out the details below so we can reproduce it quickly.
+
+  - type: input
+    id: version
+    attributes:
+      label: JobMaster Version
+      placeholder: e.g. 0.0.12-alpha
+    validations:
+      required: true
+
+  - type: input
+    id: dotnet
+    attributes:
+      label: .NET Version & OS
+      placeholder: e.g. .NET 10 / Linux Docker
+    validations:
+      required: true
+
+  - type: dropdown
+    id: master_db
+    attributes:
+      label: Master Database Provider
+      options:
+        - PostgreSQL
+        - SQL Server
+        - MySQL
+        - RavenDB
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent_transport
+    attributes:
+      label: Agent Transport / Execution Provider
+      options:
+        - Standalone (same as Master DB)
+        - PostgreSQL
+        - SQL Server
+        - MySQL
+        - RavenDB
+        - NATS JetStream
+        - Hybrid (Transport != Execution)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the Bug
+      description: Clear and concise summary of what happened vs. what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal code snippet or cluster configuration to reproduce the issue.
+      render: csharp
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Stack Trace
+      description: Relevant exception details or logs (redact any connection strings or secrets).
+      render: text
