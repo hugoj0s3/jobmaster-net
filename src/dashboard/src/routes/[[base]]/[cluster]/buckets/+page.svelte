@@ -6,6 +6,10 @@
 	import type { components } from "$lib/api/schema";
 	import { BucketStatus } from "$lib/api/enums";
 	import Pager from "$lib/components/Pager.svelte";
+	import ViewToggle from "$lib/components/ViewToggle.svelte";
+	import { JobMasterConfigUtil } from "$lib/api/job-master-config-util";
+	import { ListViewPreference, type ListView } from "$lib/helper/list-view-preference";
+	let listView: ListView = ListViewPreference.initial("buckets");
 	import FilterDropdown from "$lib/components/filters/FilterDropdown.svelte";
 	import FilterDropdownMulti from "$lib/components/filters/FilterDropdownMulti.svelte";
 	import FilterContainer from "$lib/components/filters/FilterContainer.svelte";
@@ -279,7 +283,7 @@
 	});
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
 	<div class="mx-auto max-w-full px-6 py-6">
 			<h1 class="text-2xl font-semibold tracking-tight">Buckets</h1>
 
@@ -361,7 +365,7 @@
 
 		<!-- Table -->
 		<section class="mt-10">
-			<div class="flex items-center justify-between gap-4">
+			<div class="flex flex-wrap items-center justify-between gap-4">
 				{#key filterKey}
 				<div class="flex flex-wrap items-center gap-2">
 					<FilterDropdownMulti
@@ -409,7 +413,7 @@
 				</div>
 				{/key}
 
-				<div class="flex items-center gap-2">
+				<div class="flex flex-wrap items-center gap-2">
 					<FilterDropdown
 						label="Sort By"
 						options={[
@@ -431,9 +435,56 @@
 						showPageSize={true}
 					/>
 					<button class="btn btn-xs" on:click={refreshNow} disabled={isRefreshing}>Refresh</button>
+					<ViewToggle pageKey="buckets" bind:view={listView} />
 				</div>
 			</div>
 
+		{#if listView === "cards"}
+		<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+			{#each paginatedBuckets as r (r.id)}
+				<!-- The name link stretches over the whole card; the copy button sits above it. -->
+				<div class="card card-sm min-w-0 bg-base-200/60 border border-base-300/60 shadow hover:border-primary/40 transition-colors relative">
+					<div class="card-body gap-3">
+						<div class="flex items-start justify-between gap-2">
+							<div class="flex items-center gap-1 min-w-0">
+								<a href={JobMasterConfigUtil.resolveHref(`/buckets/${r.id}`, clusterId())} class="font-medium truncate after:absolute after:inset-0">{r.name}</a>
+								<button
+									class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100 relative z-10 shrink-0"
+									aria-label="Copy bucket id"
+									on:click|stopPropagation={() => copyFeedback.copy(r.id)}
+								>
+									{#if $copiedId === r.id}
+										<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+											<path d="M20 6 9 17l-5-5"/>
+										</svg>
+									{:else}
+										<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+											<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+											<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+										</svg>
+									{/if}
+								</button>
+							</div>
+							<span class={`badge badge-sm whitespace-nowrap ${badgeFor(r.status)}`}>{r.status}</span>
+						</div>
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+							<dt class="opacity-60">Agent Connection</dt>
+							<dd class="text-right truncate">{r.agentConnectionName}</dd>
+							<dt class="opacity-60">Worker Lane</dt>
+							<dd class="text-right truncate">{r.workerLane}</dd>
+							<dt class="opacity-60">Host</dt>
+							<dd class="text-right truncate">{r.hostDisplayName}</dd>
+							<dt class="opacity-60">Created At</dt>
+							<dd class="text-right whitespace-nowrap">{formatDate(r.createdAt)}</dd>
+						</dl>
+					</div>
+				</div>
+			{/each}
+		</div>
+		{#if paginatedBuckets.length === 0}
+			<div class="mt-4 py-10 text-center opacity-60">No buckets match your filters.</div>
+		{/if}
+		{:else}
 				<div class="mt-4 card bg-base-200/60 border border-base-300/60 shadow-lg">
 				<div class="overflow-x-auto">
 					<table class="table">
@@ -494,6 +545,7 @@
 					</table>
 				</div>
 			</div>
+		{/if}
 		</section>
 	</div>
 </div>

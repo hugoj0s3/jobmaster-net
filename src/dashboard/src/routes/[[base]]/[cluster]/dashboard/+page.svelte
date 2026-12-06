@@ -9,6 +9,10 @@
     import { SettingsStorage, type DashboardSettings } from "$lib/dashboard-settings-storage";
     import { createCopyFeedback } from "$lib/helper/clipboard-util";
     import { JobMasterConfigUtil } from "$lib/api/job-master-config-util";
+    import ViewToggle from "$lib/components/ViewToggle.svelte";
+    import { ListViewPreference, type ListView } from "$lib/helper/list-view-preference";
+
+    let recentJobsView: ListView = ListViewPreference.initial("dashboard-recent-jobs");
 
     const copyFeedback = createCopyFeedback();
     const copiedId = copyFeedback.copiedId;
@@ -427,7 +431,7 @@
     });
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
     <div class="mx-auto max-w-full px-6 py-6">
         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div class="flex items-center gap-3">
@@ -668,10 +672,56 @@
             <div class="mt-6">
                 <div class="card bg-base-200/60 border border-base-300/60 shadow-lg">
                     <div class="card-body">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2">
                             <div class="text-lg font-semibold">Recently Executed Jobs</div>
+                            <ViewToggle pageKey="dashboard-recent-jobs" bind:view={recentJobsView} />
                         </div>
 
+                        {#if recentJobsView === "cards"}
+                        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                            {#each recentlyExecutedJobs as j (j.jobId)}
+                                <!-- The job link stretches over the whole tile; the copy button sits above it. -->
+                                <div class="relative min-w-0 rounded-box border border-base-300/60 bg-base-100 p-4 hover:border-primary/40 transition-colors">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="flex items-center gap-1 min-w-0">
+                                            <a
+                                                href={JobMasterConfigUtil.resolveHref(`/jobs/${j.jobId}`, clusterId())}
+                                                class="font-medium truncate after:absolute after:inset-0"
+                                                title={j.jobId}
+                                            >{j.jobId}</a>
+                                            <button
+                                                class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100 relative z-10 shrink-0"
+                                                aria-label="Copy Job ID"
+                                                on:click={() => copyFeedback.copy(j.jobId)}
+                                            >
+                                                {#if $copiedId === j.jobId}
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                        <path d="M20 6 9 17l-5-5"/>
+                                                    </svg>
+                                                {:else}
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                                                    </svg>
+                                                {/if}
+                                            </button>
+                                        </div>
+                                        <span class={`badge badge-sm whitespace-nowrap ${JobStatusUtil.getBadgeClass(j.status)}`}>{j.status}</span>
+                                    </div>
+                                    <div class="mt-2 text-sm truncate">{j.definitionId}</div>
+                                    <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                                        <dt class="opacity-60">Finalized At</dt>
+                                        <dd class="text-right whitespace-nowrap opacity-80">{formatFinalizedAt(j.finalizedAt)}</dd>
+                                        <dt class="opacity-60">Duration</dt>
+                                        <dd class="text-right font-mono opacity-80">{j.durationText ?? "—"}</dd>
+                                    </dl>
+                                </div>
+                            {/each}
+                        </div>
+                        {#if recentlyExecutedJobs.length === 0}
+                            <div class="py-10 text-center text-sm opacity-60">No recently executed jobs found.</div>
+                        {/if}
+                        {:else}
                         <div class="mt-4 overflow-x-auto">
                             <table class="table">
                                 <thead>
@@ -728,6 +778,7 @@
                                 </tbody>
                             </table>
                         </div>
+                        {/if}
 
                     </div>
                 </div>

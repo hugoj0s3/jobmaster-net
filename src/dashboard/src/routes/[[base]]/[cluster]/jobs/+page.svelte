@@ -9,6 +9,8 @@
     import FilterContainer from "$lib/components/filters/FilterContainer.svelte";
     import FilterItem from "$lib/components/filters/FilterItem.svelte";
     import Pager from "$lib/components/Pager.svelte";
+    import ViewToggle from "$lib/components/ViewToggle.svelte";
+    import { ListViewPreference, type ListView } from "$lib/helper/list-view-preference";
     import { DateDisplayUtil } from "$lib/helper/date-display-util";
     import { JobStatusUtil, type JobStatusLabel } from "$lib/helper/job-status-util";
     import { PriorityUtil, type PriorityLabel } from "$lib/helper/priority-util";
@@ -141,6 +143,7 @@
     let isRefreshing = false;
 
     let jobs: Job[] = [];
+    let listView: ListView = ListViewPreference.initial("jobs");
     let jobsTotalCount = 0;
     let lastClusterId: string | null = null;
 
@@ -446,11 +449,11 @@
       (filterValues?.scheduledAt ? 1 : 0);
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
     <div class="mx-auto max-w-full px-6 py-6">
                 <h1 class="text-2xl font-semibold tracking-tight">Jobs</h1>
 
-        <div class="flex items-center justify-between gap-4 mt-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 mt-4">
             {#key filterKey}
             <div class="flex flex-wrap items-center gap-2">
                 <FilterDropdownMulti
@@ -507,7 +510,7 @@
             </div>
             {/key}
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <FilterDropdown
                     label="Sort By"
                     options={[
@@ -529,8 +532,134 @@
                     showPageSize={true}
                 />
                 <button class="btn btn-xs" on:click={refreshNow} disabled={isRefreshing}>Refresh</button>
+                <ViewToggle pageKey="jobs" bind:view={listView} />
             </div>
         </div>
+        <!-- Cells shared by the table and card views -->
+        <!-- withTooltip=false (cards): the ID is truncated there, and a tooltip wider than it would overflow the screen. -->
+        {#snippet jobIdCell(j: Job, withTooltip = true)}
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="min-w-0 {withTooltip ? 'tooltip' : ''}" data-tip={withTooltip ? j.jobId : undefined} title={withTooltip ? undefined : j.jobId}>
+                    <a
+                        class="link link-hover block truncate"
+                        href={JobMasterConfigUtil.resolveHref(`/jobs/${j.jobId}`, clusterId())}
+                        aria-label={`Open job ${j.jobId}`}
+                    >{j.jobId}</a>
+                </span>
+                <button
+                    class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100 shrink-0"
+                    aria-label="Copy Job ID"
+                    on:click|preventDefault|stopPropagation={() => copyFeedback.copy(j.jobId)}
+                >
+                    {#if $copiedId === j.jobId}
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 6 9 17l-5-5"/>
+                        </svg>
+                    {:else}
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                    {/if}
+                </button>
+            </div>
+        {/snippet}
+
+        {#snippet metadataCell(j: Job)}
+            {#if metadataPairs(j).length === 0}
+                <span class="opacity-60">—</span>
+            {:else}
+                <div class="flex flex-wrap gap-2">
+                    {#each metadataPairs(j) as [k, v] (k)}
+                        <span class="badge badge-ghost badge-sm">{k}={v}</span>
+                    {/each}
+                </div>
+            {/if}
+        {/snippet}
+
+        {#snippet statusBadge(j: Job)}
+            <span class={`badge badge-sm whitespace-nowrap ${statusBadgeClass(j.status)}`}>{j.status}</span>
+        {/snippet}
+
+        {#snippet priorityBadge(j: Job)}
+            <span class={`badge badge-sm whitespace-nowrap ${PriorityUtil.getBadgeClass(j.priority)}`}>{j.priority}</span>
+        {/snippet}
+
+        {#snippet attemptsCell(j: Job)}
+            {#if typeof j.maxNumberOfRetries === "number" && j.maxNumberOfRetries > 0}
+                <span class="font-mono">{j.numberOfFailures ?? 0}/{j.maxNumberOfRetries}</span>
+            {:else}
+                <span class="opacity-60">—</span>
+            {/if}
+        {/snippet}
+
+        <!-- tipClass: in cards the values are right-aligned, so their tooltips open to the left to stay on screen. -->
+        {#snippet dateCell(cell: { label: string; tooltip?: string }, tipClass = "tooltip")}
+            {#if cell.tooltip}
+                <span class={tipClass} data-tip={cell.tooltip}>{cell.label}</span>
+            {:else}
+                <span>{cell.label}</span>
+            {/if}
+        {/snippet}
+
+        {#snippet laneCell(j: Job, tipClass = "tooltip")}
+            {#if j.workerLane}
+                <span class={tipClass} data-tip={j.workerLane}>{j.workerLane}</span>
+            {:else}
+                <span class="opacity-60">—</span>
+            {/if}
+        {/snippet}
+
+        {#snippet bucketCell(j: Job)}
+            {#if j.bucketId}
+                <a
+                    class="link link-hover link-primary"
+                    href={JobMasterConfigUtil.resolveHref(`/buckets/${j.bucketId}`, clusterId())}
+                    title={j.bucketId}
+                >{j.bucketName ?? j.bucketId}</a>
+            {:else}
+                <span class="opacity-60">—</span>
+            {/if}
+        {/snippet}
+
+        {#if listView === "cards"}
+            {#if isRefreshing && jobs.length === 0}
+                <div class="mt-4 text-center py-8">
+                    <span class="loading loading-spinner loading-md"></span>
+                    <p class="mt-2 opacity-60">Loading jobs...</p>
+                </div>
+            {:else if jobs.length === 0}
+                <div class="mt-4 text-center py-8 opacity-60">No jobs found</div>
+            {:else}
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                    {#each jobs as j (j.jobId)}
+                        <div class="card card-sm min-w-0 bg-base-200/60 border border-base-300/60 shadow">
+                            <div class="card-body gap-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0 font-medium">{@render jobIdCell(j, false)}</div>
+                                    {@render statusBadge(j)}
+                                </div>
+                                <div class="flex items-center justify-between gap-2 text-sm">
+                                    <span class="truncate">{j.definitionId}</span>
+                                    {@render priorityBadge(j)}
+                                </div>
+                                <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                                    <dt class="opacity-60">Failure Attempts</dt><dd class="text-right">{@render attemptsCell(j)}</dd>
+                                    <dt class="opacity-60">Scheduled</dt><dd class="text-right">{@render dateCell(formatDateCell(j.scheduledAt), "tooltip tooltip-left")}</dd>
+                                    <dt class="opacity-60">Next Run</dt><dd class="text-right">{@render dateCell(formatDateCell(j.nextPlanExecutionAt, j.status, true), "tooltip tooltip-left")}</dd>
+                                    <dt class="opacity-60">Finish</dt><dd class="text-right">{@render dateCell(formatDateCell(j.completedAt), "tooltip tooltip-left")}</dd>
+                                    <dt class="opacity-60">Worker Lane</dt><dd class="text-right truncate">{@render laneCell(j, "tooltip tooltip-left")}</dd>
+                                    <dt class="opacity-60">Bucket</dt><dd class="text-right truncate">{@render bucketCell(j)}</dd>
+                                </dl>
+                                {#if metadataPairs(j).length > 0}
+                                    {@render metadataCell(j)}
+                                {/if}
+                            </div>
+                        </div>
+                    {/each}
+                </div>
+            {/if}
+        {:else}
         <div class="mt-4 card bg-base-200/60 border border-base-300/60 shadow-lg">
             <div class="overflow-x-auto">
                 <table class="table">
@@ -567,127 +696,24 @@
                     {:else}
                     {#each jobs as j (j.jobId)}
                         <tr class="hover cursor-pointer">
-													<td class="font-medium">
-														<div class="flex items-center gap-2">
-															<span class="tooltip tooltip-bottom" data-tip={j.jobId}>
-																	<a
-																		class="link link-hover"
-																		href={JobMasterConfigUtil.resolveHref(`/jobs/${j.jobId}`, clusterId())}
-																		aria-label={`Open job ${j.jobId}`}
-																	>
-																			{j.jobId}
-																	</a>
-															</span>
-
-															<button
-																class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100"
-																aria-label="Copy Job ID"
-																on:click|preventDefault|stopPropagation={() => copyFeedback.copy(j.jobId)}
-															>
-																{#if $copiedId === j.jobId}
-																	<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-																		<path d="M20 6 9 17l-5-5"/>
-																	</svg>
-																{:else}
-																	<svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-																		<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-																		<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-																	</svg>
-																{/if}
-															</button>
-														</div>
-													</td>
-
+                            <td class="font-medium">{@render jobIdCell(j)}</td>
                             <td>{j.definitionId}</td>
-
-                            <td>
-                                {#if metadataPairs(j).length === 0}
-                                    <span class="opacity-60">—</span>
-                                {:else}
-                                    <div class="flex flex-wrap gap-2">
-                                        {#each metadataPairs(j) as [k, v] (k)}
-                                            <span class="badge badge-ghost badge-sm">{k}={v}</span>
-                                        {/each}
-                                    </div>
-                                {/if}
-                            </td>
-
-                            <td>
-                                <span class={`badge badge-sm whitespace-nowrap ${statusBadgeClass(j.status)}`}>
-                                    {j.status}
-                                </span>
-                            </td>
-
-                            <td>
-                                {#if typeof j.maxNumberOfRetries === "number" && j.maxNumberOfRetries > 0}
-                                    <span class="font-mono">{j.numberOfFailures ?? 0}/{j.maxNumberOfRetries}</span>
-                                {:else}
-                                    <span class="opacity-60">—</span>
-                                {/if}
-                            </td>
-
-                            <td>
-                                <span class={`badge badge-sm whitespace-nowrap ${PriorityUtil.getBadgeClass(j.priority)}`}>
-                                    {j.priority}
-                                </span>
-                            </td>
-
-                            <td>
-                                {#if formatDateCell(j.scheduledAt).tooltip}
-                                    <span class="tooltip tooltip-bottom" data-tip={formatDateCell(j.scheduledAt).tooltip}>
-                                        {formatDateCell(j.scheduledAt).label}
-                                    </span>
-                                {:else}
-                                    <span>{formatDateCell(j.scheduledAt).label}</span>
-                                {/if}
-                            </td>
-
-                            <td>
-                                {#if formatDateCell(j.nextPlanExecutionAt, j.status, true).tooltip}
-                                    <span class="tooltip tooltip-bottom" data-tip={formatDateCell(j.nextPlanExecutionAt, j.status, true).tooltip}>
-                                        {formatDateCell(j.nextPlanExecutionAt, j.status, true).label}
-                                    </span>
-                                {:else}
-                                    <span>{formatDateCell(j.nextPlanExecutionAt, j.status, true).label}</span>
-                                {/if}
-                            </td>
-
-                            <td>
-                                {#if formatDateCell(j.completedAt).tooltip}
-                                    <span class="tooltip tooltip-bottom" data-tip={formatDateCell(j.completedAt).tooltip}>
-                                        {formatDateCell(j.completedAt).label}
-                                    </span>
-                                {:else}
-                                    <span>{formatDateCell(j.completedAt).label}</span>
-                                {/if}
-                            </td>
-                            
-                            <td>
-                                {#if j.workerLane}
-                                    <span class="tooltip tooltip-bottom" data-tip={j.workerLane}>{j.workerLane}</span>
-                                {:else}
-                                    <span class="opacity-60">—</span>
-                                {/if}
-                            </td>
-
-                            <td>
-                                {#if j.bucketId}
-                                    <a
-                                        class="link link-hover link-primary"
-                                        href={JobMasterConfigUtil.resolveHref(`/buckets/${j.bucketId}`, clusterId())}
-                                        title={j.bucketId}
-                                    >{j.bucketName ?? j.bucketId}</a>
-                                {:else}
-                                    <span class="opacity-60">—</span>
-                                {/if}
-                            </td>
+                            <td>{@render metadataCell(j)}</td>
+                            <td>{@render statusBadge(j)}</td>
+                            <td>{@render attemptsCell(j)}</td>
+                            <td>{@render priorityBadge(j)}</td>
+                            <td class="whitespace-nowrap">{@render dateCell(formatDateCell(j.scheduledAt))}</td>
+                            <td class="whitespace-nowrap">{@render dateCell(formatDateCell(j.nextPlanExecutionAt, j.status, true))}</td>
+                            <td class="whitespace-nowrap">{@render dateCell(formatDateCell(j.completedAt))}</td>
+                            <td>{@render laneCell(j)}</td>
+                            <td>{@render bucketCell(j)}</td>
                         </tr>
                     {/each}
                     {/if}
                     </tbody>
                 </table>
-
             </div>
         </div>
+        {/if}
     </div>
 </div>

@@ -27,6 +27,13 @@
     let currentCluster = $state<any>(null);
     let currentTheme = $state<any>(null);
     let signedInAs = $state<string | null>(null);
+    let mobileNavOpen = $state(false);
+
+    // Close the mobile drawer whenever the route changes (back/forward, links outside the sidebar).
+    $effect(() => {
+        page.url.pathname;
+        mobileNavOpen = false;
+    });
 
     onMount(async () => {
         config = await JobMasterConfigUtil.loadConfig();
@@ -339,34 +346,98 @@
 {:else}
     {#if currentCluster}
         <div class="flex h-screen overflow-hidden bg-base-100 text-base-content">
-            <Sidebar/>
+            <Sidebar mobileOpen={mobileNavOpen} onClose={() => (mobileNavOpen = false)}/>
 
             <div class="flex-1 flex flex-col min-w-0">
-                <header class="h-14 border-b border-base-300 bg-base-100 flex items-center justify-center gap-3 px-4 shrink-0">
-                    <div class="dropdown dropdown-center">
+                <!-- Left: where you are (cluster, environment and its appearance). Right: account menu (signed-in user, logout). -->
+                <header class="h-14 border-b border-base-300 bg-base-100 flex items-center justify-between gap-2 px-2 md:pl-6 md:pr-8 shrink-0">
+                    <div class="flex items-center gap-1 min-w-0">
+                        <button
+                                type="button"
+                                class="btn btn-ghost btn-sm btn-square shrink-0 md:hidden"
+                                aria-label="Open menu"
+                                onclick={() => (mobileNavOpen = true)}
+                        >
+                            <i class="fa-solid fa-bars text-lg"></i>
+                        </button>
+
+                        <div class="dropdown min-w-0">
+                            <button
+                                    tabindex="0"
+                                    class="btn btn-ghost btn-sm h-10 px-3 flex items-center gap-2 border border-base-300 bg-base-100 hover:bg-base-200 max-w-full"
+                                    title="Cluster and appearance"
+                            >
+                                <span class="text-[13px] font-bold text-base-content truncate">{currentCluster?.id}</span>
+                                {#if currentCluster?.environmentName}
+                                    <span class="badge badge-primary badge-sm shrink-0">{currentCluster.environmentName}</span>
+                                {/if}
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 opacity-30 shrink-0" fill="none"
+                                     viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+
+                            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                            <ul
+                                    tabindex="0"
+                                    class="dropdown-content menu flex-nowrap p-2 shadow-2xl bg-base-200 rounded-box w-[min(28rem,calc(100vw-4rem))] mt-2 border border-base-300 z-[100] space-y-0.5 max-h-[32rem] overflow-y-auto"
+                            >
+                                <li class="menu-title text-[12px] font-black opacity-40">Cluster</li>
+                                <div class="grid grid-cols-2 gap-1 p-2">
+                                    {#each config.clusters as cluster}
+                                        <li>
+                                            <!-- For the currently active cluster, read currentTheme (a $state written by
+                                                 applyTheme on every selection) instead of re-reading resolveThemeId's
+                                                 sessionStorage lookup -- sessionStorage isn't a tracked reactive signal, so
+                                                 an expression that only calls resolveThemeId never re-runs when the theme
+                                                 changes, only on the next full reload. Every other cluster's card still
+                                                 uses resolveThemeId since its own stored theme hasn't changed. -->
+                                            <button
+                                                    data-theme={cluster.id === currentCluster?.id ? (currentTheme?.baseTheme ?? resolveThemeId(cluster.id, config)) : resolveThemeId(cluster.id, config)}
+                                                    style={previewRadiusStyle()}
+                                                    class="flex flex-col items-start py-1.5 w-full bg-base-100 text-base-content border border-base-300 {currentCluster?.id === cluster.id ? 'ring-2 ring-primary' : ''}"
+                                                    onclick={() => handleClusterChange(cluster.id)}
+                                            >
+                                                <span class="text-[12px] font-bold">{cluster.id}</span>
+                                                {#if cluster.environmentName}
+                                                    <span class="badge badge-primary badge-xs mt-0.5">{cluster.environmentName}</span>
+                                                {/if}
+                                            </button>
+                                        </li>
+                                    {/each}
+                                </div>
+
+                                <div class="divider my-0"></div>
+
+                                <li class="menu-title text-[12px] font-black opacity-40">Appearance</li>
+                                <div class="grid grid-cols-2 gap-1 p-2">
+                                    {#each config.themeConfigs.themes as theme}
+                                        <button
+                                                data-theme={theme.baseTheme}
+                                                style={previewRadiusStyle()}
+                                                class="btn btn-xs font-mono text-[12px] bg-base-100 text-base-content border-base-300 {currentTheme?.id === theme.id ? 'ring-2 ring-primary' : ''}"
+                                                onclick={() => applyTheme(theme.id, true)}
+                                        >
+                                            {theme.displayName}
+                                        </button>
+                                    {/each}
+                                </div>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="dropdown dropdown-end shrink-0">
                         <button
                                 tabindex="0"
-                                class="btn btn-ghost btn-sm h-10 px-3 flex items-center gap-2.5 border border-base-300 bg-base-100 hover:bg-base-200"
+                                class="btn btn-ghost btn-sm h-10 px-2 sm:px-3 flex items-center gap-1.5 border border-base-300 bg-base-100 hover:bg-base-200"
+                                aria-label="Account"
+                                title={signedInAs ? `Signed in as ${signedInAs}` : "Account"}
                         >
+                            <i class="fa-regular fa-user opacity-60"></i>
                             {#if signedInAs}
-                                <div class="flex items-center gap-1.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                    </svg>
-                                    <span class="text-[12px] font-bold truncate max-w-[140px]">{signedInAs}</span>
-                                </div>
-                                <div class="h-6 w-px bg-base-300"></div>
+                                <span class="hidden sm:inline text-[12px] font-semibold truncate max-w-[14rem]">{signedInAs}</span>
                             {/if}
-
-                            <!-- Cluster info -->
-                            <div class="flex flex-col items-start leading-tight gap-0.5">
-                                <span class="text-[12px] font-bold text-base-content">{currentCluster?.id}</span>
-                                {#if currentCluster?.environmentName}
-                                    <span class="badge badge-primary badge-xs">{currentCluster.environmentName}</span>
-                                {/if}
-                            </div>
-
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 opacity-30 ml-1" fill="none"
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 opacity-30 shrink-0" fill="none"
                                  viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                             </svg>
@@ -375,69 +446,25 @@
                         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                         <ul
                                 tabindex="0"
-                                class="dropdown-content menu flex-nowrap p-2 shadow-2xl bg-base-200 rounded-box w-[28rem] mt-2 border border-base-300 z-[100] space-y-0.5 max-h-[32rem] overflow-y-auto"
+                                class="dropdown-content menu p-2 shadow-2xl bg-base-200 rounded-box w-[min(16rem,calc(100vw-1rem))] mt-2 border border-base-300 z-[100]"
                         >
-                            <li class="px-2 pt-1 pb-0.5 flex flex-row items-center justify-between pr-2 text-[11px] text-base-content/50">
-                                {#if signedInAs}
-                                    <span class="truncate">
-                                        Signed in as <span class="font-semibold text-base-content/70">{signedInAs}</span>
-                                    </span>
-                                {:else}
-                                    <span></span>
-                                {/if}
-                                <button
-                                        class="btn btn-ghost btn-xs text-error hover:bg-error/10 font-bold text-[11px] h-6 min-h-6 px-2"
-                                        onclick={logout}
-                                >
+                            {#if signedInAs}
+                                <li class="menu-title text-[11px] font-normal text-base-content/50 truncate">
+                                    <span class="truncate">Signed in as <span class="font-semibold text-base-content/80">{signedInAs}</span></span>
+                                </li>
+                            {/if}
+                            <li>
+                                <button type="button" class="text-error hover:bg-error/10 font-semibold" onclick={logout}>
+                                    <i class="fa-solid fa-right-from-bracket"></i>
                                     Logout
                                 </button>
                             </li>
-                            <li class="menu-title text-[12px] font-black opacity-40">Cluster</li>
-                            <div class="grid grid-cols-2 gap-1 p-2">
-                                {#each config.clusters as cluster}
-                                    <li>
-                                        <!-- For the currently active cluster, read currentTheme (a $state written by
-                                             applyTheme on every selection) instead of re-reading resolveThemeId's
-                                             sessionStorage lookup -- sessionStorage isn't a tracked reactive signal, so
-                                             an expression that only calls resolveThemeId never re-runs when the theme
-                                             changes, only on the next full reload. Every other cluster's card still
-                                             uses resolveThemeId since its own stored theme hasn't changed. -->
-                                        <button
-                                                data-theme={cluster.id === currentCluster?.id ? (currentTheme?.baseTheme ?? resolveThemeId(cluster.id, config)) : resolveThemeId(cluster.id, config)}
-                                                style={previewRadiusStyle()}
-                                                class="flex flex-col items-start py-1.5 w-full bg-base-100 text-base-content border border-base-300 {currentCluster?.id === cluster.id ? 'ring-2 ring-primary' : ''}"
-                                                onclick={() => handleClusterChange(cluster.id)}
-                                        >
-                                            <span class="text-[12px] font-bold">{cluster.id}</span>
-                                            {#if cluster.environmentName}
-                                                <span class="badge badge-primary badge-xs mt-0.5">{cluster.environmentName}</span>
-                                            {/if}
-                                        </button>
-                                    </li>
-                                {/each}
-                            </div>
-
-                            <div class="divider my-0"></div>
-
-                            <li class="menu-title text-[12px] font-black opacity-40">Appearance</li>
-                            <div class="grid grid-cols-2 gap-1 p-2">
-                                {#each config.themeConfigs.themes as theme}
-                                    <button
-                                            data-theme={theme.baseTheme}
-                                            style={previewRadiusStyle()}
-                                            class="btn btn-xs font-mono text-[12px] bg-base-100 text-base-content border-base-300 {currentTheme?.id === theme.id ? 'ring-2 ring-primary' : ''}"
-                                            onclick={() => applyTheme(theme.id, true)}
-                                    >
-                                        {theme.displayName}
-                                    </button>
-                                {/each}
-                            </div>
                         </ul>
                     </div>
                 </header>
 
-                <main class="flex-1 overflow-y-auto pr-2 pt-2 pb-8 bg-base-100">
-                    <div class="max-w-[1600px]">
+                <main class="flex-1 overflow-y-auto md:pr-2 pt-2 pb-8 bg-base-100">
+                    <div>
                         {@render children()}
                     </div>
                 </main>

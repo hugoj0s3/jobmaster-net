@@ -5,6 +5,8 @@
 	import { ApiClientUtil } from "$lib/api/api-client-util";
 	import type { components } from "$lib/api/schema";
 	import Pager from "$lib/components/Pager.svelte";
+	import ViewToggle from "$lib/components/ViewToggle.svelte";
+	import { ListViewPreference, type ListView } from "$lib/helper/list-view-preference";
 	import FilterDropdown from "$lib/components/filters/FilterDropdown.svelte";
 	import FilterDropdownMulti from "$lib/components/filters/FilterDropdownMulti.svelte";
 	import FilterContainer from "$lib/components/filters/FilterContainer.svelte";
@@ -35,6 +37,7 @@
 	};
 
 	let rows: HostRow[] = [];
+	let listView: ListView = ListViewPreference.initial("hosts");
 	let isRefreshing = false;
 	let activeFiltersCount = 0;
 
@@ -264,7 +267,7 @@
 	});
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
 	<div class="mx-auto max-w-full px-6 py-6">
 			<h1 class="text-2xl font-semibold tracking-tight">Hosts</h1>
 
@@ -335,7 +338,7 @@
 			</div>
 		</div>
 
-		<div class="flex items-center justify-between gap-4 mt-6">
+		<div class="flex flex-wrap items-center justify-between gap-4 mt-6">
 			{#key filterKey}
 			<div class="flex flex-wrap items-center gap-2">
 				<FilterDropdownMulti
@@ -379,7 +382,7 @@
 			</div>
 			{/key}
 
-			<div class="flex items-center gap-2">
+			<div class="flex flex-wrap items-center gap-2">
 				<FilterDropdown
 					label="Sort By"
 					options={[
@@ -402,8 +405,44 @@
 					showPageSize={true}
 				/>
 				<button class="btn btn-xs" on:click={refresh} disabled={isRefreshing}>Refresh</button>
+				<ViewToggle pageKey="hosts" bind:view={listView} />
 			</div>
 		</div>
+		{#if listView === "cards"}
+		<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+			{#each paginatedHosts as r (r.id)}
+				<a href={JobMasterConfigUtil.resolveHref(`/hosts/${r.id}`, clusterId())} class="card card-sm min-w-0 bg-base-200/60 border border-base-300/60 shadow hover:border-primary/40 transition-colors {r.status === 'Offline' ? 'opacity-80' : ''}">
+					<div class="card-body gap-3">
+						<div class="flex items-start justify-between gap-2">
+							<span class="font-medium truncate">{r.hostDisplayName ?? r.host}</span>
+							<div class="flex items-center gap-2 shrink-0">
+								<span class={`inline-block h-2.5 w-2.5 rounded-full ${dotClass(r.status)}`}></span>
+								<span class={`badge badge-sm badge-outline ${badgeColor(r.status)}`}>{r.status}</span>
+							</div>
+						</div>
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+							<dt class="opacity-60">CPU Load</dt>
+							<dd class="flex items-center justify-end gap-2">
+								{#if r.status === "Offline"}<span class="opacity-60">—</span>
+								{:else if r.cpu == null}<span class="opacity-60">N/A</span>
+								{:else}<progress class="progress progress-success w-20" value={r.cpu} max="100"></progress><span class="tabular-nums">{r.cpu}%</span>{/if}
+							</dd>
+							<dt class="opacity-60">Memory</dt>
+							<dd class="flex items-center justify-end gap-2">
+								{#if r.status === "Offline"}<span class="opacity-60">—</span>
+								{:else if r.memPercent == null}<span class="opacity-60">N/A</span>
+								{:else}<progress class="progress progress-info w-20" value={r.memPercent} max="100"></progress><span class="tabular-nums whitespace-nowrap">{r.memPercent}% ({r.memGb} GB)</span>{/if}
+							</dd>
+							<dt class="opacity-60">Workers</dt>
+							<dd class="text-right tabular-nums">{r.status === "Offline" ? "—" : (r.workers ?? "—")}</dd>
+							<dt class="opacity-60">Uptime</dt>
+							<dd class="text-right tabular-nums">{r.status === "Offline" ? "Offline" : (r.uptime ?? "—")}</dd>
+						</dl>
+					</div>
+				</a>
+			{/each}
+		</div>
+		{:else}
 		<div class="card bg-base-200/60 border border-base-300/60 shadow-lg mt-4">
 			<div class="card-body gap-4">
 				<div class="overflow-x-auto">
@@ -482,5 +521,6 @@
 	
 			</div>
 		</div>
+		{/if}
 	</div>
 </div>
