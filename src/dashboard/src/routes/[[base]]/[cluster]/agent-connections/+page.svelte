@@ -3,6 +3,8 @@
 	import { page } from "$app/stores";
 	import { goto } from "$app/navigation";
 	import Pager from "$lib/components/Pager.svelte";
+	import ViewToggle from "$lib/components/ViewToggle.svelte";
+	import { ListViewPreference, type ListView } from "$lib/helper/list-view-preference";
 	import FilterDropdown from "$lib/components/filters/FilterDropdown.svelte";
 	import FilterDropdownMulti from "$lib/components/filters/FilterDropdownMulti.svelte";
 	import { ApiClientUtil } from "$lib/api/api-client-util";
@@ -54,6 +56,7 @@
 	}
 
 	let rows: ApiAgentConnection[] = [];
+	let listView: ListView = ListViewPreference.initial("agent-connections");
 	let isRefreshing = false;
 	let refreshError: string | null = null;
 
@@ -126,7 +129,7 @@
 	});
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
 	<div class="mx-auto max-w-full px-6 py-6">
 		<h1 class="text-2xl font-semibold tracking-tight">Agent Connections</h1>
 
@@ -134,7 +137,7 @@
 			<div class="alert alert-error text-sm mt-4"><span>{refreshError}</span></div>
 		{/if}
 
-		<div class="mt-6 flex items-center justify-between gap-4">
+		<div class="mt-6 flex flex-wrap items-center justify-between gap-4">
 			{#key filterKey}
 			<div class="flex flex-wrap items-center gap-2">
 				<FilterDropdownMulti
@@ -159,7 +162,7 @@
 			</div>
 			{/key}
 
-			<div class="flex items-center gap-2">
+			<div class="flex flex-wrap items-center gap-2">
 				<FilterDropdown
 					label="Sort By"
 					options={[
@@ -181,9 +184,35 @@
 					showPageSize={true}
 				/>
 				<button class="btn btn-xs" on:click={refreshNow} disabled={isRefreshing}>Refresh</button>
+				<ViewToggle pageKey="agent-connections" bind:view={listView} />
 			</div>
 		</div>
 
+		{#if listView === "cards"}
+		<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+			{#each view as r (r.id)}
+				<a href={JobMasterConfigUtil.resolveHref(`/agent-connections/${r.id}`, clusterId())} class="card card-sm min-w-0 bg-base-200/60 border border-base-300/60 shadow hover:border-primary/40 transition-colors">
+					<div class="card-body gap-3">
+						<div class="flex items-start justify-between gap-2">
+							<span class="font-medium truncate">{r.name ?? r.id ?? "—"}</span>
+							<span class={"badge badge-sm whitespace-nowrap " + (r.isAlive ? "badge-success" : "badge-error")}>{r.isAlive ? "OK" : "Offline"}</span>
+						</div>
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+							<dt class="opacity-60">Repository Type</dt>
+							<dd class="text-right font-mono truncate">{r.repositoryTypeId ?? "—"}</dd>
+							<dt class="opacity-60">Last Heartbeat</dt>
+							<dd class="text-right whitespace-nowrap">{DateDisplayUtil.formatRelativeOrDate(r.lastHeartbeat)}</dd>
+							<dt class="opacity-60">Created At</dt>
+							<dd class="text-right whitespace-nowrap">{DateDisplayUtil.formatRelativeOrDate(r.createdAt)}</dd>
+						</dl>
+					</div>
+				</a>
+			{/each}
+		</div>
+		{#if view.length === 0}
+			<div class="mt-4 py-10 text-center opacity-60">{isRefreshing ? "Loading..." : "No agent connections found."}</div>
+		{/if}
+		{:else}
 		<div class="mt-4 card bg-base-200/60 border border-base-300/60 shadow-lg">
 			<div class="overflow-x-auto">
 				<table class="table">
@@ -222,5 +251,6 @@
 				</table>
 			</div>
 		</div>
+		{/if}
 	</div>
 </div>

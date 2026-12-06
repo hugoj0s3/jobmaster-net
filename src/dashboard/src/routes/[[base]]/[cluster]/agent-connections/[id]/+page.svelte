@@ -61,7 +61,7 @@
 	onMount(() => { refreshNow(); });
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
 	<div class="mx-auto max-w-full px-6 py-6">
 
 		<div class="space-y-2">

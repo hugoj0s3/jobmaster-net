@@ -5,6 +5,8 @@
 	import { ApiClientUtil } from "$lib/api/api-client-util";
 	import type { components } from "$lib/api/schema";
 	import Pager from "$lib/components/Pager.svelte";
+	import ViewToggle from "$lib/components/ViewToggle.svelte";
+	import { ListViewPreference, type ListView } from "$lib/helper/list-view-preference";
 	import FilterDropdown from "$lib/components/filters/FilterDropdown.svelte";
 	import FilterDropdownMulti from "$lib/components/filters/FilterDropdownMulti.svelte";
 	import { DateDisplayUtil } from "$lib/helper/date-display-util";
@@ -28,6 +30,7 @@
 	const clusterId = () => $page.params.cluster;
 
 	let rows: WorkerRow[] = [];
+	let listView: ListView = ListViewPreference.initial("workers");
 	let isRefreshing = false;
 	let activeFiltersCount = 0;
 
@@ -165,7 +168,7 @@
 	});
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
 	<div class="mx-auto max-w-full px-6 py-6">
 		<h1 class="text-2xl font-semibold tracking-tight">Workers</h1>
 
@@ -204,7 +207,7 @@
 			</div>
 		</section>
 
-		<div class="flex items-center justify-between gap-4 mt-6">
+		<div class="flex flex-wrap items-center justify-between gap-4 mt-6">
 			{#key filterKey}
 			<div class="flex flex-wrap items-center gap-2">
 				<FilterDropdownMulti
@@ -241,7 +244,7 @@
 			</div>
 			{/key}
 
-			<div class="flex items-center gap-2">
+			<div class="flex flex-wrap items-center gap-2">
 				<FilterDropdown
 					label="Sort By"
 					options={[
@@ -263,9 +266,40 @@
 					showPageSize={true}
 				/>
 				<button class="btn btn-xs" on:click={refreshNow} disabled={isRefreshing}>Refresh</button>
+				<ViewToggle pageKey="workers" bind:view={listView} />
 			</div>
 		</div>
 
+		{#if listView === "cards"}
+		<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+			{#each filtered as r (r.id)}
+				<a href={JobMasterConfigUtil.resolveHref(`/workers/${r.id}`, clusterId())} class="card card-sm min-w-0 bg-base-200/60 border border-base-300/60 shadow hover:border-primary/40 transition-colors">
+					<div class="card-body gap-3">
+						<div class="flex items-start justify-between gap-2">
+							<span class="font-medium truncate">{r.name}</span>
+							<div class="flex items-center gap-2 shrink-0">
+								<span class={"h-2 w-2 rounded-full " + statusDot(r.status)}></span>
+								<span class={"badge badge-sm badge-outline whitespace-nowrap " + statusBadgeClass(r.status)}>{r.status}</span>
+							</div>
+						</div>
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+							<dt class="opacity-60">Mode</dt>
+							<dd class="text-right"><span class={"badge badge-sm whitespace-nowrap " + workerModeBadgeClass(r.mode)}>{workerModeLabel(r.mode)}</span></dd>
+							<dt class="opacity-60">Host</dt>
+							<dd class="text-right truncate">{r.hostName}</dd>
+							<dt class="opacity-60">Lane</dt>
+							<dd class="text-right truncate">{r.lane}</dd>
+							<dt class="opacity-60">Last Heartbeat</dt>
+							<dd class="text-right whitespace-nowrap">{DateDisplayUtil.formatRelativeOrDate(r.lastHeartbeat)}</dd>
+						</dl>
+					</div>
+				</a>
+			{/each}
+		</div>
+		{#if filtered.length === 0}
+			<div class="mt-4 py-10 text-center opacity-60">No workers found.</div>
+		{/if}
+		{:else}
 		<div class="mt-4 card bg-base-200/60 border border-base-300/60 shadow-lg">
 			<div class="overflow-x-auto">
 				<table class="table">
@@ -312,5 +346,6 @@
 				</table>
 			</div>
 		</div>
+		{/if}
 	</div>
 </div>

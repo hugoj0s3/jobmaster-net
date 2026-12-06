@@ -252,7 +252,7 @@ async function openLogDetail(log: LogEntry) {
 	});
 </script>
 
-<div class="min-h-screen bg-base-100">
+<div class="bg-base-100">
 	<div class="mx-auto max-w-full px-6 py-6">
 		{#if notFound}
 			<div class="flex items-center justify-center py-20">
