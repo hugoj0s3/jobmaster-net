@@ -6,6 +6,7 @@
 	import type { components } from "$lib/api/schema";
 	import { DateDisplayUtil } from "$lib/helper/date-display-util";
 	import { JobStatusUtil, type JobStatusLabel } from "$lib/helper/job-status-util";
+	import { JobAttemptsUtil } from "$lib/helper/job-attempts-util";
 	import { PriorityUtil, type PriorityLabel } from "$lib/helper/priority-util";
 	import FilterDropdown from "$lib/components/filters/FilterDropdown.svelte";
 	import { bucketNameCache } from "$lib/helper/bucket-name-cache";
@@ -445,18 +446,18 @@ async function openLogDetail(log: LogEntry) {
 								<span class="opacity-70">Number Of Failures</span>
 								<span class="font-semibold">{job.numberOfFailures ?? 0}</span>
 							</div>
-							<div class="flex items-center justify-between gap-4">
-								<span class="opacity-70">Max Number Of Retries</span>
-								<span class="font-semibold">{job.maxNumberOfRetries ?? 0}</span>
-							</div>
-							{#if typeof job.numberOfFailures === "number" && typeof job.maxNumberOfRetries === "number" && job.maxNumberOfRetries > 0}
+							{#if typeof job.maxNumberOfRetries === "number"}
+								<div class="flex items-center justify-between gap-4">
+									<span class="opacity-70">Max Attempts</span>
+									<span class="font-semibold">{JobAttemptsUtil.maxAttempts(job.maxNumberOfRetries)}</span>
+								</div>
 								<progress
 									class="progress progress-error w-full"
-									value={job.numberOfFailures}
-									max={job.maxNumberOfRetries}
+									value={job.numberOfFailures ?? 0}
+									max={JobAttemptsUtil.maxAttempts(job.maxNumberOfRetries)}
 								></progress>
 							{/if}
-							{#if job.scheduledAt && typeof job.numberOfFailures === "number" && job.numberOfFailures > 0 && typeof job.maxNumberOfRetries === "number" && job.numberOfFailures < job.maxNumberOfRetries}
+							{#if job.scheduledAt && JobAttemptsUtil.isRetryPending(job.status, job.numberOfFailures, job.maxNumberOfRetries)}
 								<div class="flex items-center justify-between gap-4">
 									<span class="opacity-70">Scheduled At</span>
 									<span class="font-medium text-warning">{formatDateTime(job.scheduledAt)}</span>

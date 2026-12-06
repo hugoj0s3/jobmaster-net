@@ -11,6 +11,7 @@
     import Pager from "$lib/components/Pager.svelte";
     import { DateDisplayUtil } from "$lib/helper/date-display-util";
     import { JobStatusUtil, type JobStatusLabel } from "$lib/helper/job-status-util";
+    import { JobAttemptsUtil } from "$lib/helper/job-attempts-util";
     import { PriorityUtil, type PriorityLabel } from "$lib/helper/priority-util";
 		import { JobMasterConfigUtil } from "$lib/api/job-master-config-util";
 		import { copyText, createCopyFeedback } from '$lib/helper/clipboard-util';
@@ -540,7 +541,7 @@
                         <th>Definition Id</th>
                         <th>Metadata</th>
                         <th>Status</th>
-                        <th>Failure Attempts</th>
+                        <th class="whitespace-nowrap" title="Failed attempts / max attempts (first run + retries)">Failed Attempts</th>
                         <th>Priority</th>
                         <th>Schedule Date</th>
                         <th>Next Planned Execution</th>
@@ -619,8 +620,8 @@
                             </td>
 
                             <td>
-                                {#if typeof j.maxNumberOfRetries === "number" && j.maxNumberOfRetries > 0}
-                                    <span class="font-mono">{j.numberOfFailures ?? 0}/{j.maxNumberOfRetries}</span>
+                                {#if typeof j.maxNumberOfRetries === "number"}
+                                    <span class="font-mono" title={`${j.numberOfFailures ?? 0} failed of up to ${JobAttemptsUtil.maxAttempts(j.maxNumberOfRetries)} attempts (1 run + ${j.maxNumberOfRetries} retries)`}>{j.numberOfFailures ?? 0}/{JobAttemptsUtil.maxAttempts(j.maxNumberOfRetries)}</span>
                                 {:else}
                                     <span class="opacity-60">—</span>
                                 {/if}
