@@ -6,6 +6,18 @@
 
 ---
 
+## JobMaster.Dashboard (next version, unreleased)
+
+### Fixed
+
+- **A failed job looked like it had made one attempt too many** ([#31](https://github.com/hugoj0s3/jobmaster-net/issues/31)). A job runs once and then retries up to `MaxNumberOfRetries` times, so a job with 2 retries that fails every time ends with 3 failures, but the dashboard showed "3/2". It now counts attempts instead of retries:
+  - **Jobs list:** the column is now "Failed Attempts" and shows failures out of max attempts (e.g. `3/3`), with a tooltip that explains the count.
+  - **Job details:** "Max Number Of Retries" is replaced by "Max Attempts" (retries + 1), and the progress bar measures against it. "Scheduled At" for the next retry only shows while a retry is still pending.
+
+  Only the display changed: jobs never ran an extra attempt.
+
+---
+
 ## JobMaster 0.0.12-alpha
 
 ### Breaking changes
