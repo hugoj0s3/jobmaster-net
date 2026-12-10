@@ -57,8 +57,8 @@ installed locally).
 - Internals that lived under `Abstractions/` moved to the new `JobMaster.Engine.*` namespace (`Engine/Models`:
   `KeyValueBag`, `MessageData`, `Metadata`, `JobRetryDecisionKind`, `AgentWorkerModeExtensions`, `JobMasterJobStatusUtil`
   (split out of `JobMasterJobStatus.cs`); `Engine/Serialization`: `JobMasterMessageJson`; `Engine/RecurrenceExpressions`:
-  `NeverRecurs*`, now internal). The next PR renames the rest of `JobMaster.Sdk.*` to `JobMaster.Engine.*`, freeing
-  `JobMaster.Sdk` for the new package.
+  `NeverRecurs*`, now internal). The rest of `JobMaster.Sdk.*` was renamed to `JobMaster.Engine.*` in a later PR (see
+  "Internal namespace `JobMaster.Sdk.*` renamed" above).
 - Made internal: `NeverRecursCompiledExpr`, `NeverRecursExprCompiler`, `JobExecutionOutcomeStatus` (it was public by
   mistake, under `JobMaster.Sdk.Abstractions.Models.Jobs`), and `SqlJobMasterRuntimeSetup`. `FallbackMessageJsonSerializer`
   stays public: the docs (`integration/custom-json-serializer.md`) use `new FallbackMessageJsonSerializer(...)`.
