@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations.Auth;
+namespace JobMaster.Dashboard.Configuration;
 
 public enum DashboardJwtFormFieldType
 {

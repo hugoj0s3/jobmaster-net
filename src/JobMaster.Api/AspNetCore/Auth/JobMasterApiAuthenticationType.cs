@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.AspNetCore.Auth;
+﻿namespace JobMaster.Api;
 
 /// <summary>Identifies the authentication mechanism used to verify a caller's identity.</summary>
 public enum JobMasterApiAuthenticationType

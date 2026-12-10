@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.ApiModels;
+﻿namespace JobMaster.Api.Models;
 
 /// <summary>Defines a single filter condition applied to a generic record value field.</summary>
 public class ApiGenericRecordValueFilter

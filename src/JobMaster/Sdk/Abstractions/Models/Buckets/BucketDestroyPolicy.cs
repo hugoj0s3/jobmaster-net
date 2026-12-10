@@ -1,5 +1,4 @@
-﻿using JobMaster.Abstractions.Models;
-using JobMaster.Sdk.Abstractions.Services.Agent;
+﻿using JobMaster.Sdk.Abstractions.Services.Agent;
 
 namespace JobMaster.Sdk.Abstractions.Models.Buckets;
 

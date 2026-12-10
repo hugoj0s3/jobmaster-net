@@ -1,8 +1,6 @@
 using System.Text;
 using FluentAssertions;
-using JobMaster.Abstractions.Ioc.Selectors;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions;
+using JobMaster.Configuration;
 using JobMaster.Sdk.Ioc.Setup;
 using JobMaster.SqlBase;
 using Microsoft.Extensions.Configuration;

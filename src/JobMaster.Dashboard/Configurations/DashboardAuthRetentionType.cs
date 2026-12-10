@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations;
+namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
 /// Defines how the browser/server retains auth credentials on refresh.
@@ -21,8 +21,8 @@ public enum DashboardAuthRetentionType
     ClientSideSessionStorage = 4,
 
     /// <summary>
-    /// A custom <see cref="AuthRetention.IJobMasterAuthRetentionStorage"/> implementation is in use,
-    /// set automatically by <see cref="Ioc.Selectors.AuthRetention.IJobMasterDashboardAuthRetentionSelector.UseCustom{T}"/>.
+    /// A custom <see cref="JobMaster.Dashboard.IJobMasterAuthRetentionStorage"/> implementation is in use,
+    /// set automatically by <see cref="JobMaster.Dashboard.IJobMasterDashboardAuthRetentionSelector.UseCustom{T}"/>.
     /// </summary>
     Custom = 5,
 }

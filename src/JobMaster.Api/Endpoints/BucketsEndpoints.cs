@@ -1,4 +1,4 @@
-using JobMaster.Api.ApiModels;
+using JobMaster.Api.Models;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;

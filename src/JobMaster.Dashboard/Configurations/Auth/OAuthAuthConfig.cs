@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations.Auth;
+namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
 /// The single OAuth auth config — like every other <see cref="DashboardAuthTypeConfig"/>,

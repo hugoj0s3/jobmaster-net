@@ -18,7 +18,7 @@
 
     <ItemGroup>
         <Compile Include="..\JobMaster.UnitTests\**\*.cs"
-                 Exclude="..\JobMaster.UnitTests\bin\**;..\JobMaster.UnitTests\obj\**;..\JobMaster.UnitTests\Api\**;..\JobMaster.UnitTests\Dashboard\**" />
+                 Exclude="..\JobMaster.UnitTests\bin\**;..\JobMaster.UnitTests\obj\**;..\JobMaster.UnitTests\Api\**;..\JobMaster.UnitTests\Dashboard\**;..\JobMaster.UnitTests\PublicApi\**" />
     </ItemGroup>
 
     <ItemGroup>

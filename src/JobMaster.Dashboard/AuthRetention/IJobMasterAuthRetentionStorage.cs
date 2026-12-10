@@ -1,9 +1,9 @@
-namespace JobMaster.Dashboard.AuthRetention;
+namespace JobMaster.Dashboard;
 
 /// <summary>
 /// Stores, retrieves, and removes dashboard credentials retained across page refreshes.
 /// Implement this to plug in a custom storage backend via
-/// <see cref="Ioc.Selectors.AuthRetention.IJobMasterDashboardAuthRetentionSelector.UseCustom{T}"/>.
+/// <see cref="JobMaster.Dashboard.IJobMasterDashboardAuthRetentionSelector.UseCustom{T}"/>.
 /// </summary>
 public interface IJobMasterAuthRetentionStorage
 {

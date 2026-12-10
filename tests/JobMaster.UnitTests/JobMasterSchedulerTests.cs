@@ -1,10 +1,6 @@
 using System.Reflection;
 using FluentAssertions;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
-using JobMaster.Abstractions.RecurrenceExpressions;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster.Extensibility;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Abstractions.Ioc;
@@ -16,6 +12,8 @@ using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 using JobMaster.Sdk.Abstractions.Services;
 using JobMaster.Sdk.Abstractions.Services.Master;
 using Moq;
+using JobMaster.Engine.RecurrenceExpressions;
+using JobMaster.Engine.Scheduling;
 
 namespace JobMaster.UnitTests;
 

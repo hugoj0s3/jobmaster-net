@@ -1,7 +1,3 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
-
 namespace JobMaster.UnitTests.Background;
 
 [JobMasterDefinitionIdAttribute(FakeJobMasterHandler.DefinitionId)]

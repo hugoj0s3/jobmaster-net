@@ -1,5 +1,4 @@
-﻿using JobMaster.Abstractions.Models;
-using JobMaster.Sdk.Abstractions.Models.Hosts;
+﻿using JobMaster.Sdk.Abstractions.Models.Hosts;
 
 namespace JobMaster.Sdk.Abstractions.Models.Agents;
 

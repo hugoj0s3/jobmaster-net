@@ -1,4 +1,4 @@
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for listing agent connections.</summary>
 public class ApiAgentConnectionCriteria

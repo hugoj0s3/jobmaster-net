@@ -1,6 +1,6 @@
 ﻿using JobMaster.Sdk.Abstractions.Models.Agents;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Represents an agent connection as returned by the API.</summary>
 public class ApiAgentConnection

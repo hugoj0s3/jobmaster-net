@@ -1,5 +1,3 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Utils;
 

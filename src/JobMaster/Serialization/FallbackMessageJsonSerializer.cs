@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using JobMaster.Abstractions.Serialization;
 
 namespace JobMaster.Serialization;
 
@@ -19,13 +18,11 @@ namespace JobMaster.Serialization;
 /// doesn't own. For <see cref="SystemTextJsonMessageSerializer"/>, pass <c>rejectUnknownProperties: true</c>.
 /// </para>
 /// <para>
-/// To switch serializer without downtime, deploy in two steps: first every node with
-/// <c>new FallbackMessageJsonSerializer(strictOldSerializer, newSerializer)</c> (still writing the old format,
-/// already reading the new one), then, once every node runs it,
-/// <c>new FallbackMessageJsonSerializer(strictNewSerializer, oldSerializer)</c>.
+/// Users get it through
+/// <c>DefineJobMasterMessageJsonSerializer(primary, params fallbacks)</c>.
 /// </para>
 /// </summary>
-public sealed class FallbackMessageJsonSerializer : IJobMasterMessageJsonSerializer
+internal sealed class FallbackMessageJsonSerializer : IJobMasterMessageJsonSerializer
 {
     private readonly IJobMasterMessageJsonSerializer primary;
     private readonly IReadOnlyList<IJobMasterMessageJsonSerializer> readers;

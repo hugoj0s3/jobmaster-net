@@ -1,4 +1,3 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.RavenDB.Connections;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Abstractions.Models.GenericRecords;
@@ -11,6 +10,7 @@ using Raven.Client.Documents.Operations;
 using Raven.Client.Documents.Queries;
 using Raven.Client.Documents.Session;
 using Raven.Client.Json;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.RavenDB.Master;
 

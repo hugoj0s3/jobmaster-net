@@ -1,4 +1,4 @@
-using JobMaster.Dashboard.Configurations.Auth;
+using JobMaster.Dashboard.Configuration;
 using JobMaster.Dashboard.OAuthFlow;
 
 namespace JobMaster.Dashboard.Ioc.Selectors.Auth;

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace JobMaster.Api.AspNetCore.Auth;
+namespace JobMaster.Api;
 
 /// <summary>
 /// Resolves the caller identity from an incoming HTTP request.

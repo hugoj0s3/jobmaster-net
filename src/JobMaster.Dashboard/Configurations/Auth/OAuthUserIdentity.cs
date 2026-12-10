@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace JobMaster.Dashboard.Configurations.Auth;
+namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
 /// The identity established from an OAuth provider after a successful code exchange,

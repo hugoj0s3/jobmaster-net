@@ -1,7 +1,6 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using System.Text.Json;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 using JobMaster.Sdk.Abstractions.Exceptions;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Abstractions.Models.GenericRecords;
@@ -9,6 +8,8 @@ using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 using JobMaster.Sdk.Abstractions.Serialization;
 using JobMaster.Sdk.Utils;
 using Xunit;
+using JobMaster.Engine.Models;
+using JobMaster.Engine.RecurrenceExpressions;
 
 namespace JobMaster.IntegrationTests.RepoConformance.RecurringSchedules;
 

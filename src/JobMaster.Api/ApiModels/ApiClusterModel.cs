@@ -1,6 +1,4 @@
-﻿using JobMaster.Abstractions.Models;
-
-namespace JobMaster.Api.ApiModels;
+﻿namespace JobMaster.Api.Models;
 
 /// <summary>Represents a JobMaster cluster configuration as returned by the API.</summary>
 public class ApiClusterModel : ApiClusterBaseModel

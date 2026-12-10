@@ -17,7 +17,7 @@ namespace JobMaster.SqlBase;
 /// on first startup, and sets provider-specific defaults such as DB operation throttle limits
 /// and table prefixes.
 /// </summary>
-public abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
+internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
 {
     /// <summary>
     /// Validates the SQL configuration before startup. Override to add provider-specific checks.

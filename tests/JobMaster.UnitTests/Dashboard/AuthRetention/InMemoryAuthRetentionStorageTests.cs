@@ -1,5 +1,6 @@
 using FluentAssertions;
 using JobMaster.Dashboard.AuthRetention;
+using JobMaster.Dashboard;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace JobMaster.UnitTests.Dashboard.AuthRetention;

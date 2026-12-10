@@ -1,0 +1,11 @@
+namespace JobMaster.SqlServer
+{
+    public static class ConfigExtensions
+    {
+        public static JobMaster.Configuration.IClusterStandaloneConfigSelector UseSqlServer(this JobMaster.Configuration.IClusterStandaloneConfigSelector standaloneConfigSelector, string connectionString, string? tablePrefix = null) { }
+        public static T UseSqlServerForAgent<T>(this T agentConfigSelector, string connectionString, string? tablePrefix = null)
+            where T : JobMaster.Configuration.IAgentConnectionProviderSelector { }
+        public static T UseSqlServerForMaster<T>(this T clusterConfigSelector, string connectionString, string? tablePrefix = null)
+            where T : JobMaster.Configuration.IBaseClusterConfigSelector<JobMaster.Configuration.IClusterConfigSelector> { }
+    }
+}

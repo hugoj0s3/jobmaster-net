@@ -5,9 +5,9 @@ namespace JobMaster.Sdk.Abstractions.Services.Master;
 
 /// <summary>
 /// Runs on the receiving side of a cross-cluster recurring-schedule transfer — either an
-/// <see cref="Abstractions.Models.ClusterMode.Archived"/> cluster (finalized schedules being purged
-/// elsewhere) or an <see cref="Abstractions.Models.ClusterMode.Active"/> cluster (schedules being
-/// migrated off a <see cref="Abstractions.Models.ClusterMode.Migrating"/> cluster). Resolved
+/// <see cref="JobMaster.ClusterMode.Archived"/> cluster (finalized schedules being purged
+/// elsewhere) or an <see cref="JobMaster.ClusterMode.Active"/> cluster (schedules being
+/// migrated off a <see cref="JobMaster.ClusterMode.Migrating"/> cluster). Resolved
 /// cross-cluster via <see cref="Ioc.IJobMasterClusterAwareComponentFactory.GetComponent{TComponent}"/> —
 /// the caller never touches this cluster's
 /// <see cref="JobMaster.Sdk.Abstractions.Repositories.Master.IMasterRecurringSchedulesRepository"/> directly.

@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations;
+namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
 /// Configures how dashboard auth credentials are retained across page refreshes.
@@ -18,8 +18,8 @@ internal class DashboardAuthRetentionConfig
     public TimeSpan DefaultCredentialsExpiry { get; set; } = TimeSpan.FromMinutes(30);
 
     /// <summary>
-    /// When set via <see cref="Ioc.Selectors.AuthRetention.IJobMasterDashboardAuthRetentionSelector.UseCustom{T}"/>,
-    /// this type is registered as <see cref="AuthRetention.IJobMasterAuthRetentionStorage"/> instead of the
+    /// When set via <see cref="JobMaster.Dashboard.IJobMasterDashboardAuthRetentionSelector.UseCustom{T}"/>,
+    /// this type is registered as <see cref="JobMaster.Dashboard.IJobMasterAuthRetentionStorage"/> instead of the
     /// built-in implementation matching <see cref="AuthRetentionType"/>.
     /// </summary>
     public Type? CustomAuthRetentionStorageType { get; set; }

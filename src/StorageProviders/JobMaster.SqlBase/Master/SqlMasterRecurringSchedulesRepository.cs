@@ -4,7 +4,6 @@ using System.Text;
 using Dapper;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.Sdk.Utils;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Abstractions.Exceptions;

@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.AspNetCore.Auth.UsersAndPasswords;
+﻿namespace JobMaster.Api;
 
 /// <summary>
 /// Resolves and verifies user credentials for username/password authentication.

@@ -1,10 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using JobMaster.Dashboard.Configurations.Auth;
-using JobMaster.Dashboard.Configurations.Themes;
 
-namespace JobMaster.Dashboard.Configurations.Public;
+namespace JobMaster.Dashboard.Configuration;
 
 internal static class DashboardPublicConfigConvertUtil
 {

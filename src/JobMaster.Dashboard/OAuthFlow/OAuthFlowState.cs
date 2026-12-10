@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.OAuthFlow;
+namespace JobMaster.Dashboard;
 
 /// <summary>
 /// The transient state of an in-flight OAuth login, held between the initiate and confirm steps.

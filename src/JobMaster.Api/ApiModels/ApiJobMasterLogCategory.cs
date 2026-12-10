@@ -1,4 +1,4 @@
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Categorizes a log entry by the system component that produced it.</summary>
 public enum ApiJobMasterLogCategory

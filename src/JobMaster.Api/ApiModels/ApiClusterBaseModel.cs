@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.ApiModels;
+﻿namespace JobMaster.Api.Models;
 
 /// <summary>Base model for API response types that are scoped to a cluster.</summary>
 public class ApiClusterBaseModel

@@ -3,9 +3,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Background;
 using JobMaster.Sdk.Background.Cancellation;
@@ -24,6 +21,7 @@ using JobMaster.Sdk.Reflection;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Utils.Extensions;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Sdk.Background.Runners.JobsExecution;
 

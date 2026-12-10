@@ -1,6 +1,4 @@
 using FluentAssertions;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
 
 namespace JobMaster.UnitTests;
 

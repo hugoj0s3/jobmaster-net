@@ -1,9 +1,8 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Abstractions.Models.Jobs;
 using JobMaster.Sdk.Utils;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Represents a scheduled job as returned by the API.</summary>
 public class ApiJobModel : ApiClusterBaseModel

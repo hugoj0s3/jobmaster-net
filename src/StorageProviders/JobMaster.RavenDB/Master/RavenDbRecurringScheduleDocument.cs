@@ -1,5 +1,3 @@
-using JobMaster.Abstractions.Models;
-
 namespace JobMaster.RavenDB.Master;
 
 internal sealed class RavenDbRecurringScheduleDocument

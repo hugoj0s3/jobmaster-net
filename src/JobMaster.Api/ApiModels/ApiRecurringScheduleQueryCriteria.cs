@@ -1,9 +1,8 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Api.Endpoints;
 using JobMaster.Sdk.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for filtering and paginating recurring schedules.</summary>
 public class ApiRecurringScheduleQueryCriteria

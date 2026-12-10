@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.AspNetCore.Auth.UsersAndPasswords;
+﻿namespace JobMaster.Api;
 
 /// <summary>Represents the stored identity for a username/password user.</summary>
 public sealed class JobMasterUserPwdIdentity

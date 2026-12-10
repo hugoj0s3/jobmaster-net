@@ -1,5 +1,4 @@
-using JobMaster.Dashboard.Configurations;
-using JobMaster.Dashboard.Configurations.Public;
+using JobMaster.Dashboard.Configuration;
 using JobMaster.Dashboard.OpenApi;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;

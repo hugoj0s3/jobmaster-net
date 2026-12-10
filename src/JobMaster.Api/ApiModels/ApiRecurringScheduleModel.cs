@@ -1,9 +1,8 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 using JobMaster.Sdk.Utils;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Represents a recurring schedule as returned by the API.</summary>
 public class ApiRecurringScheduleModel : ApiClusterBaseModel

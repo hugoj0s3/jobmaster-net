@@ -1,5 +1,4 @@
 using FluentAssertions;
-using JobMaster.Abstractions.StaticRecurringSchedules;
 using JobMaster.Cronos;
 using JobMaster.NCrontab;
 using JobMaster.RecurrenceExpressions.NaturalCron;

@@ -1,4 +1,4 @@
-using JobMaster.Api.ApiModels;
+using JobMaster.Api.Models;
 using JobMaster.Api.AspNetCore;
 using JobMaster.Api.AspNetCore.Auth;
 using Microsoft.AspNetCore.Builder;

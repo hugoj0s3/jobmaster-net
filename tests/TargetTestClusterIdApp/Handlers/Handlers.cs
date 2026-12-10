@@ -1,7 +1,4 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster;
 using TargetTestClusterIdApp.Redis;
 
 namespace TargetTestClusterIdApp.Handlers;

@@ -1,5 +1,4 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
+using JobMaster;
 using TargetTestScheduleApp.Redis;
 
 namespace TargetTestScheduleApp.Handlers;

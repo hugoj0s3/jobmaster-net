@@ -1,10 +1,8 @@
 using FluentAssertions;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Abstractions.Models;
+using JobMaster.Engine.RecurrenceExpressions;
 
 namespace JobMaster.UnitTests.Sdk.Contracts;
 
@@ -115,7 +113,7 @@ public class JobTests
         var recurring = RecurringSchedule.New(
             clusterId,
             jobDefinitionId: "ignored",
-            values: WriteableMessageData.New().SetStringValue("k", "v"),
+            values: WritableMessageData.New().SetStringValue("k", "v"),
             expression: new NeverRecursCompiledExpr(),
             priority: JobMasterPriority.High,
             timeout: TimeSpan.FromSeconds(9),
@@ -150,7 +148,7 @@ public class JobTests
         var recurring = RecurringSchedule.New(
             "cluster",
             jobDefinitionId: "ignored",
-            values: WriteableMessageData.New(),
+            values: WritableMessageData.New(),
             expression: new NeverRecursCompiledExpr(),
             priority: null,
             timeout: null,
@@ -188,7 +186,7 @@ public class JobTests
     {
         var clusterId = "cluster";
         var scheduledAt = new DateTime(2025, 01, 02, 03, 04, 05, DateTimeKind.Utc);
-        var msg = WriteableMessageData.New().SetIntValue("i", 123);
+        var msg = WritableMessageData.New().SetIntValue("i", 123);
         var metadata = WritableMetadata.New().SetStringValue("m", "x");
 
         var job = Job.New(

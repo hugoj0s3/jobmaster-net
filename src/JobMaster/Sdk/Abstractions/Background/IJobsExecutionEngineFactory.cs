@@ -1,4 +1,3 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Background.Cancellation;
 
 namespace JobMaster.Sdk.Abstractions.Background;

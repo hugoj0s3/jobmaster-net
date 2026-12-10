@@ -1,7 +1,7 @@
 using JobMaster.Sdk.Abstractions.Models.Logs;
 using JobMaster.Sdk.Utils;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Represents a structured log item as returned by the API.</summary>
 public class ApiLogItem

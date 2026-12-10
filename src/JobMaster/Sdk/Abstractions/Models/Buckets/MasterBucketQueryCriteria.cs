@@ -1,5 +1,3 @@
-using JobMaster.Abstractions.Models;
-
 namespace JobMaster.Sdk.Abstractions.Models.Buckets;
 
 internal class MasterBucketQueryCriteria

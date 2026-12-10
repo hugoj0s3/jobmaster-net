@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations.Auth;
+namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
 /// Where the transient state/PKCE-verifier for an in-flight OAuth login is held between
@@ -25,8 +25,8 @@ public enum OAuthFlowStateStorage
     Distributed,
 
     /// <summary>
-    /// A custom <see cref="OAuthFlow.IJobMasterOAuthFlowStateStorage"/> implementation is in use,
-    /// set automatically by <see cref="Ioc.Selectors.Auth.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>.
+    /// A custom <see cref="JobMaster.Dashboard.IJobMasterOAuthFlowStateStorage"/> implementation is in use,
+    /// set automatically by <see cref="JobMaster.Dashboard.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>.
     /// </summary>
     Custom
 }

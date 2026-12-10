@@ -1,6 +1,5 @@
 using FluentAssertions;
-using JobMaster.Abstractions.Ioc.Selectors;
-using JobMaster.Abstractions.Models;
+using JobMaster.Configuration;
 using JobMaster.Sdk.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 

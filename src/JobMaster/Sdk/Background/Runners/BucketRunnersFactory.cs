@@ -11,7 +11,6 @@ using JobMaster.Sdk.Background.Runners.JobsExecution;
 using JobMaster.Sdk.Background.Runners.SavePendingJobs;
 using JobMaster.Sdk.Background.Runners.SavePendingRecurringSchedule;
 using JobMaster.Sdk.Ioc.Markups;
-using JobMaster.Abstractions.Models;
 
 namespace JobMaster.Sdk.Background.Runners;
 

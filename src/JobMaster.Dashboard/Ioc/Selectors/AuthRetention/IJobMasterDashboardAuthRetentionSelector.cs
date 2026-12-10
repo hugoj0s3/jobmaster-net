@@ -1,8 +1,8 @@
 using System;
 using JobMaster.Dashboard.AuthRetention;
-using JobMaster.Dashboard.Configurations;
+using JobMaster.Dashboard.Configuration;
 
-namespace JobMaster.Dashboard.Ioc.Selectors.AuthRetention;
+namespace JobMaster.Dashboard;
 
 public interface IJobMasterDashboardAuthRetentionSelector
 {

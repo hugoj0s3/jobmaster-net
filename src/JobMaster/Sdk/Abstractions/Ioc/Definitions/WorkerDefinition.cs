@@ -1,6 +1,3 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-
 namespace JobMaster.Sdk.Abstractions.Ioc.Definitions;
 
 internal sealed class WorkerDefinition

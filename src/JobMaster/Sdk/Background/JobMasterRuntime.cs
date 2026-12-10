@@ -1,8 +1,4 @@
 using System.Collections.Concurrent;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
-using JobMaster.Abstractions.StaticRecurringSchedules;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Background;
 using JobMaster.Sdk.Abstractions.Config;
@@ -24,6 +20,7 @@ using JobMaster.Sdk.Background.Cancellation;
 using JobMaster.Sdk.Reflection;
 using JobMaster.Sdk.Utils;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Sdk.Background;
 

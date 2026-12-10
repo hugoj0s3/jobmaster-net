@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Ioc.Selectors.Themes;
+namespace JobMaster.Dashboard;
 
 public interface IJobMasterDashboardThemeColorSelector<out TReturn>
 {

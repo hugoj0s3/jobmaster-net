@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Ioc.Selectors.Auth;
+namespace JobMaster.Dashboard;
 
 /// <summary>
 /// Per-provider OAuth configuration selector, returned by <see cref="IJobMasterDashboardOAuthSelector.AddOAuthProvider(string,string,string,string,string)"/>.

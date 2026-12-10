@@ -1,10 +1,9 @@
-using JobMaster.Abstractions.Ioc.Selectors;
-using JobMaster.Ioc.Extensions;
+using JobMaster.Configuration;
 using JobMaster.Sdk.Abstractions.Ioc.Definitions;
 using JobMaster.Sdk.Abstractions.Ioc.Selectors;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace JobMaster.Api.AspNetCore;
+namespace JobMaster.Api;
 
 /// <summary>
 /// Extension methods for registering JobMaster clusters in API-only mode.

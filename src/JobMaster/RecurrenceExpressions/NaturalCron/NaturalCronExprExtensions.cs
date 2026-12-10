@@ -1,7 +1,4 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster.Extensibility;
 using NaturalCron;
 
 namespace JobMaster.RecurrenceExpressions.NaturalCron;
@@ -17,7 +14,7 @@ public static class NaturalCronExprExtensions
     public static async Task<RecurringScheduleReceipt> RecurringAsync<T>(
         this IJobMasterScheduler scheduler,
         NaturalCronExpr naturalCronExpr,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,
@@ -36,7 +33,7 @@ public static class NaturalCronExprExtensions
     public static RecurringScheduleReceipt Recurring<T>(
         this IJobMasterScheduler scheduler,
         NaturalCronExpr naturalCronExpr,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,
@@ -74,7 +71,7 @@ public static class NaturalCronExprExtensions
     public static async Task<RecurringScheduleReceipt> NaturalCronRecurringAsync<T>(
         this IJobMasterScheduler scheduler,
         string naturalCronExpression,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,
@@ -92,7 +89,7 @@ public static class NaturalCronExprExtensions
     public static RecurringScheduleReceipt NaturalCronRecurring<T>(
         this IJobMasterScheduler scheduler,
         string naturalCronExpression,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,

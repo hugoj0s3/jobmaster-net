@@ -5,7 +5,7 @@
 /// Values start at <c>1</c> so that <c>0</c> can be used as an uninitialized sentinel
 /// (a <c>JobExecution</c> with outcome <c>0</c> has not been finalized yet).
 /// </summary>
-public enum JobExecutionOutcomeStatus
+internal enum JobExecutionOutcomeStatus
 {
     /// <summary>The handler ran to completion without throwing an exception.</summary>
     Succeeded = 1,

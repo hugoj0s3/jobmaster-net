@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.AspNetCore.Auth.UsersAndPasswords;
+﻿namespace JobMaster.Api;
 
 /// <summary>
 /// Fluent configuration for username/password authentication on the JobMaster HTTP API.

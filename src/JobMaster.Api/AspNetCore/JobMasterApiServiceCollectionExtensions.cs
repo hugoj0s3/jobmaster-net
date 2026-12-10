@@ -11,7 +11,7 @@ using JobMaster.Api.AspNetCore.Auth.JwtBearers;
 using JobMaster.Sdk.Utils.Extensions;
 using Microsoft.AspNetCore.Builder;
 
-namespace JobMaster.Api.AspNetCore;
+namespace JobMaster.Api;
 
 /// <summary>Extension methods for registering the JobMaster API into the ASP.NET Core service collection.</summary>
 public static class JobMasterApiServiceCollectionExtensions

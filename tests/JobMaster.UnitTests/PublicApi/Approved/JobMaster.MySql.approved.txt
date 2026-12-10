@@ -1,0 +1,11 @@
+namespace JobMaster.MySql
+{
+    public static class ConfigExtensions
+    {
+        public static JobMaster.Configuration.IClusterStandaloneConfigSelector UseMySql(this JobMaster.Configuration.IClusterStandaloneConfigSelector standaloneConfigSelector, string connectionString, string? tablePrefix = null) { }
+        public static T UseMySqlForAgent<T>(this T agentConfigSelector, string connectionString, string? tablePrefix = null)
+            where T : JobMaster.Configuration.IAgentConnectionProviderSelector { }
+        public static T UseMySqlForMaster<T>(this T clusterConfigSelector, string connectionString, string? tablePrefix = null)
+            where T : JobMaster.Configuration.IBaseClusterConfigSelector<JobMaster.Configuration.IClusterConfigSelector> { }
+    }
+}

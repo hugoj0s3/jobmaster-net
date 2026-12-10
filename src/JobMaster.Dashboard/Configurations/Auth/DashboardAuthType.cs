@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations.Auth;
+namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
 /// Identifies which kind of authentication mechanism a <see cref="DashboardAuthTypeConfig"/>

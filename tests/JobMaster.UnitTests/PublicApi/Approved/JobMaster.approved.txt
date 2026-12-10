@@ -1,0 +1,743 @@
+namespace JobMaster
+{
+    public static class AddJobMasterClusterExtensions
+    {
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddJobMasterCluster(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<JobMaster.Configuration.IClusterConfigSelector> configure) { }
+        public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddJobMasterCluster(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, string clusterId, System.Action<JobMaster.Configuration.IClusterConfigSelector> configure) { }
+        public static void DefineJobMasterMessageJsonSerializer(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, JobMaster.Serialization.IJobMasterMessageJsonSerializer serializer) { }
+        public static void DefineJobMasterMessageJsonSerializer(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, JobMaster.Serialization.IJobMasterMessageJsonSerializer primary, params JobMaster.Serialization.IJobMasterMessageJsonSerializer[] fallbacks) { }
+    }
+    public enum AgentWorkerMode
+    {
+        Full = 1,
+        Execution = 2,
+        Drain = 3,
+        Coordinator = 4,
+    }
+    public enum BucketStatus
+    {
+        Active = 1,
+        Completing = 2,
+        ReadyToDrain = 3,
+        Draining = 4,
+        Lost = 5,
+        ReadyToDelete = 6,
+    }
+    public enum BucketType
+    {
+        Standard = 1,
+        Fallback = 2,
+    }
+    public enum ClusterMode
+    {
+        Active = 1,
+        Migrating = 2,
+        Archived = 3,
+    }
+    [System.Obsolete("IJobHandler has been renamed to IJobMasterHandler. Implement IJobMasterHandler in" +
+        "stead; this alias will be removed in a future release.")]
+    public interface IJobHandler : JobMaster.IJobMasterHandler { }
+    public interface IJobMasterHandler
+    {
+        System.Threading.Tasks.Task HandleAsync(JobMaster.JobContext job);
+    }
+    public interface IJobMasterRetryInterceptor
+    {
+        System.Threading.Tasks.Task<JobMaster.JobRetryDecision> DecideAsync(JobMaster.JobRetryContext context, System.Threading.CancellationToken cancellationToken);
+    }
+    public interface IJobMasterScheduler
+    {
+        JobMaster.IJobMasterSchedulerAdvanced Advanced { get; }
+        bool CancelJob(System.Guid jobId, string? clusterId = null);
+        System.Threading.Tasks.Task<bool> CancelJobAsync(JobMaster.JobScheduleReceipt receipt);
+        System.Threading.Tasks.Task<bool> CancelJobAsync(System.Guid jobId, string? clusterId = null);
+        bool CancelRecurring(System.Guid recurringScheduleId, string? clusterId = null);
+        System.Threading.Tasks.Task<bool> CancelRecurringAsync(JobMaster.RecurringScheduleReceipt receipt);
+        System.Threading.Tasks.Task<bool> CancelRecurringAsync(System.Guid recurringScheduleId, string? clusterId = null);
+        JobMaster.JobScheduleReceipt OnceAfter<T>(System.TimeSpan after, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where T : JobMaster.IJobMasterHandler;
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceAfterAsync<T>(System.TimeSpan after, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where T : JobMaster.IJobMasterHandler;
+        JobMaster.JobScheduleReceipt OnceAt<T>(System.DateTime dateTime, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where T : JobMaster.IJobMasterHandler;
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceAtAsync<T>(System.DateTime scheduledAt, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where T : JobMaster.IJobMasterHandler;
+        JobMaster.JobScheduleReceipt OnceNow<T>(JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where T : JobMaster.IJobMasterHandler;
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceNowAsync<T>(JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where T : JobMaster.IJobMasterHandler;
+        JobMaster.RecurringScheduleReceipt Recurring<T>(JobMaster.Extensibility.IRecurrenceCompiledExpr expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler;
+        JobMaster.RecurringScheduleReceipt Recurring<T>(string expressionTypeId, string expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler;
+        System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync<T>(JobMaster.Extensibility.IRecurrenceCompiledExpr expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler;
+        System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync<T>(string expressionTypeId, string expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler;
+        bool Reschedule(System.Guid jobId, System.DateTime scheduledAt, string? clusterId = null);
+        System.Threading.Tasks.Task<bool> RescheduleAsync(System.Guid jobId, System.DateTime scheduledAt, string? clusterId = null);
+    }
+    public interface IJobMasterSchedulerAdvanced
+    {
+        System.Threading.Tasks.Task ConfirmOnMasterAsync(System.Collections.Generic.IEnumerable<JobMaster.JobScheduleReceipt> receipts);
+        System.Threading.Tasks.Task ConfirmOnMasterAsync(System.Collections.Generic.IEnumerable<JobMaster.RecurringScheduleReceipt> receipts);
+        JobMaster.JobScheduleReceipt OnceAfter(JobMaster.JobDefinitionConfig config, System.TimeSpan after, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null);
+        JobMaster.JobScheduleReceipt OnceAfter<TDefinition>(System.TimeSpan after, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceAfterAsync(JobMaster.JobDefinitionConfig config, System.TimeSpan after, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null);
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceAfterAsync<TDefinition>(System.TimeSpan after, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        JobMaster.JobScheduleReceipt OnceAt(JobMaster.JobDefinitionConfig config, System.DateTime dateTime, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null);
+        JobMaster.JobScheduleReceipt OnceAt<TDefinition>(System.DateTime dateTime, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceAtAsync(JobMaster.JobDefinitionConfig config, System.DateTime dateTime, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null);
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceAtAsync<TDefinition>(System.DateTime dateTime, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        JobMaster.JobScheduleReceipt OnceNow(JobMaster.JobDefinitionConfig config, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null);
+        JobMaster.JobScheduleReceipt OnceNow<TDefinition>(JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceNowAsync(JobMaster.JobDefinitionConfig config, JobMaster.IWritableMessageData? msgData = null, string? clusterId = null);
+        System.Threading.Tasks.Task<JobMaster.JobScheduleReceipt> OnceNowAsync<TDefinition>(JobMaster.IWritableMessageData? msgData = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        JobMaster.RecurringScheduleReceipt Recurring(JobMaster.JobDefinitionConfig config, JobMaster.Extensibility.IRecurrenceCompiledExpr expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default);
+        JobMaster.RecurringScheduleReceipt Recurring(JobMaster.JobDefinitionConfig config, string expressionTypeId, string expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default);
+        JobMaster.RecurringScheduleReceipt Recurring<TDefinition>(JobMaster.Extensibility.IRecurrenceCompiledExpr expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        JobMaster.RecurringScheduleReceipt Recurring<TDefinition>(string expressionTypeId, string expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync(JobMaster.JobDefinitionConfig config, JobMaster.Extensibility.IRecurrenceCompiledExpr expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default);
+        System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync(JobMaster.JobDefinitionConfig config, string expressionTypeId, string expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default);
+        System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync<TDefinition>(JobMaster.Extensibility.IRecurrenceCompiledExpr expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+        System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync<TDefinition>(string expressionTypeId, string expression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where TDefinition : JobMaster.IStaticJobDefinitionConfig;
+    }
+    public interface IReadableMessageData
+    {
+        bool GetBoolValue(string key);
+        byte[] GetByteArrayValue(string key);
+        byte GetByteValue(string key);
+        char GetCharValue(string key);
+        System.DateTime GetDateTimeValue(string key);
+        decimal GetDecimalValue(string key);
+        double GetDoubleValue(string key);
+        TEnum GetEnumValue<TEnum>(string key)
+            where TEnum :  struct, System.Enum;
+        System.Guid GetGuidValue(string key);
+        int GetIntValue(string key);
+        T GetJson<T>(string key)
+            where T : new();
+        long GetLongValue(string key);
+        short GetShortValue(string key);
+        string GetStringValue(string key);
+        System.Collections.Generic.IDictionary<string, object?> ToDictionary();
+        bool? TryGetBoolValue(string key);
+        byte[]? TryGetByteArrayValue(string key);
+        byte? TryGetByteValue(string key);
+        char? TryGetCharValue(string key);
+        System.DateTime? TryGetDateTimeValue(string key);
+        decimal? TryGetDecimalValue(string key);
+        double? TryGetDoubleValue(string key);
+        TEnum? TryGetEnumValue<TEnum>(string key, bool ignoreInvalidValues = false)
+            where TEnum :  struct, System.Enum;
+        System.Guid? TryGetGuidValue(string key);
+        int? TryGetIntValue(string key);
+        T? TryGetJson<T>(string key, bool ignoreDeserializationErrors = false)
+            where T : new();
+        long? TryGetLongValue(string key);
+        short? TryGetShortValue(string key);
+        string? TryGetStringValue(string key);
+    }
+    public interface IReadableMetadata
+    {
+        bool GetBoolValue(string key);
+        byte GetByteValue(string key);
+        char GetCharValue(string key);
+        System.DateTime GetDateTimeValue(string key);
+        decimal GetDecimalValue(string key);
+        double GetDoubleValue(string key);
+        System.Guid GetGuidValue(string key);
+        int GetIntValue(string key);
+        long GetLongValue(string key);
+        short GetShortValue(string key);
+        string GetStringValue(string key);
+        System.Collections.Generic.IDictionary<string, object?> ToDictionary();
+        bool? TryGetBoolValue(string key);
+        byte? TryGetByteValue(string key);
+        char? TryGetCharValue(string key);
+        System.DateTime? TryGetDateTimeValue(string key);
+        decimal? TryGetDecimalValue(string key);
+        double? TryGetDoubleValue(string key);
+        System.Guid? TryGetGuidValue(string key);
+        int? TryGetIntValue(string key);
+        long? TryGetLongValue(string key);
+        short? TryGetShortValue(string key);
+        string? TryGetStringValue(string key);
+    }
+    public interface IStaticJobDefinitionConfig
+    {
+        JobMaster.JobDefinitionConfig Config { get; }
+    }
+    public interface IStaticRecurringSchedulesProfile
+    {
+        string ClusterId { get; }
+        string ProfileId { get; }
+        string? WorkerLane { get; }
+        void Config(JobMaster.RecurringScheduleDefinitionCollection collection);
+    }
+    public interface IWritableMessageData
+    {
+        JobMaster.IWritableMessageData SetBoolValue(string key, bool value);
+        JobMaster.IWritableMessageData SetByteArrayValue(string key, byte[] value);
+        JobMaster.IWritableMessageData SetByteValue(string key, byte value);
+        JobMaster.IWritableMessageData SetCharValue(string key, char value);
+        JobMaster.IWritableMessageData SetDateTimeValue(string key, System.DateTime value);
+        JobMaster.IWritableMessageData SetDecimalValue(string key, decimal value);
+        JobMaster.IWritableMessageData SetDoubleValue(string key, double value);
+        JobMaster.IWritableMessageData SetEnumValue<TEnum>(string key, TEnum value)
+            where TEnum :  struct, System.Enum;
+        JobMaster.IWritableMessageData SetGuidValue(string key, System.Guid value);
+        JobMaster.IWritableMessageData SetIntValue(string key, int value);
+        JobMaster.IWritableMessageData SetJson<T>(string key, T? value)
+            where T : new();
+        JobMaster.IWritableMessageData SetLongValue(string key, long value);
+        JobMaster.IWritableMessageData SetShortValue(string key, short value);
+        JobMaster.IWritableMessageData SetStringValue(string key, string value);
+        System.Collections.Generic.IDictionary<string, object?> ToDictionary();
+        JobMaster.IReadableMessageData ToReadable();
+    }
+    public interface IWritableMetadata
+    {
+        JobMaster.IWritableMetadata SetBoolValue(string key, bool value);
+        JobMaster.IWritableMetadata SetByteValue(string key, byte value);
+        JobMaster.IWritableMetadata SetCharValue(string key, char value);
+        JobMaster.IWritableMetadata SetDateTimeValue(string key, System.DateTime value);
+        JobMaster.IWritableMetadata SetDecimalValue(string key, decimal value);
+        JobMaster.IWritableMetadata SetDoubleValue(string key, double value);
+        JobMaster.IWritableMetadata SetGuidValue(string key, System.Guid value);
+        JobMaster.IWritableMetadata SetIntValue(string key, int value);
+        JobMaster.IWritableMetadata SetLongValue(string key, long value);
+        JobMaster.IWritableMetadata SetShortValue(string key, short value);
+        JobMaster.IWritableMetadata SetStringValue(string key, string value);
+        System.Collections.Generic.IDictionary<string, object?> ToDictionary();
+        JobMaster.IReadableMetadata ToReadable();
+    }
+    public class JobContext
+    {
+        public JobContext() { }
+        public System.Threading.CancellationToken CancellationToken { get; }
+        public string ClusterId { get; }
+        public System.DateTime CreatedAt { get; }
+        public System.Guid Id { get; }
+        public string JobDefinitionId { get; }
+        public int MaxNumberOfRetries { get; }
+        public JobMaster.IReadableMetadata Metadata { get; }
+        public JobMaster.IReadableMessageData MsgData { get; }
+        public int NumberOfFailures { get; }
+        public JobMaster.JobMasterPriority Priority { get; }
+        public JobMaster.RecurringScheduleContext? RecurringSchedule { get; }
+        public System.DateTime ScheduledAt { get; }
+        public System.Guid? SourceId { get; }
+        public System.TimeSpan Timeout { get; }
+        public JobMaster.JobMasterTriggerSourceType TriggerSourceType { get; }
+        public string? WorkerLane { get; }
+    }
+    public class JobDefinitionConfig
+    {
+        public JobDefinitionConfig(string jobDefinitionId, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null) { }
+        public string? ClusterId { get; }
+        public string JobDefinitionId { get; }
+        public int? MaxNumberOfRetries { get; }
+        public JobMaster.IWritableMetadata? Metadata { get; }
+        public JobMaster.JobMasterPriority? Priority { get; }
+        public System.TimeSpan? Timeout { get; }
+        public string? WorkerLane { get; }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public abstract class JobDefinitionConfigAttribute : System.Attribute
+    {
+        protected JobDefinitionConfigAttribute() { }
+    }
+    public static class JobMasterAssemblyDiscoveryExtensions
+    {
+        public static JobMaster.Configuration.IJobMasterAssemblyDiscoveryBuilder JobMasterAssemblyDiscovery(this Microsoft.Extensions.DependencyInjection.IServiceCollection services) { }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public class JobMasterClusterIdAttribute : System.Attribute
+    {
+        public JobMasterClusterIdAttribute(string clusterId) { }
+        public string ClusterId { get; }
+    }
+    public static class JobMasterDefaults
+    {
+        public const JobMaster.ClusterMode DefaultClusterMode = 1;
+        public const int MaxMessageByteSize = 131072;
+        public const int MaxRetryCount = 3;
+        public static readonly System.TimeSpan DataRetentionTtl;
+        public static readonly System.TimeSpan DefaultJobTimeout;
+        public static readonly System.Collections.Generic.IReadOnlyList<System.TimeSpan> RetryDelays;
+        public static readonly System.TimeSpan TransientThreshold;
+        public static class Worker
+        {
+            public const int BucketBufferSize = 250;
+            public const int BucketQtyPerPriority = 1;
+            public const JobMaster.AgentWorkerMode DefaultMode = 1;
+            public const double MaxParallelismFactor = 10D;
+            public const int TransferBatchSize = 1000;
+            public static readonly System.TimeSpan BucketBufferLeadTime;
+        }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public class JobMasterDefinitionIdAttribute : System.Attribute
+    {
+        public JobMasterDefinitionIdAttribute(string jobDefinitionId) { }
+        public string JobDefinitionId { get; }
+    }
+    public enum JobMasterJobStatus
+    {
+        PendingSave = 1,
+        OnMaster = 2,
+        InBucket = 3,
+        Onboarded = 10,
+        Queued = 6,
+        Processing = 4,
+        Succeeded = 5,
+        Failed = 7,
+        Cancelled = 8,
+        Aborted = 9,
+    }
+    public static class JobMasterLimits
+    {
+        public static readonly System.TimeSpan MinDataRetentionTtl;
+        public static readonly System.TimeSpan MinRetryDelay;
+        public static readonly System.TimeSpan RetryInterceptorTimeout;
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public class JobMasterMaxNumberOfRetriesAttribute : System.Attribute
+    {
+        public JobMasterMaxNumberOfRetriesAttribute(int maxNumberOfRetries) { }
+        public int MaxNumberOfRetries { get; }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=true)]
+    public class JobMasterMetadataAttribute : System.Attribute
+    {
+        public JobMasterMetadataAttribute(string key, bool value) { }
+        public JobMasterMetadataAttribute(string key, byte value) { }
+        public JobMasterMetadataAttribute(string key, char value) { }
+        public JobMasterMetadataAttribute(string key, decimal value) { }
+        public JobMasterMetadataAttribute(string key, double value) { }
+        public JobMasterMetadataAttribute(string key, int value) { }
+        public JobMasterMetadataAttribute(string key, long value) { }
+        public JobMasterMetadataAttribute(string key, short value) { }
+        public JobMasterMetadataAttribute(string key, string value) { }
+        public bool? BoolValue { get; set; }
+        public byte? ByteValue { get; set; }
+        public char? CharValue { get; set; }
+        public decimal? DecimalValue { get; set; }
+        public double? DoubleValue { get; set; }
+        public int? IntValue { get; set; }
+        public string Key { get; set; }
+        public long? LongValue { get; set; }
+        public short? ShortValue { get; set; }
+        public string? StringValue { get; set; }
+        public System.Collections.Generic.KeyValuePair<string, object?> ToKeyValuePair() { }
+    }
+    public enum JobMasterPriority
+    {
+        VeryLow = 1,
+        Low = 2,
+        Medium = 3,
+        High = 4,
+        Critical = 5,
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public class JobMasterPriorityAttribute : System.Attribute
+    {
+        public JobMasterPriorityAttribute(JobMaster.JobMasterPriority priority) { }
+        public JobMaster.JobMasterPriority Priority { get; }
+    }
+    public static class JobMasterServiceProviderExtensions
+    {
+        public static System.Threading.Tasks.Task StartJobMasterRuntimeAsync(this System.IServiceProvider serviceProvider) { }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public class JobMasterTimeoutAttribute : System.Attribute
+    {
+        public JobMasterTimeoutAttribute(double timeoutInSeconds) { }
+        public double TimeoutInSeconds { get; }
+    }
+    public enum JobMasterTriggerSourceType
+    {
+        Once = 1,
+        StaticRecurring = 2,
+        DynamicRecurring = 3,
+    }
+    public static class JobMasterTriggerSourceTypeExtensions
+    {
+        public static bool IsRecurringTrigger(this JobMaster.JobMasterTriggerSourceType sourceType) { }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class)]
+    public class JobMasterWorkerLaneAttribute : System.Attribute
+    {
+        public JobMasterWorkerLaneAttribute(string workerLane) { }
+        public string WorkerLane { get; }
+    }
+    public sealed class JobRetryContext
+    {
+        public System.Exception Exception { get; }
+        public JobMaster.JobContext Job { get; }
+        public int NumberOfFailures { get; }
+    }
+    public readonly struct JobRetryDecision
+    {
+        public static JobMaster.JobRetryDecision RetryAfter(System.TimeSpan delay) { }
+        public static JobMaster.JobRetryDecision StopEarly(string? reason = null) { }
+        public static JobMaster.JobRetryDecision UseRetryDelays() { }
+    }
+    public sealed class JobScheduleReceipt
+    {
+        public string? AgentConnectionId { get; }
+        public string? AgentWorkerId { get; }
+        public string? BucketId { get; }
+        public string ClusterId { get; }
+        public JobMaster.JobContext Context { get; }
+        public System.Guid JobId { get; }
+        public JobMaster.ScheduleReceiptStatus Status { get; }
+        public System.Threading.Tasks.Task<bool> CancelAsync() { }
+        public System.Threading.Tasks.Task ConfirmOnMasterAsync() { }
+    }
+    public sealed class NaturalCronScheduleAttribute : JobMaster.RecurringScheduleAttribute
+    {
+        public NaturalCronScheduleAttribute(string expression) { }
+        public override string ExpressionTypeId { get; }
+    }
+    [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=true)]
+    public abstract class RecurringScheduleAttribute : System.Attribute
+    {
+        protected RecurringScheduleAttribute(string expression) { }
+        public string Expression { get; }
+        public abstract string ExpressionTypeId { get; }
+    }
+    public class RecurringScheduleContext
+    {
+        public RecurringScheduleContext() { }
+        public string ClusterId { get; }
+        public System.DateTime CreatedAt { get; }
+        public System.DateTime? EndBefore { get; }
+        public System.Guid Id { get; }
+        public string JobDefinitionId { get; }
+        public JobMaster.IReadableMetadata Metadata { get; }
+        public string? ProfileId { get; }
+        public JobMaster.Extensibility.IRecurrenceCompiledExpr RecurExpression { get; }
+        public JobMaster.RecurringScheduleType RecurringScheduleType { get; }
+        public System.DateTime? StartAfter { get; }
+        public string? StaticDefinitionId { get; }
+        public string? WorkerLane { get; }
+    }
+    public sealed class RecurringScheduleDefinitionCollection
+    {
+        public RecurringScheduleDefinitionCollection(JobMaster.StaticRecurringSchedulesProfileInfo profile, string defaultClusterId) { }
+        public JobMaster.RecurringScheduleDefinitionCollection Add(System.Type handlerType, JobMaster.Extensibility.IRecurrenceCompiledExpr compiledExpr, string? defId = null, JobMaster.JobMasterPriority? priority = default, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default) { }
+        public JobMaster.RecurringScheduleDefinitionCollection Add(System.Type handlerType, string expressionType, string expression, string? defId = null, JobMaster.JobMasterPriority? priority = default, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default) { }
+        public JobMaster.RecurringScheduleDefinitionCollection Add<Th>(JobMaster.Extensibility.IRecurrenceCompiledExpr compiledExpr, string? defId = null, JobMaster.JobMasterPriority? priority = default, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where Th :  class, JobMaster.IJobMasterHandler { }
+        public JobMaster.RecurringScheduleDefinitionCollection Add<Th>(string expressionType, string expression, string? defId = null, JobMaster.JobMasterPriority? priority = default, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where Th :  class, JobMaster.IJobMasterHandler { }
+        public System.Collections.Generic.IReadOnlyList<JobMaster.StaticRecurringScheduleDefinition> ToReadOnly() { }
+    }
+    public sealed class RecurringScheduleReceipt
+    {
+        public string? AgentConnectionId { get; }
+        public string? AgentWorkerId { get; }
+        public string? BucketId { get; }
+        public string ClusterId { get; }
+        public JobMaster.RecurringScheduleContext Context { get; }
+        public System.Guid RecurringScheduleId { get; }
+        public JobMaster.ScheduleReceiptStatus Status { get; }
+        public System.Threading.Tasks.Task<bool> CancelAsync() { }
+        public System.Threading.Tasks.Task ConfirmOnMasterAsync() { }
+    }
+    public enum RecurringScheduleStatus
+    {
+        PendingSave = 1,
+        Active = 2,
+        Canceled = 3,
+        Inactive = 4,
+        Completed = 5,
+    }
+    public static class RecurringScheduleStatusExtensions
+    {
+        public static bool IsCanceledOrInactive(this JobMaster.RecurringScheduleStatus status) { }
+        public static bool IsFinalStatus(this JobMaster.RecurringScheduleStatus status) { }
+    }
+    public enum RecurringScheduleType
+    {
+        Static = 2,
+        Dynamic = 3,
+    }
+    public enum ScheduleReceiptStatus
+    {
+        AcceptedOnTransport = 0,
+        StoredOnMaster = 1,
+    }
+    public class StaticRecurringScheduleDefinition
+    {
+        public string ClusterId { get; }
+        public JobMaster.Extensibility.IRecurrenceCompiledExpr CompiledExpr { get; }
+        public System.DateTime? EndBefore { get; }
+        public string Id { get; }
+        public string JobDefinitionId { get; }
+        public int? MaxNumberOfRetries { get; }
+        public JobMaster.IWritableMetadata? Metadata { get; }
+        public JobMaster.JobMasterPriority? Priority { get; }
+        public System.DateTime? StartAfter { get; }
+        public System.TimeSpan? Timeout { get; }
+        public string? WorkerLane { get; }
+    }
+    public class StaticRecurringSchedulesProfileInfo
+    {
+        public StaticRecurringSchedulesProfileInfo(string profileId, string? clusterId, string? workerLane) { }
+        public string? ClusterId { get; }
+        public bool IsValid { get; }
+        public string ProfileId { get; }
+        public string? WorkerLane { get; }
+    }
+    public sealed class TimeSpanIntervalScheduleAttribute : JobMaster.RecurringScheduleAttribute
+    {
+        public TimeSpanIntervalScheduleAttribute(string expression) { }
+        public override string ExpressionTypeId { get; }
+    }
+    public static class WritableMessageData
+    {
+        public static JobMaster.IWritableMessageData FromDictionary(System.Collections.Generic.IDictionary<string, object?> dictionary) { }
+        public static JobMaster.IWritableMessageData New() { }
+    }
+    public static class WritableMetadata
+    {
+        public static JobMaster.IWritableMetadata FromDictionary(System.Collections.Generic.IDictionary<string, object?> dictionary) { }
+        public static JobMaster.IWritableMetadata New() { }
+    }
+}
+namespace JobMaster.Configuration
+{
+    public interface IAgentConnectionConfigSelector : JobMaster.Configuration.IAgentConnectionProviderSelector
+    {
+        JobMaster.Configuration.IAgentConnectionConfigSelector AgentConnName(string agentConnName);
+        JobMaster.Configuration.IAgentConnectionConfigSelector ProtectConnectionChanges(bool protectConnectionChanges);
+        JobMaster.Configuration.IHybridAgentConnectionConfigSelector UseHybrid();
+    }
+    public interface IAgentConnectionProviderSelector { }
+    public interface IAgentWorkerSelector
+    {
+        JobMaster.Configuration.IAgentWorkerSelector AgentConnName(string agentConnName);
+        JobMaster.Configuration.IAgentWorkerSelector BucketBufferLeadTime(System.TimeSpan bucketDuration);
+        JobMaster.Configuration.IAgentWorkerSelector BucketBufferSize(int bufferSize);
+        JobMaster.Configuration.IAgentWorkerSelector BucketQtyConfig(JobMaster.JobMasterPriority priority, int qty);
+        JobMaster.Configuration.IAgentWorkerSelector ParallelismFactor(double factor);
+        JobMaster.Configuration.IAgentWorkerSelector SetWorkerMode(JobMaster.AgentWorkerMode mode);
+        JobMaster.Configuration.IAgentWorkerSelector SkipWarmUpTime();
+        JobMaster.Configuration.IAgentWorkerSelector TransferBatchSize(int batchSize);
+        JobMaster.Configuration.IAgentWorkerSelector WorkerLane(string workerLane);
+        JobMaster.Configuration.IAgentWorkerSelector WorkerName(string workerName);
+    }
+    public interface IBaseClusterConfigSelector<TSelector>
+        where TSelector : JobMaster.Configuration.IBaseClusterConfigSelector<TSelector>
+    {
+        TSelector ClusterId(string clusterId);
+        TSelector SetAsDefault();
+    }
+    public interface IClusterConfigSelector : JobMaster.Configuration.IBaseClusterConfigSelector<JobMaster.Configuration.IClusterConfigSelector>
+    {
+        JobMaster.Configuration.IAgentConnectionConfigSelector AddAgentConnectionConfig(string agentConnectionName, string? repoType = null, string? cnnString = null);
+        JobMaster.Configuration.IAgentWorkerSelector AddWorker(string? workerName = null, string? agentConnectionName = null, int transferBatchSize = 1000, int bucketBufferSize = 250);
+        JobMaster.Configuration.IClusterConfigSelector Archive(string? targetActiveClusterId = null);
+        [System.Obsolete("Use DefaultJobTimeout instead.")]
+        JobMaster.Configuration.IClusterConfigSelector ClusterDefaultJobTimeout(System.TimeSpan defaultJobTimeout);
+        [System.Obsolete("Use DefaultMaxRetryCount instead.")]
+        JobMaster.Configuration.IClusterConfigSelector ClusterDefaultMaxRetryCount(int defaultMaxRetryCount);
+        [System.Obsolete("Use IanaTimeZoneId instead.")]
+        JobMaster.Configuration.IClusterConfigSelector ClusterIanaTimeZoneId(string ianaTimeZoneId);
+        [System.Obsolete("Use MaxMessageByteSize instead.")]
+        JobMaster.Configuration.IClusterConfigSelector ClusterMaxMessageByteSize(int maxMessageByteSize);
+        [System.Obsolete("Use Mode instead.")]
+        JobMaster.Configuration.IClusterConfigSelector ClusterMode(JobMaster.ClusterMode mode);
+        [System.Obsolete("Use TransientThreshold instead.")]
+        JobMaster.Configuration.IClusterConfigSelector ClusterTransientThreshold(System.TimeSpan transientThreshold);
+        JobMaster.Configuration.IClusterConfigSelector ConfigFromJson(Microsoft.Extensions.Configuration.IConfiguration section);
+        JobMaster.Configuration.IClusterConfigSelector ConfigFromJson(System.IO.Stream stream);
+        JobMaster.Configuration.IClusterConfigSelector ConfigFromJson(string jsonOrFilePath);
+        JobMaster.Configuration.IClusterConfigSelector DataRetentionTtl(System.TimeSpan dataRetentionTtl, string? targetArchivedClusterId = null);
+        JobMaster.Configuration.IClusterConfigSelector DebugJsonlFileLogger(string filePath, int maxBufferItems = 500, System.TimeSpan? flushInterval = default);
+        JobMaster.Configuration.IClusterConfigSelector DefaultJobTimeout(System.TimeSpan defaultJobTimeout);
+        JobMaster.Configuration.IClusterConfigSelector DefaultMaxRetryCount(int defaultMaxRetryCount);
+        JobMaster.Configuration.IClusterConfigSelector DisablePriority(JobMaster.JobMasterPriority priority);
+        JobMaster.Configuration.IClusterConfigSelector IanaTimeZoneId(string ianaTimeZoneId);
+        JobMaster.Configuration.IClusterConfigSelector InterceptRetry(System.Func<JobMaster.JobRetryContext, JobMaster.JobRetryDecision> interceptor);
+        JobMaster.Configuration.IClusterConfigSelector InterceptRetry<TInterceptor>()
+            where TInterceptor :  class, JobMaster.IJobMasterRetryInterceptor;
+        JobMaster.Configuration.IClusterConfigSelector MaxMessageByteSize(int maxMessageByteSize);
+        JobMaster.Configuration.IClusterConfigSelector MigrateTo(string targetActiveClusterId);
+        JobMaster.Configuration.IClusterConfigSelector Mode(JobMaster.ClusterMode mode);
+        JobMaster.Configuration.IClusterConfigSelector RetainDataForever();
+        JobMaster.Configuration.IClusterConfigSelector RetryDelays(params System.TimeSpan[] delays);
+        JobMaster.Configuration.IClusterConfigSelector TransientThreshold(System.TimeSpan transientThreshold);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector UseStandaloneCluster();
+    }
+    public interface IClusterStandaloneConfigSelector
+    {
+        JobMaster.Configuration.IClusterStandaloneConfigSelector AddWorker(string? workerName = null, string? workerLane = null, double? parallelismFactor = default, int batchSize = 250);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector Archive(string? targetActiveClusterId = null);
+        [System.Obsolete("Use DataRetentionTtl instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterDataRetentionTtl(System.TimeSpan dataRetentionTtl, string? targetArchivedClusterId = null);
+        [System.Obsolete("Use DefaultJobTimeout instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterDefaultJobTimeout(System.TimeSpan defaultJobTimeout);
+        [System.Obsolete("Use DefaultMaxRetryCount instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterDefaultMaxRetryCount(int defaultMaxRetryCount);
+        [System.Obsolete("Use IanaTimeZoneId instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterIanaTimeZoneId(string ianaTimeZoneId);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterId(string clusterId);
+        [System.Obsolete("Use MaxMessageByteSize instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterMaxMessageByteSize(int maxMessageByteSize);
+        [System.Obsolete("Use MigrateTo instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterMigrateTo(string targetActiveClusterId);
+        [System.Obsolete("Use Mode instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterMode(JobMaster.ClusterMode mode);
+        [System.Obsolete("Use TransientThreshold instead.")]
+        JobMaster.Configuration.IClusterStandaloneConfigSelector ClusterTransientThreshold(System.TimeSpan transientThreshold);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector DataRetentionTtl(System.TimeSpan dataRetentionTtl, string? targetArchivedClusterId = null);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector DefaultJobTimeout(System.TimeSpan defaultJobTimeout);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector DefaultMaxRetryCount(int defaultMaxRetryCount);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector DisablePriority(JobMaster.JobMasterPriority priority);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector IanaTimeZoneId(string ianaTimeZoneId);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector InterceptRetry(System.Func<JobMaster.JobRetryContext, JobMaster.JobRetryDecision> interceptor);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector InterceptRetry<TInterceptor>()
+            where TInterceptor :  class, JobMaster.IJobMasterRetryInterceptor;
+        JobMaster.Configuration.IClusterStandaloneConfigSelector MaxMessageByteSize(int maxMessageByteSize);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector MigrateTo(string targetActiveClusterId);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector Mode(JobMaster.ClusterMode mode);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector RetainDataForever();
+        JobMaster.Configuration.IClusterStandaloneConfigSelector RetryDelays(params System.TimeSpan[] delays);
+        JobMaster.Configuration.IClusterStandaloneConfigSelector SetAsDefault();
+        JobMaster.Configuration.IClusterStandaloneConfigSelector TransientThreshold(System.TimeSpan transientThreshold);
+    }
+    public interface IHybridAgentConnectionConfigSelector
+    {
+        JobMaster.Configuration.IHybridAgentConnectionConfigSelector AgentConnName(string agentConnName);
+        JobMaster.Configuration.IHybridAgentConnectionConfigSelector Execution(System.Action<JobMaster.Configuration.IAgentConnectionProviderSelector> configure);
+        JobMaster.Configuration.IHybridAgentConnectionConfigSelector ProtectConnectionChanges(bool protectConnectionChanges);
+        JobMaster.Configuration.IHybridAgentConnectionConfigSelector Transport(System.Action<JobMaster.Configuration.IAgentConnectionProviderSelector> configure);
+    }
+    public interface IJobMasterAssemblyDiscoveryBuilder
+    {
+        JobMaster.Configuration.IJobMasterAssemblyDiscoveryBuilder AddAssemblies(params System.Reflection.Assembly[] assemblies);
+        JobMaster.Configuration.IJobMasterAssemblyDiscoveryBuilder AddAssembly(System.Reflection.Assembly assembly);
+        JobMaster.Configuration.IJobMasterAssemblyDiscoveryBuilder AddAssemblyContaining<T>();
+    }
+}
+namespace JobMaster.Extensibility
+{
+    public interface IRecurrenceCompiledExpr
+    {
+        string Expression { get; }
+        string ExpressionTypeId { get; }
+        System.DateTime? GetNextOccurrence(System.DateTime dateTime, string ianaTimeZoneId);
+        bool HasEnded(System.DateTime dateTime, string ianaTimeZoneId);
+    }
+    public interface IRecurrenceExprCompiler
+    {
+        string ExpressionTypeId { get; }
+        JobMaster.Extensibility.IRecurrenceCompiledExpr Compile(string expression);
+        JobMaster.Extensibility.IRecurrenceCompiledExpr? TryCompile(string expression);
+    }
+    public static class RecurrenceCompilerFactory
+    {
+        public static JobMaster.Extensibility.IRecurrenceExprCompiler GetCompiler(string recurrenceTypeId) { }
+        public static void RegisterCompiler(JobMaster.Extensibility.IRecurrenceExprCompiler compiler, bool replaceIfExists = true) { }
+        public static JobMaster.Extensibility.IRecurrenceExprCompiler? TryGetCompiler(string recurrenceTypeId) { }
+    }
+    public static class RecurrenceExprCompiler
+    {
+        public static JobMaster.Extensibility.IRecurrenceCompiledExpr Compile(string recurrenceTypeId, string expression) { }
+        public static JobMaster.Extensibility.IRecurrenceCompiledExpr? TryCompile(string recurrenceTypeId, string expression) { }
+    }
+}
+namespace JobMaster.RecurrenceExpressions.NaturalCron
+{
+    public class NaturalCronCompiledExpr : JobMaster.Extensibility.IRecurrenceCompiledExpr
+    {
+        public NaturalCronCompiledExpr(string expression, NaturalCron.NaturalCronExpr naturalCronExpr) { }
+        public string Expression { get; }
+        public string ExpressionTypeId { get; }
+        public System.DateTime? GetNextOccurrence(System.DateTime dateTime, string ianaTimeZoneId) { }
+        public bool HasEnded(System.DateTime dateTime, string ianaTimeZoneId) { }
+    }
+    public class NaturalCronExprCompiler : JobMaster.Extensibility.IRecurrenceExprCompiler
+    {
+        public const string TypeId = "NaturalCron";
+        public NaturalCronExprCompiler() { }
+        public string ExpressionTypeId { get; }
+        public JobMaster.Extensibility.IRecurrenceCompiledExpr Compile(string expression) { }
+        public JobMaster.Extensibility.IRecurrenceCompiledExpr? TryCompile(string expression) { }
+    }
+    public static class NaturalCronExprExtensions
+    {
+        public static JobMaster.RecurringScheduleDefinitionCollection Add<Th>(this JobMaster.RecurringScheduleDefinitionCollection collection, NaturalCron.NaturalCronExpr naturalCronExpr, string? defId = null, JobMaster.JobMasterPriority? priority = default, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where Th :  class, JobMaster.IJobMasterHandler { }
+        public static JobMaster.RecurringScheduleDefinitionCollection NaturalCronAdd<Th>(this JobMaster.RecurringScheduleDefinitionCollection collection, string naturalCronExpression, string? defId = null, JobMaster.JobMasterPriority? priority = default, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where Th :  class, JobMaster.IJobMasterHandler { }
+        public static JobMaster.RecurringScheduleReceipt NaturalCronRecurring<T>(this JobMaster.IJobMasterScheduler scheduler, string naturalCronExpression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler { }
+        public static System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> NaturalCronRecurringAsync<T>(this JobMaster.IJobMasterScheduler scheduler, string naturalCronExpression, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler { }
+        public static JobMaster.RecurringScheduleReceipt Recurring<T>(this JobMaster.IJobMasterScheduler scheduler, NaturalCron.NaturalCronExpr naturalCronExpr, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler { }
+        public static System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync<T>(this JobMaster.IJobMasterScheduler scheduler, NaturalCron.NaturalCronExpr naturalCronExpr, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler { }
+    }
+}
+namespace JobMaster.RecurrenceExpressions.TimeSpanInterval
+{
+    public sealed class TimeSpanIntervalCompiledExpr : JobMaster.Extensibility.IRecurrenceCompiledExpr
+    {
+        public TimeSpanIntervalCompiledExpr() { }
+        public string Expression { get; }
+        public string ExpressionTypeId { get; }
+        public System.TimeSpan Interval { get; }
+        public System.DateTime? GetNextOccurrence(System.DateTime dateTime, string ianaTimeZoneId) { }
+        public bool HasEnded(System.DateTime dateTime, string ianaTimeZoneId) { }
+    }
+    public static class TimeSpanIntervalCompiledExprExtensions
+    {
+        public static JobMaster.RecurringScheduleDefinitionCollection Add<Th>(this JobMaster.RecurringScheduleDefinitionCollection collection, System.TimeSpan timeSpan, string? defId = null, JobMaster.JobMasterPriority? priority = default, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where Th :  class, JobMaster.IJobMasterHandler { }
+        public static JobMaster.RecurringScheduleReceipt Recurring<T>(this JobMaster.IJobMasterScheduler scheduler, System.TimeSpan timeSpan, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler { }
+        public static System.Threading.Tasks.Task<JobMaster.RecurringScheduleReceipt> RecurringAsync<T>(this JobMaster.IJobMasterScheduler scheduler, System.TimeSpan timeSpan, JobMaster.IWritableMessageData? data = null, string? clusterId = null, JobMaster.JobMasterPriority? priority = default, string? workerLane = null, System.TimeSpan? timeout = default, int? maxNumberOfRetries = default, JobMaster.IWritableMetadata? metadata = null, System.DateTime? startAfter = default, System.DateTime? endBefore = default)
+            where T : JobMaster.IJobMasterHandler { }
+    }
+    public sealed class TimeSpanIntervalExprCompiler : JobMaster.Extensibility.IRecurrenceExprCompiler
+    {
+        public const string TypeId = "TimeSpanInterval";
+        public TimeSpanIntervalExprCompiler() { }
+        public string ExpressionTypeId { get; }
+        public JobMaster.Extensibility.IRecurrenceCompiledExpr Compile(string expression) { }
+        public JobMaster.Extensibility.IRecurrenceCompiledExpr? TryCompile(string expression) { }
+        public static JobMaster.RecurrenceExpressions.TimeSpanInterval.TimeSpanIntervalCompiledExpr FromInterval(System.TimeSpan interval) { }
+    }
+}
+namespace JobMaster.Serialization
+{
+    public interface IJobMasterMessageJsonSerializer
+    {
+        object Deserialize(string json, System.Type type);
+        T Deserialize<T>(string json);
+        string Serialize<T>(T obj);
+    }
+    public sealed class SystemTextJsonMessageSerializer : JobMaster.Serialization.IJobMasterMessageJsonSerializer
+    {
+        public SystemTextJsonMessageSerializer(bool rejectUnknownProperties = false) { }
+        public object Deserialize(string json, System.Type type) { }
+        public T Deserialize<T>(string json) { }
+        public string Serialize<T>(T obj) { }
+    }
+}

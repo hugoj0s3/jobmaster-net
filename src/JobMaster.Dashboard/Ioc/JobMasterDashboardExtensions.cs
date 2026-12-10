@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
-using JobMaster.Dashboard.Configurations;
-using JobMaster.Dashboard.Configurations.Auth;
+using JobMaster.Dashboard.Configuration;
 using JobMaster.Dashboard.AuthRetention;
 using JobMaster.Dashboard.Endpoints;
 using JobMaster.Dashboard.Ioc.Selectors;
@@ -13,7 +12,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 
-namespace JobMaster.Dashboard.Ioc;
+namespace JobMaster.Dashboard;
 
 public static class JobMasterDashboardExtensions
 {

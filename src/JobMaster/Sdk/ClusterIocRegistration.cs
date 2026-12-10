@@ -1,4 +1,3 @@
-using JobMaster.Abstractions;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Background;
 using JobMaster.Sdk.Abstractions.Config;
@@ -11,6 +10,7 @@ using JobMaster.Sdk.Ioc;
 using JobMaster.Sdk.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using JobMaster.Engine.Scheduling;
 
 namespace JobMaster.Sdk;
 

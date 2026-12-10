@@ -1,7 +1,5 @@
 using System.Text.Json;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Ioc.Extensions;
+using JobMaster;
 using StackExchange.Redis;
 using TargetTestClusterIdApp;
 using TargetTestClusterIdApp.Handlers;

@@ -1,6 +1,5 @@
 using FluentAssertions;
-using JobMaster.Dashboard.Configurations;
-using JobMaster.Dashboard.Configurations.Auth;
+using JobMaster.Dashboard.Configuration;
 using JobMaster.Dashboard.OpenApi;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;

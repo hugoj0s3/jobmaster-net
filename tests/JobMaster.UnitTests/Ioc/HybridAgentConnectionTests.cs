@@ -1,7 +1,5 @@
 using FluentAssertions;
-using JobMaster;
-using JobMaster.Abstractions.Ioc.Selectors;
-using JobMaster.Abstractions.Models;
+using JobMaster.Configuration;
 using JobMaster.MySql;
 using JobMaster.NatsJetStream;
 using JobMaster.NatsJetStream.Background;

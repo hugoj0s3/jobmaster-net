@@ -1,8 +1,5 @@
 using FluentAssertions;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster.Extensibility;
 using JobMaster.Cronos;
 using JobMaster.NCrontab;
 using JobMaster.RecurrenceExpressions.NaturalCron;

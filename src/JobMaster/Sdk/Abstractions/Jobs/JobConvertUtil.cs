@@ -1,4 +1,4 @@
-using JobMaster.Abstractions.Models;
+using JobMaster.Engine.Models;
 using JobMaster.Sdk.Abstractions.Models.Jobs;
 
 namespace JobMaster.Sdk.Abstractions.Jobs;
