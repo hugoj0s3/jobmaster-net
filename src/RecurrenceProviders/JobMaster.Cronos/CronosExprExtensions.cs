@@ -34,7 +34,7 @@ public static class CronosExprExtensions
         DateTime? startAfter = null,
         DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiledExpr = RecurrenceExprCompiler.Compile(CronosExprCompiler.TypeId, cronExpression);
+        var compiledExpr = RecurrenceExprCompilers.Compile(CronosExprCompiler.TypeId, cronExpression);
         return await scheduler.RecurringAsync<T>(compiledExpr, data, clusterId, priority, workerLane, timeout, maxNumberOfRetries, metadata, startAfter, endBefore);
     }
 
@@ -52,7 +52,7 @@ public static class CronosExprExtensions
         DateTime? startAfter = null,
         DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiledExpr = RecurrenceExprCompiler.Compile(CronosExprCompiler.TypeId, cronExpression);
+        var compiledExpr = RecurrenceExprCompilers.Compile(CronosExprCompiler.TypeId, cronExpression);
         return scheduler.Recurring<T>(compiledExpr, data, clusterId, priority, workerLane, timeout, maxNumberOfRetries, metadata, startAfter, endBefore);
     }
 

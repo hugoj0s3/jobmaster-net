@@ -33,7 +33,7 @@ public sealed class TimeSpanIntervalExprCompiler : IRecurrenceExprCompiler
     /// <summary>Creates a compiled expression directly from a <see cref="TimeSpan"/> value.</summary>
     public static TimeSpanIntervalCompiledExpr FromInterval(TimeSpan interval)
     {
-        return (TimeSpanIntervalCompiledExpr) RecurrenceExprCompiler.Compile(TypeId, interval.ToString());
+        return (TimeSpanIntervalCompiledExpr) RecurrenceExprCompilers.Compile(TypeId, interval.ToString());
     }
 
     private (string? error, IRecurrenceCompiledExpr? expr) TryCompileInternal(string expression)

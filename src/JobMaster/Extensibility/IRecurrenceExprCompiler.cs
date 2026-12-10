@@ -3,7 +3,7 @@ namespace JobMaster.Extensibility;
 /// <summary>
 /// Compiles recurrence expression strings into executable <see cref="IRecurrenceCompiledExpr"/> instances.
 /// Implement this interface to add support for a custom recurrence type and register it via
-/// <see cref="RecurrenceCompilerFactory.RegisterCompiler"/>.
+/// <see cref="RecurrenceExprCompilers.Register"/>.
 /// </summary>
 public interface IRecurrenceExprCompiler
 {

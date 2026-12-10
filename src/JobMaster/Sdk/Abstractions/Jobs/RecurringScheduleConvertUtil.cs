@@ -18,7 +18,7 @@ internal static class RecurringScheduleConvertUtil
         var entity = new RecurringSchedule(raw.ClusterId)
         {
             Id = raw.Id,
-            RecurExpression = RecurrenceExprCompiler.Compile(raw.ExpressionTypeId, raw.Expression),
+            RecurExpression = RecurrenceExprCompilers.Compile(raw.ExpressionTypeId, raw.Expression),
             JobDefinitionId = raw.JobDefinitionId,
             StaticDefinitionId = raw.StaticDefinitionId,
             ProfileId = raw.ProfileId,
@@ -104,7 +104,7 @@ internal static class RecurringScheduleConvertUtil
             CreatedAt = recurringSchedule.CreatedAt,
             RecurringScheduleType = recurringSchedule.RecurringScheduleType,
             StaticDefinitionId = recurringSchedule.StaticDefinitionId,
-            RecurExpression = RecurrenceExprCompiler.Compile(recurringSchedule.ExpressionTypeId, recurringSchedule.Expression),
+            RecurExpression = RecurrenceExprCompilers.Compile(recurringSchedule.ExpressionTypeId, recurringSchedule.Expression),
             JobDefinitionId = recurringSchedule.JobDefinitionId,
             StartAfter = recurringSchedule.StartAfter,
             EndBefore = recurringSchedule.EndBefore,

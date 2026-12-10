@@ -153,7 +153,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     public RecurringScheduleReceipt Recurring<T>(string expressionTypeId, string expression, IWritableMessageData? data = null, string? clusterId = null, JobMasterPriority? priority = null, string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null, DateTime? startAfter = null, DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiled = RecurrenceExprCompiler.Compile(expressionTypeId, expression);
+        var compiled = RecurrenceExprCompilers.Compile(expressionTypeId, expression);
         var recurring = NewRecurSchedule<T>(clusterId, data, compiled, priority, timeout, maxNumberOfRetries, metadata, startAfter, endBefore, workerLane);
         var raw = recurring.ToModel();
         EnsureCanSave(raw);
@@ -164,7 +164,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     public async Task<RecurringScheduleReceipt> RecurringAsync<T>(string expressionTypeId, string expression, IWritableMessageData? data = null, string? clusterId = null, JobMasterPriority? priority = null, string? workerLane = null,  TimeSpan? timeout = null, int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null, DateTime? startAfter = null, DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiled = RecurrenceExprCompiler.Compile(expressionTypeId, expression);
+        var compiled = RecurrenceExprCompilers.Compile(expressionTypeId, expression);
         var recurring = NewRecurSchedule<T>(clusterId, data, compiled, priority, timeout, maxNumberOfRetries, metadata, startAfter, endBefore, workerLane);
         var raw = recurring.ToModel();
         EnsureCanSave(raw);
@@ -445,7 +445,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime? startAfter = null,
         DateTime? endBefore = null)
     {
-        var compiled = RecurrenceExprCompiler.Compile(expressionTypeId, expression);
+        var compiled = RecurrenceExprCompilers.Compile(expressionTypeId, expression);
         var recurring = NewRecurSchedule(clusterId, config, data, compiled, startAfter, endBefore);
         var raw = recurring.ToModel();
         EnsureCanSave(raw);
@@ -476,7 +476,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime? startAfter = null,
         DateTime? endBefore = null)
     {
-        var compiled = RecurrenceExprCompiler.Compile(expressionTypeId, expression);
+        var compiled = RecurrenceExprCompilers.Compile(expressionTypeId, expression);
         var recurring = NewRecurSchedule(clusterId, config, data, compiled, startAfter, endBefore);
         var raw = recurring.ToModel();
         EnsureCanSave(raw);
@@ -556,6 +556,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime? startAfter,
         DateTime? endBefore)
     {
+        RecurrenceExprCompilers.EnsureRegistered(expression.ExpressionTypeId);
         clusterId = ResolveClusterId(clusterId ?? config.ClusterId);
         return RecurringSchedule.New(
             clusterId,
@@ -580,6 +581,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime? endBefore,
         string? workerLane) where T : IJobMasterHandler
     {
+        RecurrenceExprCompilers.EnsureRegistered(expression.ExpressionTypeId);
         clusterId = ResolveClusterId(JobUtil.GetClusterId(typeof(T), clusterId));
         var rec = RecurringSchedule.New<T>(
             clusterId,

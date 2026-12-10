@@ -31,7 +31,18 @@
   - `IWriteableMessageData` → `IWritableMessageData`, and `WriteableMessageData` → `WritableMessageData` (matching `IWritableMetadata` / `WritableMetadata`).
   - `JobMasterTriggerSourceTypeExtension` → `JobMasterTriggerSourceTypeExtensions`.
   - `JobMaster.SqlBase.ConfigExtensions` → `JobMaster.SqlConfigExtensions`. Only matters if you called `DisableAutoProvisionSqlSchema` as a static method; as an extension method it works with `using JobMaster;`.
+- **`RecurrenceCompilerFactory` and `RecurrenceExprCompiler` are merged into `RecurrenceExprCompilers` (`JobMaster.Extensibility`).** One class now registers compilers and compiles expressions:
+  - `RecurrenceCompilerFactory.RegisterCompiler(compiler)` → `RecurrenceExprCompilers.Register(compiler)` (same `replaceIfExists` parameter).
+  - `RecurrenceExprCompiler.Compile(typeId, expression)` → `RecurrenceExprCompilers.Compile(typeId, expression)`.
+  - `RecurrenceExprCompiler.TryCompile` is removed (nothing used it). Call your compiler's own `TryCompile` (`IRecurrenceExprCompiler.TryCompile`) instead.
+  - `GetCompiler` / `TryGetCompiler` are no longer public.
+
+  Nothing changes if you only use the built-in expressions, Cronos or NCrontab.
 - **No longer public, as they were never meant to be used directly:** `NeverRecursCompiledExpr` and `NeverRecursExprCompiler` (the default value behind `RecurringScheduleContext.RecurExpression`), `JobExecutionOutcomeStatus`, and `JobMaster.SqlBase.SqlJobMasterRuntimeSetup`.
+
+### Fixed
+
+- **A recurring schedule whose expression type isn't registered is now rejected when you create it.** Passing an already-compiled expression from a compiler that was never registered (for example, a custom compiler without `RecurrenceExprCompilers.Register`) used to save the schedule, which then failed when it was read back. `Recurring` / `RecurringAsync` and the static schedule `Add` overloads now throw `ArgumentException` ("Unknown recurrence type") right away, as they already did for expressions passed as strings.
 
 ---
 

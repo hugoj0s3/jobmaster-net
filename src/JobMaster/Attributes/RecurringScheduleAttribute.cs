@@ -28,7 +28,7 @@ public abstract class RecurringScheduleAttribute : Attribute
 
     /// <summary>
     /// Must match an <see cref="IRecurrenceExprCompiler.ExpressionTypeId"/> registered with
-    /// <see cref="RecurrenceCompilerFactory"/> — the same extension point a custom compiler already
+    /// <see cref="RecurrenceExprCompilers"/> — the same extension point a custom compiler already
     /// registers through, so a third-party compiler can supply its own <see cref="RecurringScheduleAttribute"/>
     /// subclass the same way the built-in ones do.
     /// </summary>

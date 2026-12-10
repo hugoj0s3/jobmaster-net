@@ -34,7 +34,7 @@ public static class NCrontabExprExtensions
         DateTime? startAfter = null,
         DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiledExpr = RecurrenceExprCompiler.Compile(NCrontabExprCompiler.TypeId, ncrontabExpression);
+        var compiledExpr = RecurrenceExprCompilers.Compile(NCrontabExprCompiler.TypeId, ncrontabExpression);
         return await scheduler.RecurringAsync<T>(compiledExpr, data, clusterId, priority, workerLane, timeout, maxNumberOfRetries, metadata, startAfter, endBefore);
     }
 
@@ -52,7 +52,7 @@ public static class NCrontabExprExtensions
         DateTime? startAfter = null,
         DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiledExpr = RecurrenceExprCompiler.Compile(NCrontabExprCompiler.TypeId, ncrontabExpression);
+        var compiledExpr = RecurrenceExprCompilers.Compile(NCrontabExprCompiler.TypeId, ncrontabExpression);
         return scheduler.Recurring<T>(compiledExpr, data, clusterId, priority, workerLane, timeout, maxNumberOfRetries, metadata, startAfter, endBefore);
     }
 

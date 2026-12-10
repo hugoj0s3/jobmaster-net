@@ -88,7 +88,7 @@ public sealed class RecurringScheduleDefinitionCollection
         DateTime? startAfter = null,
         DateTime? endBefore = null)
     {
-        var compiled = RecurrenceExprCompiler.Compile(expressionType, expression);
+        var compiled = RecurrenceExprCompilers.Compile(expressionType, expression);
         return Add(handlerType, compiled, defId, priority, timeout, maxNumberOfRetries, metadata, startAfter, endBefore);
     }
 
@@ -270,5 +270,6 @@ public sealed class RecurringScheduleDefinitionCollection
             throw new ArgumentException("CompiledExpr.ExpressionTypeId is required.");
         if (string.IsNullOrWhiteSpace(expr.Expression))
             throw new ArgumentException("CompiledExpr.Expression is required.");
+        RecurrenceExprCompilers.EnsureRegistered(expr.ExpressionTypeId);
     }
 }

@@ -7,12 +7,13 @@ public static class JobMasterNCrontabServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the NCrontab recurrence compiler (<see cref="NCrontabExprCompiler.TypeId"/>). Unlike the built-in
-    /// <c>TimeSpanInterval</c>/<c>NaturalCron</c> compilers, NCrontab ships as a separate assembly and is not
-    /// auto-discovered by <see cref="RecurrenceCompilerFactory"/> -- call this before <c>AddJobMasterCluster</c>.
+    /// <c>TimeSpanInterval</c>/<c>NaturalCron</c> compilers, NCrontab ships as a separate package and isn't registered
+    /// until you call this (see <see cref="RecurrenceExprCompilers"/>). Call it before <c>AddJobMasterCluster</c>, in every
+    /// app that schedules or runs NCrontab schedules.
     /// </summary>
     public static IServiceCollection AddJobMasterNCrontab(this IServiceCollection services)
     {
-        RecurrenceCompilerFactory.RegisterCompiler(new NCrontabExprCompiler());
+        RecurrenceExprCompilers.Register(new NCrontabExprCompiler());
         return services;
     }
 }

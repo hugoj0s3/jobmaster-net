@@ -6,6 +6,22 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### `RecurrenceExprCompilers`: one class for registering and compiling (2026-12-10)
+- `RecurrenceCompilerFactory` (a registry, not a factory) and `RecurrenceExprCompiler` (only forwarded to it) are merged
+  into `RecurrenceExprCompilers` (`JobMaster.Extensibility`). Public: `Register(compiler, replaceIfExists = true)`,
+  `Compile`. Internal: `TryGetCompiler`, `EnsureRegistered`. The static `TryCompile` had no callers and is removed. The
+  built-ins are registered through `Register` in the static constructor. `Compile` had a dead `null` check after a
+  lookup that already threw; it's now one lookup and one throw, with a message that says how to register.
+- Built-ins (`NaturalCron`, `TimeSpanInterval`, `NeverRecurs`) are registered explicitly when the class is first used,
+  instead of a reflection scan of `JobMaster.dll` on first lookup. One side effect: `Register(x,
+  replaceIfExists: false)` for a built-in type ID now keeps the built-in (before, a registration made before the first
+  lookup won).
+- Fix: `JobMasterScheduler.NewRecurSchedule` (both overloads) and `RecurringScheduleDefinitionCollection.ValidateCompiled`
+  call `RecurrenceExprCompilers.EnsureRegistered(typeId)`. A compiled expression from an unregistered compiler used to be
+  saved, then failed when read back; it's now rejected up front, like string expressions already were.
+- `RecurrenceExprCompilersTests` (6): built-ins without setup, `Register` replace / keep, unknown type, and the two
+  `EnsureRegistered` paths (both confirmed to fail with the check disabled).
+
 #### Public API freeze: namespace layout (2026-12-10)
 Step 1 of the 0.0.14 plan (Abstractions cleanup + `JobMaster.Sdk`). 0.0.15 is the first beta, so every public namespace
 change is done here in one pass (no `[Obsolete]`, as the old reminder asked). Solution builds with 0 errors; unit tests

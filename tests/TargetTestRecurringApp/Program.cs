@@ -9,7 +9,7 @@ using TargetTestRecurringApp.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Cronos/NCrontab are separate assemblies and are not auto-discovered by RecurrenceCompilerFactory
+// Cronos/NCrontab are separate packages and are only registered with RecurrenceExprCompilers by these calls
 // (unlike the built-in TimeSpanInterval/NaturalCron compilers) -- must register before AddJobMasterCluster.
 builder.Services.AddJobMasterCronos();
 builder.Services.AddJobMasterNCrontab();

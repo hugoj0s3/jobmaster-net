@@ -81,7 +81,7 @@ public static class NaturalCronExprExtensions
         DateTime? startAfter = null,
         DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiledExpr = RecurrenceExprCompiler.Compile(NaturalCronExprCompiler.TypeId, naturalCronExpression);
+        var compiledExpr = RecurrenceExprCompilers.Compile(NaturalCronExprCompiler.TypeId, naturalCronExpression);
         return await scheduler.RecurringAsync<T>(compiledExpr, data, clusterId, priority, workerLane, timeout, maxNumberOfRetries, metadata, startAfter, endBefore);
     }
 
@@ -99,7 +99,7 @@ public static class NaturalCronExprExtensions
         DateTime? startAfter = null,
         DateTime? endBefore = null) where T : IJobMasterHandler
     {
-        var compiledExpr = RecurrenceExprCompiler.Compile(NaturalCronExprCompiler.TypeId, naturalCronExpression);
+        var compiledExpr = RecurrenceExprCompilers.Compile(NaturalCronExprCompiler.TypeId, naturalCronExpression);
         return scheduler.Recurring<T>(compiledExpr, data, clusterId, priority, workerLane, timeout, maxNumberOfRetries, metadata, startAfter, endBefore);
     }
 

@@ -10,11 +10,11 @@ namespace JobMaster.UnitTests.RecurrenceExpressions;
 // Every provider namespace is imported, so the prefixed string overloads are also checked to resolve unambiguously.
 public class StringExprExtensionsTests
 {
-    // The factory is process-wide: don't replace a compiler another test class may have registered.
+    // The registry is process-wide: don't replace a compiler another test class may have registered.
     static StringExprExtensionsTests()
     {
-        RecurrenceCompilerFactory.RegisterCompiler(new CronosExprCompiler(), replaceIfExists: false);
-        RecurrenceCompilerFactory.RegisterCompiler(new NCrontabExprCompiler(), replaceIfExists: false);
+        RecurrenceExprCompilers.Register(new CronosExprCompiler(), replaceIfExists: false);
+        RecurrenceExprCompilers.Register(new NCrontabExprCompiler(), replaceIfExists: false);
     }
 
     [Fact]
