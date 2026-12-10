@@ -18,11 +18,13 @@ namespace JobMaster.Serialization;
 /// doesn't own. For <see cref="SystemTextJsonMessageSerializer"/>, pass <c>rejectUnknownProperties: true</c>.
 /// </para>
 /// <para>
-/// Users get it through
-/// <c>DefineJobMasterMessageJsonSerializer(primary, params fallbacks)</c>.
+/// To switch serializer without downtime, deploy in two steps: first every node with
+/// <c>new FallbackMessageJsonSerializer(strictOldSerializer, newSerializer)</c> (still writing the old format,
+/// already reading the new one), then, once every node runs it,
+/// <c>new FallbackMessageJsonSerializer(strictNewSerializer, oldSerializer)</c>.
 /// </para>
 /// </summary>
-internal sealed class FallbackMessageJsonSerializer : IJobMasterMessageJsonSerializer
+public sealed class FallbackMessageJsonSerializer : IJobMasterMessageJsonSerializer
 {
     private readonly IJobMasterMessageJsonSerializer primary;
     private readonly IReadOnlyList<IJobMasterMessageJsonSerializer> readers;

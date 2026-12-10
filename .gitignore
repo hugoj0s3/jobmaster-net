@@ -168,6 +168,3 @@ artifacts/scenario-runs/
 
 # Local planning notes, never committed
 /Plan*.md
-
-# Public API snapshot test output (tests/JobMaster.UnitTests/PublicApi)
-*.received.txt

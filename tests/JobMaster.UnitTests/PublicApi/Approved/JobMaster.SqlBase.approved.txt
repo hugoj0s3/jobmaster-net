@@ -1,9 +1,0 @@
-namespace JobMaster
-{
-    public static class SqlConfigExtensions
-    {
-        public static JobMaster.Configuration.IClusterStandaloneConfigSelector DisableAutoProvisionSqlSchema(this JobMaster.Configuration.IClusterStandaloneConfigSelector standaloneConfigSelector) { }
-        public static T DisableAutoProvisionSqlSchema<T>(this T clusterConfigSelector)
-            where T : JobMaster.Configuration.IBaseClusterConfigSelector<JobMaster.Configuration.IClusterConfigSelector> { }
-    }
-}

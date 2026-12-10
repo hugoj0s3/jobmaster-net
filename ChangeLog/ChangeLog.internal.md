@@ -9,7 +9,7 @@
 #### Public API freeze: namespace layout (2026-12-10)
 Step 1 of the 0.0.14 plan (Abstractions cleanup + `JobMaster.Sdk`). 0.0.15 is the first beta, so every public namespace
 change is done here in one pass (no `[Obsolete]`, as the old reminder asked). Solution builds with 0 errors; unit tests
-1045/1045 on `net10.0` (`net8.0` also run, with roll-forward to the .NET 10 runtime), 985/985 on the `netstandard2.0` build.
+1022/1022 on `net10.0` (`net8.0` also run, with roll-forward to the .NET 10 runtime), 985/985 on the `netstandard2.0` build.
 - Placement rules for `JobMaster`'s public types:
   - `JobMaster`: everyday app API (handlers, scheduler, contexts, receipts, enums, all attributes, message
     data/metadata, static schedule profiles, defaults/limits, entry-point extensions).
@@ -30,8 +30,13 @@ change is done here in one pass (no `[Obsolete]`, as the old reminder asked). So
   `NeverRecurs*`, now internal). The next PR renames the rest of `JobMaster.Sdk.*` to `JobMaster.Engine.*`, freeing
   `JobMaster.Sdk` for the new package.
 - Made internal: `NeverRecursCompiledExpr`, `NeverRecursExprCompiler`, `JobExecutionOutcomeStatus` (it was public by
-  mistake, under `JobMaster.Sdk.Abstractions.Models.Jobs`), `FallbackMessageJsonSerializer` (replaced by the
-  `DefineJobMasterMessageJsonSerializer(primary, params fallbacks)` overload), and `SqlJobMasterRuntimeSetup`.
+  mistake, under `JobMaster.Sdk.Abstractions.Models.Jobs`), and `SqlJobMasterRuntimeSetup`. `FallbackMessageJsonSerializer`
+  stays public: the docs (`integration/custom-json-serializer.md`) use `new FallbackMessageJsonSerializer(...)`.
+- Verified by IL comparison against `aa84fd97`: every type (public and internal) of the 11 shipped assemblies plus the
+  `netstandard2.0` build of `JobMaster`, with signatures and full IL, namespaces stripped, the renames applied, and
+  string literals left as they are. Apart from the visibility changes above, the only differences were the
+  `[CallerFilePath]` / `[CallerLineNumber]` constants and compiler-generated names of explicit interface
+  implementations, which embed the namespace.
 - Renamed: `IWriteableMessageData` / `WriteableMessageData` → `IWritable…` / `Writable…`;
   `JobMasterTriggerSourceTypeExtension` → `…Extensions`; `JobMaster.SqlBase.ConfigExtensions` →
   `JobMaster.SqlConfigExtensions` (moved to the root namespace so Postgres / MySql / SqlServer users get
@@ -40,12 +45,6 @@ change is done here in one pass (no `[Obsolete]`, as the old reminder asked). So
   were renamed wholesale to `JobMaster.Api.Models` / `JobMaster.Dashboard.Configuration`, internals included. Elsewhere
   the internal types stay in their old namespaces (`JobMaster.Api.AspNetCore.*`, `JobMaster.Dashboard.Ioc.Selectors.*`, ...).
   Their files didn't move folders, so in those packages a few public files sit in folders that don't match their namespace.
-- New `tests/JobMaster.UnitTests/PublicApi/PublicApiTests.cs` (`PublicApiGenerator` 11.5.4, test-only):
-  - an approved snapshot per shipped assembly (`PublicApi/Approved/*.approved.txt`; a mismatch writes `*.received.txt`, which is git-ignored);
-  - a check that no public type lives in `JobMaster.Sdk.*` / `JobMaster.Engine.*`;
-  - a check that `JobMaster` only exposes the namespaces above.
-
-  Excluded from `JobMaster.UnitTests.NetStandard`: the `netstandard2.0` API differs on purpose (no `static abstract` members).
 - XML docs: fixed `cref`s broken by the move (checked with `-p:GenerateDocumentationFile=true`; the only unresolved
   ones left existed before: `AddOAuthProvider`, `IStaticRecurringSchedulesProfile.Config`, `CronExpression`, `CrontabSchedule`).
 

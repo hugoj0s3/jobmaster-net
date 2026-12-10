@@ -11,7 +11,7 @@ namespace JobMaster.Serialization;
 /// One serializer applies to the whole process, every cluster included. Every process that schedules or runs
 /// these jobs must use the same serializer with the same settings, or values written by one can't be read, or are
 /// read wrongly, by another. Changing it doesn't convert values already stored; use
-/// <c>DefineJobMasterMessageJsonSerializer(primary, params fallbacks)</c> to keep reading them.
+/// <c>JobMaster.Serialization.FallbackMessageJsonSerializer</c> to keep reading them.
 /// </para>
 /// <para>
 /// <b>Security:</b> message data can be written by anyone who can schedule jobs or write to the job storage or
