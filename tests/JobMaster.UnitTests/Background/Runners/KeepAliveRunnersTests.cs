@@ -1,7 +1,7 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Background;
-using JobMaster.Sdk.Abstractions.Services.Master;
-using JobMaster.Sdk.Background.Runners;
+using JobMaster.Engine.Abstractions.Background;
+using JobMaster.Engine.Abstractions.Services.Master;
+using JobMaster.Engine.Background.Runners;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

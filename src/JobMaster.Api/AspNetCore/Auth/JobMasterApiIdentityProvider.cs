@@ -6,7 +6,7 @@ using System.Linq;
 using JobMaster.Api.AspNetCore.Auth.ApiKeys;
 using JobMaster.Api.AspNetCore.Auth.JwtBearers;
 using JobMaster.Api.AspNetCore.Auth.UsersAndPasswords;
-using JobMaster.Sdk.Utils.Extensions;
+using JobMaster.Engine.Utils.Extensions;
 
 namespace JobMaster.Api.AspNetCore.Auth;
 

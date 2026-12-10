@@ -1,9 +1,9 @@
 ﻿using JobMaster.NatsJetStream.Agents;
 using JobMaster.NatsJetStream.Background;
-using JobMaster.Sdk;
-using JobMaster.Sdk.Abstractions.Background.Runners;
-using JobMaster.Sdk.Abstractions.Repositories.Agent;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine;
+using JobMaster.Engine.Abstractions.Background.Runners;
+using JobMaster.Engine.Abstractions.Repositories.Agent;
+using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.NatsJetStream;

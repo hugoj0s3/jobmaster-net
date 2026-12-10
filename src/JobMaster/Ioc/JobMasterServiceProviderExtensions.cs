@@ -1,5 +1,5 @@
 using System.Reflection;
-using JobMaster.Sdk.Abstractions;
+using JobMaster.Engine.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster;

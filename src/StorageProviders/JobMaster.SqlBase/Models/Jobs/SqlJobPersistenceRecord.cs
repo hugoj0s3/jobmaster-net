@@ -1,4 +1,4 @@
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
 
 namespace JobMaster.SqlBase.Models.Jobs;
 
@@ -27,7 +27,7 @@ internal class SqlJobPersistenceRecord
 
     /// <summary>
     /// JSON-serialized form of the job's metadata (already-serialized, straight from
-    /// <see cref="JobMaster.Sdk.Abstractions.Models.Jobs.JobRawModel.Metadata"/> -- no transformation
+    /// <see cref="JobMaster.Engine.Abstractions.Models.Jobs.JobRawModel.Metadata"/> -- no transformation
     /// needed). Stored directly on the row so ordinary reads (Get/acquire/Query) don't need to LEFT
     /// JOIN the generic-record entry/value tables. Those tables remain the source of truth for
     /// <c>MetadataFilters</c> querying and are still written from <see cref="Metadata"/> below.

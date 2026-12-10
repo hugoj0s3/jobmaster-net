@@ -1,4 +1,4 @@
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
 
 namespace JobMaster.SqlBase.Models.RecurringSchedules;
 
@@ -26,7 +26,7 @@ internal class SqlRecurringSchedulePersistenceRecord
 
     /// <summary>
     /// JSON-serialized form of the schedule's metadata (already-serialized, straight from
-    /// <see cref="JobMaster.Sdk.Abstractions.Models.RecurringSchedules.RecurringScheduleRawModel.Metadata"/> --
+    /// <see cref="JobMaster.Engine.Abstractions.Models.RecurringSchedules.RecurringScheduleRawModel.Metadata"/> --
     /// no transformation needed). Stored directly on the row so ordinary reads (Get/acquire/Query)
     /// don't need to LEFT JOIN the generic-record entry/value tables. Those tables remain the
     /// source of truth for <c>MetadataFilters</c> querying and are still written from

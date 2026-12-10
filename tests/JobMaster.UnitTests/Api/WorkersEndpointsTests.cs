@@ -1,7 +1,7 @@
 using FluentAssertions;
 using JobMaster.Api.Models;
 using JobMaster.Api.Endpoints;
-using JobMaster.Sdk.Abstractions.Models.Agents;
+using JobMaster.Engine.Abstractions.Models.Agents;
 
 namespace JobMaster.UnitTests.Api;
 

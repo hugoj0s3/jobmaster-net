@@ -1,6 +1,6 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Background.SavePendingRecurringSchedules;
-using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
+using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
+using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

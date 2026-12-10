@@ -2,8 +2,8 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FluentAssertions;
 using JobMaster.RavenDB;
-using JobMaster.Sdk.Abstractions.Ioc.Definitions;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine.Abstractions.Ioc.Definitions;
+using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.UnitTests.Ioc;

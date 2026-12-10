@@ -1,5 +1,5 @@
-using JobMaster.Sdk.Abstractions.Jobs;
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Jobs;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Models.RecurringSchedules;
 

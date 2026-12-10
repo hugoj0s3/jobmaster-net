@@ -1,6 +1,6 @@
 using JobMaster.Api.Endpoints;
-using JobMaster.Sdk.Abstractions.Models;
-using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
+using JobMaster.Engine.Abstractions.Models;
+using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 
 namespace JobMaster.Api.Models;
 

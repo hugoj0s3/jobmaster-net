@@ -1,11 +1,11 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using System.Text.Json;
-using JobMaster.Sdk.Abstractions.Exceptions;
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
-using JobMaster.Sdk.Abstractions.Jobs;
-using JobMaster.Sdk.Abstractions.Models.Jobs;
-using JobMaster.Sdk.Utils;
-using JobMaster.Sdk.Utils.Extensions;
+using JobMaster.Engine.Abstractions.Exceptions;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Jobs;
+using JobMaster.Engine.Abstractions.Models.Jobs;
+using JobMaster.Engine.Utils;
+using JobMaster.Engine.Utils.Extensions;
 using System.Diagnostics;
 using Xunit;
 using Xunit.Abstractions;
@@ -59,7 +59,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         job.FinalizedAt = now.AddMinutes(-1);
         job.MsgData = "{\"a\":1,\"b\":\"x\"}";
         job.Metadata = "{\"meta_k\":\"meta_v\",\"n\":5}";
-        job.HostId = new JobMaster.Sdk.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        job.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
 
         await Fixture.MasterJobs.AddAsync(job);
 
@@ -142,7 +142,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         updated.FinalizedAt = DateTime.UtcNow.AddMinutes(-1);
         updated.MsgData = "{\"x\":\"y\"}";
         updated.Metadata = "{\"should\":\"not-persist\"}";
-        updated.HostId = new JobMaster.Sdk.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        updated.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
 
         await Fixture.MasterJobs.UpdateAsync(updated);
 

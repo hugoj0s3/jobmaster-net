@@ -1,5 +1,5 @@
 using JobMaster.Configuration;
-using JobMaster.Sdk.Abstractions.Ioc.Selectors;
+using JobMaster.Engine.Abstractions.Ioc.Selectors;
 using NATS.Client.Core;
 
 namespace JobMaster.NatsJetStream;

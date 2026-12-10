@@ -1,7 +1,7 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
-using JobMaster.Sdk.Abstractions.Models;
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Models;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Utils;
 using Xunit;
 using JobMaster.Engine.Models;
 

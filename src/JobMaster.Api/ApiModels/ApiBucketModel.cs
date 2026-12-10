@@ -1,4 +1,4 @@
-using JobMaster.Sdk.Abstractions.Models.Buckets;
+using JobMaster.Engine.Abstractions.Models.Buckets;
 
 namespace JobMaster.Api.Models;
 

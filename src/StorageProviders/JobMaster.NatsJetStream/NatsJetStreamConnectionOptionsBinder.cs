@@ -1,6 +1,6 @@
 using System.Globalization;
 using JobMaster.Configuration;
-using JobMaster.Sdk.Abstractions.Ioc;
+using JobMaster.Engine.Abstractions.Ioc;
 using NATS.Client.Core;
 
 namespace JobMaster.NatsJetStream;

@@ -5,11 +5,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Models.Logs;
-using JobMaster.Sdk.Abstractions.Repositories.Master;
-using JobMaster.Sdk.Services.Master;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Engine.Abstractions.Repositories.Master;
+using JobMaster.Engine.Services.Master;
+using JobMaster.Engine.Utils;
 
 namespace JobMaster.UnitTests.Services.Master;
 

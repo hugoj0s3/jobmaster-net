@@ -1,4 +1,4 @@
-using JobMaster.Sdk.Abstractions.Exceptions;
+using JobMaster.Engine.Abstractions.Exceptions;
 using Microsoft.Data.SqlClient;
 
 namespace JobMaster.SqlServer.Exceptions;

@@ -1,6 +1,6 @@
 using FluentAssertions;
-using JobMaster.Sdk.Background.Cancellation;
-using JobMaster.Sdk.Background.Runners.JobsExecution;
+using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Engine.Background.Runners.JobsExecution;
 
 namespace JobMaster.UnitTests.Background;
 

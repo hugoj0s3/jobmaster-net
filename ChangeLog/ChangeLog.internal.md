@@ -6,6 +6,19 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Internal namespace `JobMaster.Sdk.*` renamed to `JobMaster.Engine.*` (2026-12-10)
+Step 2 of the 0.0.14 plan: frees the `JobMaster.Sdk` name for the provider SDK package. No public type changes.
+Solution builds with 0 errors; unit tests 1028/1028 on `net10.0`, 991/991 on the `netstandard2.0` build.
+- `src/JobMaster/Sdk/*` moved to `src/JobMaster/Engine/` (next to the `Engine/` folders added by the API freeze). The
+  unit tests' `Sdk/` folder moved to `Engine/` too (`JobMaster.UnitTests.Sdk.*` → `JobMaster.UnitTests.Engine.*`).
+  `using` lines and fully qualified `cref`s updated in the providers, Api, Dashboard and tests.
+- `ClusterConfigSelectorAdvancedFactory` now does `new ClusterConfigBuilder(...)`. It used to find the type by
+  reflection under a wrong assembly name (`JobMaster.Sdk`), so only the fallback scan of loaded assemblies ever worked,
+  and once a real `JobMaster.Sdk` assembly ships, `Type.GetType` would try to load it.
+- Verified by IL comparison against `43e84378` (all 11 shipped assemblies plus the `netstandard2.0` build of
+  `JobMaster`, every type with signatures and full IL, namespaces kept and `JobMaster.Sdk` → `JobMaster.Engine`
+  applied to the old build). The only difference was the two reflection strings above, before that change.
+
 #### `RecurrenceExprCompilers`: one class for registering and compiling (2026-12-10)
 - `RecurrenceCompilerFactory` (a registry, not a factory) and `RecurrenceExprCompiler` (only forwarded to it) are merged
   into `RecurrenceExprCompilers` (`JobMaster.Extensibility`). Public: `Register(compiler, replaceIfExists = true)`,

@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NATS.Client.JetStream;
 using JobMaster.NatsJetStream;
-using JobMaster.Sdk.Background.Cancellation;
+using JobMaster.Engine.Background.Cancellation;
 
 namespace JobMaster.NatsJetStream.Background;
 

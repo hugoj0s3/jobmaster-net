@@ -1,6 +1,6 @@
-using JobMaster.Sdk.Abstractions;
-using JobMaster.Sdk.Abstractions.Background;
-using JobMaster.Sdk.Background.Cancellation;
+using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions.Background;
+using JobMaster.Engine.Background.Cancellation;
 
 namespace JobMaster.UnitTests;
 

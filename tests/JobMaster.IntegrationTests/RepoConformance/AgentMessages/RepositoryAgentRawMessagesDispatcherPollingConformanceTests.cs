@@ -1,6 +1,6 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
-using JobMaster.Sdk.Abstractions.Repositories.Agent;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Repositories.Agent;
+using JobMaster.Engine.Utils;
 using Xunit;
 using Xunit.Sdk;
 

@@ -1,6 +1,6 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Background;
-using JobMaster.Sdk.Background.Runners.CleanUpData;
+using JobMaster.Engine.Abstractions.Background;
+using JobMaster.Engine.Background.Runners.CleanUpData;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

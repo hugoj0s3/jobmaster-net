@@ -1,6 +1,6 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using JobMaster.IntegrationTests.RepoConformance.Jobs;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Utils;
 using Raven.Client.Exceptions;
 using Xunit;
 using Xunit.Abstractions;

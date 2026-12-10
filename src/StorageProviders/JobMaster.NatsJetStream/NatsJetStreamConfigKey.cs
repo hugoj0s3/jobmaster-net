@@ -1,4 +1,4 @@
-using JobMaster.Sdk.Abstractions.Keys;
+using JobMaster.Engine.Abstractions.Keys;
 using NATS.Client.Core;
 
 namespace JobMaster.NatsJetStream;

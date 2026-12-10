@@ -1,6 +1,6 @@
 using JobMaster.Configuration;
-using JobMaster.Sdk.Abstractions.Ioc.Definitions;
-using JobMaster.Sdk.Abstractions.Ioc.Selectors;
+using JobMaster.Engine.Abstractions.Ioc.Definitions;
+using JobMaster.Engine.Abstractions.Ioc.Selectors;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.Api;

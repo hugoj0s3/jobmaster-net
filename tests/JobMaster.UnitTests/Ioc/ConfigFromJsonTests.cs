@@ -1,7 +1,7 @@
 using System.Text;
 using FluentAssertions;
 using JobMaster.Configuration;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine.Ioc.Setup;
 using JobMaster.SqlBase;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

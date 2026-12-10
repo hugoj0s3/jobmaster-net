@@ -1,9 +1,9 @@
 using FluentAssertions;
 using JobMaster.Configuration;
 using JobMaster.NatsJetStream;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Keys;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Keys;
+using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using NATS.Client.Core;
 

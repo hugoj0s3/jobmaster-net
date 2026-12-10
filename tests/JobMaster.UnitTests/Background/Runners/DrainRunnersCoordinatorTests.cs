@@ -1,6 +1,6 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Background;
-using JobMaster.Sdk.Background.Runners.BucketLifeCycleControl;
+using JobMaster.Engine.Abstractions.Background;
+using JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

@@ -1,8 +1,8 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Background;
-using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
-using JobMaster.Sdk.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Background;
+using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
+using JobMaster.Engine.Utils;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -103,7 +103,7 @@ public class StaticRecurringDefinitionsKeepAliveRunnerTests : IDisposable
         var f = RunnerFixture.Create();
 
         // Wire a cluster config that matches _clusterId.
-        var clusterConnConfig = JobMaster.Sdk.Abstractions.Config.JobMasterClusterConnectionConfig
+        var clusterConnConfig = JobMaster.Engine.Abstractions.Config.JobMasterClusterConnectionConfig
             .Create(_clusterId, "repo", "conn", isDefault: false);
         clusterConnConfig.MarkAsReady();
         f.Worker.SetupGet(x => x.ClusterConnConfig).Returns(clusterConnConfig);

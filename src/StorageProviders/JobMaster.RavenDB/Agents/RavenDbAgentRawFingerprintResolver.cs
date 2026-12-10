@@ -1,7 +1,7 @@
 using JobMaster.RavenDB.Connections;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Repositories.Agent;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Repositories.Agent;
+using JobMaster.Engine.Utils;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations.CompareExchange;
 

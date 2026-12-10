@@ -1,7 +1,7 @@
 using System.Data;
 using Dapper;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Master;

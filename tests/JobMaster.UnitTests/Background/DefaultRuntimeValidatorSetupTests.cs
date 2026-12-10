@@ -1,6 +1,6 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Ioc.Definitions;
-using JobMaster.Sdk.Background;
+using JobMaster.Engine.Abstractions.Ioc.Definitions;
+using JobMaster.Engine.Background;
 
 namespace JobMaster.UnitTests.Background;
 

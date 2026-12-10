@@ -1,6 +1,6 @@
-using JobMaster.Sdk.Abstractions.Models.Agents;
-using JobMaster.Sdk.Abstractions.Repositories.Agent;
-using JobMaster.Sdk.Abstractions.Repositories.Master;
+using JobMaster.Engine.Abstractions.Models.Agents;
+using JobMaster.Engine.Abstractions.Repositories.Agent;
+using JobMaster.Engine.Abstractions.Repositories.Master;
 
 namespace JobMaster.IntegrationTests.Fixtures.RepoConformance;
 

@@ -1,7 +1,7 @@
 using JobMaster.SqlBase;
 using JobMaster.Configuration;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Ioc.Selectors;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Ioc.Selectors;
 
 namespace JobMaster;
 

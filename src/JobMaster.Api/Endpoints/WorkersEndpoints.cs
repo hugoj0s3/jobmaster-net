@@ -1,6 +1,6 @@
 using JobMaster.Api.Models;
-using JobMaster.Sdk.Abstractions.Models.Agents;
-using JobMaster.Sdk.Abstractions.Services.Master;
+using JobMaster.Engine.Abstractions.Models.Agents;
+using JobMaster.Engine.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

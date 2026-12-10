@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using FluentAssertions;
-using JobMaster.Sdk.Background;
+using JobMaster.Engine.Background;
 
 namespace JobMaster.UnitTests.Background;
 

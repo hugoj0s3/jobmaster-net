@@ -1,9 +1,9 @@
 using FluentAssertions;
 using JobMaster.Postgres;
-using JobMaster.Sdk.Abstractions;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Background;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Background;
+using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.UnitTests.Ioc;

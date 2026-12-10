@@ -1,14 +1,14 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Models.Agents;
-using JobMaster.Sdk.Abstractions.Models.Buckets;
-using JobMaster.Sdk.Abstractions.Models.Jobs;
-using JobMaster.Sdk.Abstractions.Repositories.Agent;
-using JobMaster.Sdk.Abstractions.Services.Master;
+using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Models.Agents;
+using JobMaster.Engine.Abstractions.Models.Buckets;
+using JobMaster.Engine.Abstractions.Models.Jobs;
+using JobMaster.Engine.Abstractions.Repositories.Agent;
+using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
-using JobMaster.Sdk.Services.Agents;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Services.Agents;
+using JobMaster.Engine.Utils;
 
 namespace JobMaster.UnitTests.Services.Agents;
 
@@ -82,7 +82,7 @@ public class AgentJobsDispatcherServiceTests
             AgentConnectionId = agentConnId,
             BucketId = bucketId,
             AgentWorkerId = "worker1",
-            HostId = new JobMaster.Sdk.Abstractions.Models.Hosts.HostId(clusterId, "testhost"),
+            HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost"),
         };
 
         sut.PushSavePendingJob(job);
@@ -128,7 +128,7 @@ public class AgentJobsDispatcherServiceTests
             MaxNumberOfRetries = 0,
         };
 
-        job.AssignToBucket(new BucketModel(clusterId) { Id = bucketId, AgentConnectionId = agentConnId, AgentWorkerId = workerId, HostId = new JobMaster.Sdk.Abstractions.Models.Hosts.HostId(clusterId, "testhost") });
+        job.AssignToBucket(new BucketModel(clusterId) { Id = bucketId, AgentConnectionId = agentConnId, AgentWorkerId = workerId, HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost") });
 
         await sut.PushForProcessingAsync(job);
 
@@ -183,7 +183,7 @@ public class AgentJobsDispatcherServiceTests
                 AgentConnectionId = agentConnId,
                 BucketId = bucketId,
                 AgentWorkerId = "worker1",
-                HostId = new JobMaster.Sdk.Abstractions.Models.Hosts.HostId(clusterId, "testhost"),
+                HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost"),
             })
             .ToList();
 

@@ -1,0 +1,62 @@
+using System.Text.Json.Serialization;
+using JobMaster.Engine.Abstractions.Config;
+
+namespace JobMaster.Engine.Abstractions.Models.Agents;
+
+internal sealed class AgentConnectionId
+{
+    [JsonInclude]
+    public string Name { get; internal set; } = null!;
+    
+    [JsonInclude]
+    public string ClusterId { get; internal set; } = null!;
+    
+    public string IdValue => $"{ClusterId}:{Name}";
+    
+    public AgentConnectionId(string clusterId, string name)
+    {
+        ClusterId = clusterId;
+        Name = name;
+    }
+    
+    [JsonConstructor]
+    internal AgentConnectionId()
+    {
+    }
+
+    public AgentConnectionId(string id)
+    {
+        var parts = id.Split(':');
+        if (parts.Length != 2)
+        {
+            throw new ArgumentException($"Invalid agent connection ID: {id}");
+        }
+        
+        ClusterId = parts[0];
+        Name = parts[1];
+    }
+
+    public bool IsValid()
+    {
+        var clusterConnection = JobMasterClusterConnectionConfig.TryGet(this.ClusterId);
+        if (clusterConnection == null || !clusterConnection.IsReady)
+        {
+            return false;
+        }
+
+        return true;
+    }
+    
+    public override string ToString()
+    {
+        return IdValue;
+    }
+}
+
+internal static class AgentConnectionIdExtensions
+{
+    public static bool IsNotNullAndValid(this AgentConnectionId? agentConnectionId)
+    {
+        return agentConnectionId != null && agentConnectionId.IsValid();
+    }
+}

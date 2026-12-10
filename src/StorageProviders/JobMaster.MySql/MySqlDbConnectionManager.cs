@@ -1,5 +1,5 @@
 using System.Data;
-using JobMaster.Sdk.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Config;
 using JobMaster.SqlBase.Connections;
 using MySqlConnector;
 

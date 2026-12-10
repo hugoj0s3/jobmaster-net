@@ -1,6 +1,6 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
-using JobMaster.Sdk.Abstractions.Models.Logs;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Engine.Utils;
 using Xunit;
 
 namespace JobMaster.IntegrationTests.RepoConformance.Logs;

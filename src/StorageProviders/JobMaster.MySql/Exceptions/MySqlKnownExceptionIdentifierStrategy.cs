@@ -1,4 +1,4 @@
-using JobMaster.Sdk.Abstractions.Exceptions;
+using JobMaster.Engine.Abstractions.Exceptions;
 using MySqlConnector;
 
 namespace JobMaster.MySql.Exceptions;

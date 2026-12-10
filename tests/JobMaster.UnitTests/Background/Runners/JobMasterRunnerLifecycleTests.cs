@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Background;
+using JobMaster.Engine.Abstractions.Background;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

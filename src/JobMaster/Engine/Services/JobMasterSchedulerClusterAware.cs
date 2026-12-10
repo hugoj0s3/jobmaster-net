@@ -1,0 +1,474 @@
+using System;
+using System.Collections.Concurrent;
+using System.Threading;
+using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Exceptions;
+using JobMaster.Engine.Abstractions.Extensions;
+using JobMaster.Engine.Abstractions.Keys;
+using JobMaster.Engine.Abstractions.Models;
+using JobMaster.Engine.Abstractions.Models.Agents;
+using JobMaster.Engine.Abstractions.Models.Buckets;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Models.Jobs;
+using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Engine.Abstractions.Repositories;
+using JobMaster.Engine.Abstractions.Services;
+using JobMaster.Engine.Abstractions.Services.Agent;
+using JobMaster.Engine.Abstractions.Services.Master;
+using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Engine.Utils;
+using JobMaster.Engine.Utils.Extensions;
+
+namespace JobMaster.Engine.Services;
+
+internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, IJobMasterSchedulerClusterAware   
+{
+    private IAgentJobsDispatcherService agentJobsDispatcherService = null!;
+    private IMasterBucketsService masterBucketsService = null!;
+    private IMasterJobsService masterJobsService = null!;
+    private IMasterRecurringSchedulesService masterRecurringSchedulesService = null!;
+    private IMasterDistributedLockerService masterDistributedLockerService = null!;
+    private IMasterClusterConfigurationService masterClusterConfigurationService = null!;
+    private readonly IJobMasterLogger logger;
+
+    private JobMasterLockKeys lockKeys = null!;
+
+    public JobMasterSchedulerClusterAware(
+        JobMasterClusterConnectionConfig clusterConnConfig,
+        IAgentJobsDispatcherService agentJobsDispatcherService,
+        IMasterBucketsService masterBucketsService,
+        IMasterJobsService masterJobsService,
+        IMasterRecurringSchedulesService masterRecurringSchedulesService,
+        IMasterDistributedLockerService masterDistributedLockerService,
+        IMasterClusterConfigurationService masterClusterConfigurationService,
+        IJobMasterLogger logger) : base(clusterConnConfig)
+    {
+        this.agentJobsDispatcherService = agentJobsDispatcherService;
+        this.masterBucketsService = masterBucketsService;
+        this.masterJobsService = masterJobsService;
+        this.masterRecurringSchedulesService = masterRecurringSchedulesService;
+        this.masterDistributedLockerService = masterDistributedLockerService;
+        this.masterClusterConfigurationService = masterClusterConfigurationService;
+        this.logger = logger;
+
+        lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
+    }
+    
+    public async Task<BucketModel?> ScheduleAsync(JobRawModel rawModel)
+    {
+        var config = masterClusterConfigurationService.Get();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        EnforceSizeLimit(rawModel);
+
+        var bucket = await GetBucketAvailableForJobAsync(rawModel);
+
+        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        {
+            rawModel.MarkAsHeldOnMaster();
+            await masterJobsService.AddAsync(rawModel);
+            return null;
+        }
+
+        rawModel.AssignSavePendingJobToBucket(bucket);
+        await agentJobsDispatcherService.PushSavePendingJobAsync(rawModel, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        return bucket;
+    }
+
+    public async Task BulkScheduleAsync(List<JobRawModel> rawModels)
+    {
+        var config = masterClusterConfigurationService.Get();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        // Validate the whole batch up front — no side effects yet — so one oversized job
+        // fails the entire call before anything is written or dispatched.
+        foreach (var jobRawModel in rawModels)
+        {
+            EnforceSizeLimit(jobRawModel);
+        }
+
+        var jobsToSave = new List<JobRawModel>();
+        // Assign to bucket first.
+        foreach (var jobRawModel in rawModels)
+        {
+            var bucket = await GetBucketAvailableForJobAsync(jobRawModel);
+            if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+            {
+                jobRawModel.MarkAsHeldOnMaster();
+                await masterJobsService.AddAsync(jobRawModel);
+                continue;
+            }
+
+            jobRawModel.AssignSavePendingJobToBucket(bucket);
+            jobsToSave.Add(jobRawModel);
+        }
+
+        foreach (var bucketGroup in jobsToSave.GroupBy(j => j.BucketId!))
+        {
+            var bucketId = bucketGroup.Key;
+            var bucketJobs = bucketGroup.ToList();
+            var agentConnectionId = bucketJobs[0].AgentConnectionId!;
+            var maxBatchSize = OperationThrottlerSettingsFactory.GetAgentTransportMaxBatchSize(agentConnectionId.IdValue);
+            foreach (var partition in bucketJobs.Partition(maxBatchSize))
+            {
+                var partitionJobs = partition.ToList();
+                logger.Debug($"Bulk scheduling jobs. partition size: {partitionJobs.Count} for bucket {bucketId}",
+                    JobMasterLogCategory.Job, partitionJobs.First().Id);
+                await agentJobsDispatcherService.BulkPushSavePendingJobAsync(agentConnectionId, bucketId, partitionJobs,
+                    SchedulingThrottlerFor(agentConnectionId));
+            }
+        }
+    }
+
+    public BucketModel? Schedule(RecurringScheduleRawModel rawModel)
+    {
+        var config = masterClusterConfigurationService.Get();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        EnforceSizeLimit(rawModel);
+
+        var bucket = GetBucketAvailableForJob(rawModel);
+
+        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        {
+            rawModel.Active();
+            masterRecurringSchedulesService.Add(rawModel);
+            return null;
+        }
+
+        rawModel.AssignPendingRecurringScheduleToBucket(bucket);
+        agentJobsDispatcherService.PushSavePendingRecur(rawModel, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        return bucket;
+    }
+
+    public BucketModel? Schedule(JobRawModel job)
+    {
+        var config = masterClusterConfigurationService.Get();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        EnforceSizeLimit(job);
+
+        var bucket = GetBucketAvailableForJob(job);
+
+        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        {
+            job.MarkAsHeldOnMaster();
+            masterJobsService.Add(job);
+            return null;
+        }
+
+        job.AssignSavePendingJobToBucket(bucket);
+        agentJobsDispatcherService.PushSavePendingJob(job, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        return bucket;
+    }
+
+    public async Task<BucketModel?> ScheduleAsync(RecurringScheduleRawModel rawModel)
+    {
+        var config = masterClusterConfigurationService.Get();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        EnforceSizeLimit(rawModel);
+
+        var bucket = await GetBucketAvailableForJobAsync(rawModel);
+        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        {
+            rawModel.Active();
+            await masterRecurringSchedulesService.AddAsync(rawModel);
+            return null;
+        }
+
+        rawModel.AssignPendingRecurringScheduleToBucket(bucket);
+        await agentJobsDispatcherService.PushSavePendingRecurAsync(rawModel, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        return bucket;
+    }
+
+    public async Task ConfirmJobsOnMasterAsync(IList<JobRawModel> jobs)
+    {
+        var config = masterClusterConfigurationService.GetFresh();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        // Held on master, not PendingSave: if this insert beats the agent's save, the agent sees a duplicate and
+        // drops its message, so master's assign runner (OnMaster only) must be able to pick the row up.
+        foreach (var job in jobs)
+        {
+            job.MarkAsHeldOnMaster();
+        }
+
+        // Inserted now or already on master (e.g. the agent saved it first) is confirmed; anything else isn't.
+        var unConfirmed = new List<Guid>();
+        var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(ClusterConnConfig.ClusterId);
+        foreach (var partition in jobs.Partition(maxBatchSize))
+        {
+            var result = await masterJobsService.BulkInsertIfNotExistsAsync(partition.ToList());
+            unConfirmed.AddRange(result[BulkInsertStatus.Unknow]);
+        }
+
+        if (unConfirmed.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"{unConfirmed.Count} job(s) could not be saved on master: {string.Join(", ", unConfirmed.Select(id => id.ToBase64()))}. Calling ConfirmOnMasterAsync again is safe.");
+        }
+    }
+
+    public async Task ConfirmRecurringSchedulesOnMasterAsync(IList<RecurringScheduleRawModel> schedules)
+    {
+        var config = masterClusterConfigurationService.GetFresh();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        foreach (var schedule in schedules)
+        {
+            schedule.Active();
+        }
+
+        // Same rule as ConfirmJobsOnMasterAsync.
+        var unConfirmed = new List<Guid>();
+        var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(ClusterConnConfig.ClusterId);
+        foreach (var partition in schedules.Partition(maxBatchSize))
+        {
+            var result = await masterRecurringSchedulesService.BulkInsertIfNotExistsAsync(partition.ToList());
+            unConfirmed.AddRange(result[BulkInsertStatus.Unknow]);
+        }
+
+        if (unConfirmed.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"{unConfirmed.Count} recurring schedule(s) could not be saved on master: {string.Join(", ", unConfirmed.Select(id => id.ToBase64()))}. Calling ConfirmOnMasterAsync again is safe.");
+        }
+    }
+
+    // No archived check: a cancelled row is final, which an archived cluster may hold.
+    public async Task<bool> InsertCancelledJobAsync(JobRawModel job)
+    {
+        // Final status: the agent's later save sees a duplicate and drops its message, so it never runs.
+        job.MarkAsCancelledBeforeSave();
+        var result = await masterJobsService.BulkInsertIfNotExistsAsync(new List<JobRawModel> { job });
+        return result[BulkInsertStatus.Inserted].Contains(job.Id);
+    }
+
+    public async Task<bool> InsertCancelledRecurringScheduleAsync(RecurringScheduleRawModel schedule)
+    {
+        if (!schedule.TryToCancel())
+        {
+            return false;
+        }
+
+        var result = await masterRecurringSchedulesService.BulkInsertIfNotExistsAsync(new List<RecurringScheduleRawModel> { schedule });
+        return result[BulkInsertStatus.Inserted].Contains(schedule.Id);
+    }
+
+    // Cancel and reschedule are a read, a rule check, then a versioned write. Another writer in between (the planner
+    // planning a new schedule, a runner moving a job, another process cancelling it) makes the write a version
+    // conflict: the whole read-check-write runs again, so the rule decides on the item's current state.
+    private readonly RetryVersionConflictPolicy retryVersionConflictPolicy = new(TimeSpan.FromMilliseconds(100), maxRetryCount: 3);
+
+    public async Task<bool> CancelJobAsync(Guid jobId)
+    {
+        return await retryVersionConflictPolicy.ExecAsync(async () =>
+        {
+            var jobEntity = await masterJobsService.GetAsync(jobId);
+            if (jobEntity == null)
+            {
+                return false;
+            }
+
+            if (!jobEntity.TryToCancel())
+            {
+                return false;
+            }
+
+            await masterJobsService.UpdateAsync(jobEntity);
+            return true;
+        });
+    }
+
+    public bool CancelJob(Guid jobId)
+    {
+        return retryVersionConflictPolicy.Exec(() =>
+        {
+            var jobEntity = masterJobsService.Get(jobId);
+            if (jobEntity == null)
+            {
+                return false;
+            }
+
+            if (!jobEntity.TryToCancel())
+            {
+                return false;
+            }
+
+            masterJobsService.Update(jobEntity);
+            return true;
+        });
+    }
+
+    public async Task<bool> CancelRecurringAsync(Guid recurringScheduleId)
+    {
+        return await retryVersionConflictPolicy.ExecAsync(async () =>
+        {
+            var recurringScheduleEntity = await masterRecurringSchedulesService.GetAsync(recurringScheduleId);
+            if (recurringScheduleEntity == null)
+            {
+                return false;
+            }
+
+            if (!recurringScheduleEntity.TryToCancel())
+            {
+                return false;
+            }
+
+            await masterRecurringSchedulesService.UpdateAsync(recurringScheduleEntity);
+            return true;
+        });
+    }
+
+    public bool CancelRecurring(Guid recurringScheduleId)
+    {
+        return retryVersionConflictPolicy.Exec(() =>
+        {
+            var recurringScheduleEntity = masterRecurringSchedulesService.Get(recurringScheduleId);
+            if (recurringScheduleEntity == null)
+            {
+                return false;
+            }
+
+            if (!recurringScheduleEntity.TryToCancel())
+            {
+                return false;
+            }
+
+            masterRecurringSchedulesService.Update(recurringScheduleEntity);
+            return true;
+        });
+    }
+
+    public async Task<bool> RescheduleAsync(Guid jobId, DateTime scheduledAt)
+    {
+        var config = masterClusterConfigurationService.Get();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        return await retryVersionConflictPolicy.ExecAsync(async () =>
+        {
+            var jobEntity = await masterJobsService.GetAsync(jobId);
+            if (jobEntity == null)
+            {
+                return false;
+            }
+
+            if (!jobEntity.CanReschedule())
+            {
+                return false;
+            }
+
+            jobEntity.Reschedule(scheduledAt);
+            await masterJobsService.UpdateAsync(jobEntity);
+            return true;
+        });
+    }
+
+    public bool Reschedule(Guid jobId, DateTime scheduledAt)
+    {
+        var config = masterClusterConfigurationService.Get();
+        if (config?.ClusterMode == ClusterMode.Archived)
+        {
+            throw new InvalidOperationException("Cluster mode is archived");
+        }
+
+        return retryVersionConflictPolicy.Exec(() =>
+        {
+            var jobEntity = masterJobsService.Get(jobId);
+            if (jobEntity == null)
+            {
+                return false;
+            }
+
+            if (!jobEntity.CanReschedule())
+            {
+                return false;
+            }
+
+            jobEntity.Reschedule(scheduledAt);
+            masterJobsService.Update(jobEntity);
+            return true;
+        });
+    }
+
+    private OperationThrottler SchedulingThrottlerFor(AgentConnectionId agentConnectionId) =>
+        OperationThrottlerSettingsFactory.GetSchedulingAgentThrottler(agentConnectionId.IdValue);
+
+    private void EnforceSizeLimit(JobRawModel job)
+    {
+        var estimated = JobMasterRawMessage.CalcEstimateByteSize(
+            job.MsgData, 
+            clusterIdLength: ClusterConnConfig.ClusterId.Length, 
+            metadata: job.Metadata);
+        
+        var max = masterClusterConfigurationService.Get()?.MaxMessageByteSize ?? 
+                  new ClusterConfigurationModel(ClusterConnConfig.ClusterId).MaxMessageByteSize;
+        if (estimated > max)
+        {
+            throw new ArgumentException($"Message size {estimated} exceeds maximum allowed size {max}.");
+        }
+    }
+
+    private void EnforceSizeLimit(RecurringScheduleRawModel recur)
+    {
+        var estimated = JobMasterRawMessage
+            .CalcEstimateByteSize(
+                recur.MsgData, 
+                clusterIdLength: ClusterConnConfig.ClusterId.Length, 
+                metadata: recur.Metadata);
+        
+        var max = masterClusterConfigurationService.Get()?.MaxMessageByteSize ?? 
+                  new ClusterConfigurationModel(ClusterConnConfig.ClusterId).MaxMessageByteSize;
+        if (estimated > max)
+        {
+            throw new ArgumentException($"Message size {estimated} exceeds maximum allowed size {max}.");
+        }
+    }
+    
+    private BucketModel? GetBucketAvailableForJob(JobRawModel job)
+    {
+        return masterBucketsService.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, job.Priority, job.WorkerLane);
+    }
+
+    private  BucketModel? GetBucketAvailableForJob(RecurringScheduleRawModel recurringSchedule)
+    {
+        return masterBucketsService.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, recurringSchedule.Priority ?? JobMasterPriority.Medium);
+    }
+    
+    private async Task< BucketModel?> GetBucketAvailableForJobAsync(JobRawModel job)
+    {
+        return await masterBucketsService.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, job.Priority, job.WorkerLane);
+    }
+
+    private async Task< BucketModel?> GetBucketAvailableForJobAsync(RecurringScheduleRawModel recurringSchedule)
+    {
+        return await masterBucketsService.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, recurringSchedule.Priority, recurringSchedule.WorkerLane);
+    }
+}

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using JobMaster.Api.AspNetCore.Auth.JwtBearers;
-using JobMaster.Sdk.Utils.Extensions;
+using JobMaster.Engine.Utils.Extensions;
 using Microsoft.AspNetCore.Builder;
 
 namespace JobMaster.Api;

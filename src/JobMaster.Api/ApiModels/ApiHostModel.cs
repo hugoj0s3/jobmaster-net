@@ -1,4 +1,4 @@
-using JobMaster.Sdk.Abstractions.Models.Hosts;
+using JobMaster.Engine.Abstractions.Models.Hosts;
 
 namespace JobMaster.Api.Models;
 

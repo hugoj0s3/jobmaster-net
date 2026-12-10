@@ -1,12 +1,12 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using System.Text.Json;
 using JobMaster.Extensibility;
-using JobMaster.Sdk.Abstractions.Exceptions;
-using JobMaster.Sdk.Abstractions.Jobs;
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
-using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
-using JobMaster.Sdk.Abstractions.Serialization;
-using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Exceptions;
+using JobMaster.Engine.Abstractions.Jobs;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Engine.Abstractions.Serialization;
+using JobMaster.Engine.Utils;
 using Xunit;
 using JobMaster.Engine.Models;
 using JobMaster.Engine.RecurrenceExpressions;
@@ -61,7 +61,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         schedule.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         schedule.PartitionLockExpiresAt = now.AddMinutes(30);
 
-        schedule.HostId = new JobMaster.Sdk.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        schedule.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
 
         schedule.CreatedAt = now;
         schedule.StartAfter = now.AddMinutes(-10);
@@ -150,7 +150,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         updated.AgentWorkerId = "worker-upd";
         updated.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         updated.PartitionLockExpiresAt = DateTime.UtcNow.AddMinutes(10);
-        updated.HostId = new JobMaster.Sdk.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        updated.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
         updated.StartAfter = DateTime.UtcNow.AddHours(-1);
         updated.EndBefore = DateTime.UtcNow.AddHours(5);
         updated.LastPlanCoverageUntil = DateTime.UtcNow.AddHours(3);

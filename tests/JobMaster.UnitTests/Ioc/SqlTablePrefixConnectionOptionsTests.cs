@@ -1,8 +1,8 @@
 using FluentAssertions;
 using JobMaster.MySql;
 using JobMaster.Postgres;
-using JobMaster.Sdk.Abstractions.Ioc.Definitions;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine.Abstractions.Ioc.Definitions;
+using JobMaster.Engine.Ioc.Setup;
 using JobMaster.SqlBase;
 using JobMaster.SqlServer;
 using Microsoft.Extensions.DependencyInjection;

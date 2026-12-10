@@ -1,6 +1,6 @@
 using FluentAssertions;
 using JobMaster.Configuration;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.UnitTests.Ioc;

@@ -1,7 +1,7 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Background;
-using JobMaster.Sdk.Abstractions.Models;
-using JobMaster.Sdk.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
+using JobMaster.Engine.Abstractions.Background;
+using JobMaster.Engine.Abstractions.Models;
+using JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

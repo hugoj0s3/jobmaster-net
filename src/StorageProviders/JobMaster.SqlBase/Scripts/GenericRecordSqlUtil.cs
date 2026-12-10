@@ -1,9 +1,9 @@
 using System.Data;
 using System.Text;
 using Dapper;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Models.GenericRecords;
-using JobMaster.Sdk.Abstractions.Serialization;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Serialization;
 
 namespace JobMaster.SqlBase.Scripts;
 

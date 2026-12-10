@@ -1,5 +1,5 @@
-using JobMaster.Sdk.Abstractions;
-using JobMaster.Sdk.Abstractions.Repositories;
+using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.SqlBase;
 
 namespace JobMaster.MySql;

@@ -1,7 +1,7 @@
 using FluentAssertions;
-using JobMaster.Sdk.Abstractions.Config;
-using JobMaster.Sdk.Abstractions.Ioc.Definitions;
-using JobMaster.Sdk.Ioc.Setup;
+using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Ioc.Definitions;
+using JobMaster.Engine.Ioc.Setup;
 using JobMaster.SqlBase;
 
 namespace JobMaster.UnitTests.Ioc;
