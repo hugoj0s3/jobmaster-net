@@ -1,10 +1,11 @@
+using JobMaster.Api.AspNetCore;
 using JobMaster.Api.AspNetCore.Auth;
 using JobMaster.Api.AspNetCore.Swagger;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-namespace JobMaster.Api.AspNetCore;
+namespace JobMaster.Api;
 
 /// <summary>Extension methods for mapping the JobMaster API endpoints onto an ASP.NET Core <see cref="WebApplication"/>.</summary>
 public static class JobMasterApiWebApplicationExtensions

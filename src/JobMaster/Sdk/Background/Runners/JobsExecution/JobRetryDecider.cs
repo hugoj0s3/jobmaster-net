@@ -1,5 +1,3 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Abstractions.Extensions;
 using JobMaster.Sdk.Abstractions.Jobs;
@@ -9,6 +7,7 @@ using JobMaster.Sdk.Abstractions.Services.Master;
 using JobMaster.Sdk.Background.Cancellation;
 using JobMaster.Sdk.Utils;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Sdk.Background.Runners.JobsExecution;
 

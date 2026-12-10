@@ -1,6 +1,4 @@
 using System.Reflection;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.StaticRecurringSchedules;
 using JobMaster.Sdk.Abstractions.Ioc.Definitions;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Reflection;

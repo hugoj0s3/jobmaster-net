@@ -1,5 +1,4 @@
-
-namespace JobMaster.Api.AspNetCore.Auth.ApiKeys;
+namespace JobMaster.Api;
 
 /// <summary>
 /// Fluent configuration for API key authentication on the JobMaster HTTP API.

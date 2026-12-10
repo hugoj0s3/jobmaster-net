@@ -1,11 +1,9 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
 using JobMaster.Sdk.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Agents;
 using JobMaster.Sdk.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Abstractions.Models.Jobs;
 using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Sdk.Abstractions.Jobs;
 
@@ -28,7 +26,7 @@ internal class Job : JobMasterBaseModel
     public static Job New(
         string clusterId,
         Type jobHandlerType,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         DateTime? scheduledAt = null,
         JobMasterPriority? priority = null,
         TimeSpan? timeout = null,
@@ -87,7 +85,7 @@ internal class Job : JobMasterBaseModel
 
     public static Job New<T>(
         string clusterId,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         DateTime? scheduledAt = null,
         JobMasterPriority? priority = null,
         TimeSpan? timeout = null,
@@ -115,7 +113,7 @@ internal class Job : JobMasterBaseModel
     public static Job New(
         string clusterId,
         JobDefinitionConfig config,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         DateTime? scheduledAt = null,
         JobMasterTriggerSourceType triggerSourceType = JobMasterTriggerSourceType.Once,
         ClusterConfigurationModel? masterConfig = null,
@@ -155,7 +153,7 @@ internal class Job : JobMasterBaseModel
     public DateTime? FinalizedAt { get; internal set; }
     public  TimeSpan Timeout { get; internal set; }
     public  int MaxNumberOfRetries { get; internal set; }
-    public IWriteableMessageData MsgData { get; internal set; } = new MessageData();
+    public IWritableMessageData MsgData { get; internal set; } = new MessageData();
     public IWritableMetadata? Metadata { get; internal set; }
     public Guid? SourceId { get; internal set; }
     
@@ -165,7 +163,7 @@ internal class Job : JobMasterBaseModel
 
     private static Job NewBase(
         string clusterId,
-        IWriteableMessageData? data,
+        IWritableMessageData? data,
         DateTime? scheduledAt,
         JobMasterTriggerSourceType triggerSourceType,
         Guid? sourceId)

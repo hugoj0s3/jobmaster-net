@@ -1,7 +1,6 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Buckets;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Represents a job execution bucket as returned by the API.</summary>
 public class ApiBucketModel : ApiClusterBaseModel

@@ -1,7 +1,3 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.StaticRecurringSchedules;
-
 namespace JobMaster.RecurrenceExpressions.TimeSpanInterval;
 
 /// <summary>
@@ -15,7 +11,7 @@ public static class TimeSpanIntervalCompiledExprExtensions
     public static async Task<RecurringScheduleReceipt> RecurringAsync<T>(
         this IJobMasterScheduler scheduler,
         TimeSpan timeSpan,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,
@@ -35,12 +31,12 @@ public static class TimeSpanIntervalCompiledExprExtensions
     }
     
     /// <summary>
-    /// Synchronous version of <see cref="RecurringAsync{T}(IJobMasterScheduler, TimeSpan, IWriteableMessageData, string, JobMasterPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.
+    /// Synchronous version of <see cref="RecurringAsync{T}(IJobMasterScheduler, TimeSpan, IWritableMessageData, string, JobMasterPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.
     /// </summary>
     public static RecurringScheduleReceipt Recurring<T>(
         this IJobMasterScheduler scheduler,
         TimeSpan timeSpan,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,

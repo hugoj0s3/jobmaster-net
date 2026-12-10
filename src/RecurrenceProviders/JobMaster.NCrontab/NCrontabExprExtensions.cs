@@ -1,7 +1,4 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster.Extensibility;
 
 namespace JobMaster.NCrontab;
 
@@ -27,7 +24,7 @@ public static class NCrontabExprExtensions
     public static async Task<RecurringScheduleReceipt> NCrontabRecurringAsync<T>(
         this IJobMasterScheduler scheduler,
         string ncrontabExpression,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,
@@ -45,7 +42,7 @@ public static class NCrontabExprExtensions
     public static RecurringScheduleReceipt NCrontabRecurring<T>(
         this IJobMasterScheduler scheduler,
         string ncrontabExpression,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,
@@ -80,7 +77,7 @@ public static class NCrontabExprExtensions
     public static Task<RecurringScheduleReceipt> RecurringAsync<T>(
         this IJobMasterScheduler scheduler,
         string ncrontabExpression,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,
@@ -96,7 +93,7 @@ public static class NCrontabExprExtensions
     public static RecurringScheduleReceipt Recurring<T>(
         this IJobMasterScheduler scheduler,
         string ncrontabExpression,
-        IWriteableMessageData? data = null,
+        IWritableMessageData? data = null,
         string? clusterId = null,
         JobMasterPriority? priority = null,
         string? workerLane = null,

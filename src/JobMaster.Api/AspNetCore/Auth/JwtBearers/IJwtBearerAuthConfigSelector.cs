@@ -1,6 +1,6 @@
 using Microsoft.IdentityModel.Tokens;
 
-namespace JobMaster.Api.AspNetCore.Auth.JwtBearers;
+namespace JobMaster.Api;
 
 /// <summary>
 /// Fluent configuration for JWT Bearer authentication on the JobMaster HTTP API.

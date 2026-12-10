@@ -1,4 +1,4 @@
-using JobMaster.Dashboard.Configurations;
+using JobMaster.Dashboard.Configuration;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;

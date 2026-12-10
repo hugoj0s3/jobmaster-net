@@ -1,9 +1,8 @@
 using FluentAssertions;
-using JobMaster;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Serialization;
-using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Serialization;
+using JobMaster.Sdk.Abstractions.Jobs;
+using JobMaster.Engine.Models;
+using JobMaster.Engine.Serialization;
 
 namespace JobMaster.UnitTests.Sdk.Contracts;
 
@@ -48,7 +47,7 @@ public class KeyValueBagUtilTests
     public void Metadata_And_MessageData_ReadKeysIgnoringCase()
     {
         var metadata = WritableMetadata.New().SetStringValue("Category", "billing");
-        var data = WriteableMessageData.New().SetIntValue("OrderId", 7);
+        var data = WritableMessageData.New().SetIntValue("OrderId", 7);
 
         metadata.ToReadable().GetStringValue("CATEGORY").Should().Be("billing");
         data.ToReadable().GetIntValue("orderid").Should().Be(7);
@@ -93,7 +92,7 @@ public class KeyValueBagUtilTests
         var source = new Dictionary<string, object?> { ["Key"] = "a" };
 
         var metadata = WritableMetadata.FromDictionary(source).SetStringValue("Other", "m");
-        var data = WriteableMessageData.FromDictionary(source).SetStringValue("Other", "d");
+        var data = WritableMessageData.FromDictionary(source).SetStringValue("Other", "d");
         source["Key"] = "changed";
 
         source.Keys.Should().Equal("Key");
@@ -168,7 +167,7 @@ public class KeyValueBagUtilTests
         var guid = Guid.Parse("9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d");
         var dt = new DateTime(2025, 03, 10, 08, 15, 0, DateTimeKind.Utc);
 
-        IWriteableMessageData msgData = new MessageData()
+        IWritableMessageData msgData = new MessageData()
             .SetStringValue("str", "world")
             .SetIntValue("int", 7)
             .SetLongValue("long", 123456789L)
@@ -205,7 +204,7 @@ public class KeyValueBagUtilTests
     {
         // System.Text.Json writes byte[] as a base64 string; GetByteArrayValue decodes it back.
         var bytes = new byte[] { 1, 2, 3, 255 };
-        IWriteableMessageData msgData = new MessageData().SetByteArrayValue("blob", bytes);
+        IWritableMessageData msgData = new MessageData().SetByteArrayValue("blob", bytes);
 
         var json = KeyValueBagUtil.Serialize(msgData);
         var recovered = KeyValueBagUtil.DeserializeMessageData(json).ToReadable();
@@ -222,7 +221,7 @@ public class KeyValueBagUtilTests
         {
             var bytes = new byte[random.Next(0, 48)];
             random.NextBytes(bytes);
-            IWriteableMessageData msgData = new MessageData().SetByteArrayValue("blob", bytes);
+            IWritableMessageData msgData = new MessageData().SetByteArrayValue("blob", bytes);
 
             var recovered = KeyValueBagUtil.DeserializeMessageData(KeyValueBagUtil.Serialize(msgData)).ToReadable();
 
@@ -258,7 +257,7 @@ public class KeyValueBagUtilTests
     [Fact]
     public void TryGetEnumValue_WhenSetAsIntegerType_ReadsMemberInMemoryAndAfterPersistence()
     {
-        IWriteableMessageData msgData = new MessageData()
+        IWritableMessageData msgData = new MessageData()
             .SetByteValue("byte", 1).SetByteValue("byteInvalid", 7)
             .SetShortValue("short", 1).SetShortValue("shortInvalid", 7)
             .SetIntValue("int", 1).SetIntValue("intInvalid", 7)
@@ -281,7 +280,7 @@ public class KeyValueBagUtilTests
     public void TryGetEnumValue_WhenValueIsNotIntegral_ThrowsInsteadOfRounding()
     {
         // 1.6 would round to 2 (Blue); persisted it comes back as decimal 1.6. true / 'a' would become 1 / 97.
-        IWriteableMessageData msgData = new MessageData()
+        IWritableMessageData msgData = new MessageData()
             .SetDoubleValue("double", 1.6)
             .SetDecimalValue("decimal", 1.6m)
             .SetBoolValue("bool", true)
@@ -303,7 +302,7 @@ public class KeyValueBagUtilTests
     public void TryGetEnumValue_WhenNumberOverflowsUnderlyingType_ThrowsInsteadOfTruncating()
     {
         // 300 truncated to a byte is 44, which is a defined member.
-        IWriteableMessageData msgData = new MessageData().SetIntValue("code", 300).SetIntValue("valid", 44);
+        IWritableMessageData msgData = new MessageData().SetIntValue("code", 300).SetIntValue("valid", 44);
         var inMemory = msgData.ToReadable();
         var recovered = KeyValueBagUtil.DeserializeMessageData(KeyValueBagUtil.Serialize(msgData)).ToReadable();
 
@@ -319,7 +318,7 @@ public class KeyValueBagUtilTests
     public void TryGetEnumValue_WhenPersistedNumberIsNotMember_Throws()
     {
         // SetEnumValue stores a number; a member removed in a later version comes back as an undefined one.
-        IWriteableMessageData msgData = new MessageData().SetEnumValue("color", (TestColor)7);
+        IWritableMessageData msgData = new MessageData().SetEnumValue("color", (TestColor)7);
         var recovered = KeyValueBagUtil.DeserializeMessageData(KeyValueBagUtil.Serialize(msgData)).ToReadable();
 
         var act = () => recovered.GetEnumValue<TestColor>("color");
@@ -388,7 +387,7 @@ public class KeyValueBagUtilTests
         // under the hood), so it's a plain string value as far as the outer KeyValueBagUtil round-trip
         // is concerned -- unlike SetByteArrayValue, it's not relying on type info System.Text.Json
         // discards for a "raw" value.
-        IWriteableMessageData msgData = new MessageData()
+        IWritableMessageData msgData = new MessageData()
             .SetJson("payload", new TestPayload { Name = "abc", Count = 5 });
 
         var json = KeyValueBagUtil.Serialize(msgData);
@@ -402,7 +401,7 @@ public class KeyValueBagUtilTests
     [Fact]
     public void Serialize_NullMessageData_ShouldReturnEmptyJsonObject()
     {
-        KeyValueBagUtil.Serialize((IWriteableMessageData?)null).Should().Be("{}");
+        KeyValueBagUtil.Serialize((IWritableMessageData?)null).Should().Be("{}");
     }
 
     [Fact]

@@ -1,12 +1,7 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Api.AspNetCore;
-using JobMaster.Dashboard.Configurations;
-using JobMaster.Dashboard.Configurations.Auth;
-using JobMaster.Dashboard.Configurations.Themes;
-using JobMaster.Dashboard.Ioc;
-using JobMaster.Dashboard.Middleware;
-using JobMaster.Ioc.Extensions;
+using JobMaster;
+using JobMaster.Api;
+using JobMaster.Dashboard.Configuration;
+using JobMaster.Dashboard;
 using JobMaster.NatsJetStream;
 using JobMaster.SampleWeb;
 using JobMaster.Postgres;
@@ -392,7 +387,7 @@ app.MapPost("/schedule-job", async(int qty, string ? lane, string? clusterId, Ti
     var tasks = new List<Task>();
     for (int i = 0; i < qty; i++)
     {
-        var data = WriteableMessageData.New().SetStringValue("Name", Faker.Name.FullName());
+        var data = WritableMessageData.New().SetStringValue("Name", Faker.Name.FullName());
         if (delay.HasValue)
             tasks.Add(jobScheduler.OnceAfterAsync<HelloJobMasterHandler>(delay.Value, data, metadata: meta, workerLane: lane, clusterId: clusterId));
         else
@@ -408,7 +403,7 @@ app.MapPost("/schedule-job", async(int qty, string ? lane, string? clusterId, Ti
 
 app.MapPost("/recurring-schedule-job", (string expressionType, string expression, string? lane, IJobMasterScheduler jobScheduler) =>
 {
-    jobScheduler.Recurring<HelloJobMasterHandler>(expressionType, expression, WriteableMessageData.New().SetStringValue("Name", Faker.Name.FullName()), metadata: WritableMetadata.New().SetStringValue("expression", expression), workerLane: lane);
+    jobScheduler.Recurring<HelloJobMasterHandler>(expressionType, expression, WritableMessageData.New().SetStringValue("Name", Faker.Name.FullName()), metadata: WritableMetadata.New().SetStringValue("expression", expression), workerLane: lane);
     
 }).WithOpenApi();
 

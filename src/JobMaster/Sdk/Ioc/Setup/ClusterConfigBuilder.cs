@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Ioc.Selectors;
-using JobMaster.Abstractions.Models;
+using JobMaster.Configuration;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Background;
 using JobMaster.Sdk.Abstractions.BucketSelector;
@@ -34,6 +32,7 @@ using JobMaster.Sdk.Cache;
 using JobMaster.Sdk.Ioc.Setup.Binders;
 using JobMaster.Sdk.Reflection;
 using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Scheduling;
 
 namespace JobMaster.Sdk.Ioc.Setup;
 
@@ -90,7 +89,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
         
         // An archived standalone cluster has no agent connection: like on any archived cluster, its workers act as its
         // Coordinator, which must have none. The standalone AddWorker binds every worker to the standalone connection.
-        var isArchivedStandalone = clusterDefinition.IsStandalone == true && clusterDefinition.ClusterMode == JobMaster.Abstractions.Models.ClusterMode.Archived;
+        var isArchivedStandalone = clusterDefinition.IsStandalone == true && clusterDefinition.ClusterMode == JobMaster.ClusterMode.Archived;
 
         foreach (var w in clusterDefinition.Workers)
         {
@@ -142,7 +141,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
             // get 0 across the board regardless of mode, so they never trip the "can not have buckets
             // defined" check just from this default fill.
             var effectiveClusterMode = clusterDefinition.ClusterMode ?? JobMasterDefaults.DefaultClusterMode;
-            var workerCanOwnBuckets = effectiveClusterMode == JobMaster.Abstractions.Models.ClusterMode.Active &&
+            var workerCanOwnBuckets = effectiveClusterMode == JobMaster.ClusterMode.Active &&
                 (worker.Mode == AgentWorkerMode.Full || worker.Mode == AgentWorkerMode.Execution);
 
             foreach (JobMasterPriority p in Enum.GetValues(typeof(JobMasterPriority)))

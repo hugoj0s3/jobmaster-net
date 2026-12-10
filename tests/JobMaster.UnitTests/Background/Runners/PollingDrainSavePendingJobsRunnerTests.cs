@@ -1,5 +1,4 @@
 using FluentAssertions;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Background;
 using JobMaster.Sdk.Abstractions.Models.Jobs;
 using JobMaster.Sdk.Background.Runners.DrainRunners;

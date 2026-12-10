@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
-using JobMaster.Abstractions.Models;
+
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Sdk.Abstractions.Models.Jobs;
 

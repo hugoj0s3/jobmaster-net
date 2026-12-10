@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Concurrent;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.BucketSelector;
 using JobMaster.Sdk.Abstractions.Config;

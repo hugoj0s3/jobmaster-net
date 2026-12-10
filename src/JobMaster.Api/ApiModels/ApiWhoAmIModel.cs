@@ -1,6 +1,6 @@
 using JobMaster.Api.AspNetCore.Auth;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Identity of the authenticated caller, as resolved by the configured authentication provider.</summary>
 public class ApiWhoAmIModel

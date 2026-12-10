@@ -1,4 +1,4 @@
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 using NCrontab;
 
 namespace JobMaster.NCrontab;

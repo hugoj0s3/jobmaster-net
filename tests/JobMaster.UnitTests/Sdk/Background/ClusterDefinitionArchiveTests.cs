@@ -1,5 +1,4 @@
 using FluentAssertions;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Ioc.Definitions;
 
 namespace JobMaster.UnitTests.Sdk.Background;

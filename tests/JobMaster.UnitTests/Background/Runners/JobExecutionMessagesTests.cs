@@ -1,5 +1,4 @@
 using FluentAssertions;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Background.Runners.JobsExecution;
 using JobMaster.Sdk.Utils;
 

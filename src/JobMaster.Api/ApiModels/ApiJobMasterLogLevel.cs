@@ -1,5 +1,4 @@
-﻿
-namespace JobMaster.Api.ApiModels;
+﻿namespace JobMaster.Api.Models;
 
 /// <summary>Severity level of a log entry.</summary>
 public enum ApiJobMasterLogLevel

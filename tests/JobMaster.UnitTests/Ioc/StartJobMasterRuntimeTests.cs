@@ -1,5 +1,4 @@
 using FluentAssertions;
-using JobMaster.Ioc.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.UnitTests.Ioc;

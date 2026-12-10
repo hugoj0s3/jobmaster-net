@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 
-namespace JobMaster.Api.AspNetCore.Auth;
+namespace JobMaster.Api;
 
 /// <summary>
 /// Determines whether an authenticated identity is authorized to access JobMaster API resources.

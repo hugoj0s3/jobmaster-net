@@ -1,5 +1,3 @@
-using JobMaster.Abstractions.StaticRecurringSchedules;
-
 namespace JobMaster.NCrontab;
 
 /// <summary>Declares a static recurring schedule using a standard cron expression, compiled via NCrontab.</summary>

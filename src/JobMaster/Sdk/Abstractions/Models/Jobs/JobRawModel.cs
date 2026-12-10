@@ -1,11 +1,11 @@
 using System.Text.Json.Serialization;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Abstractions.Models.Agents;
 using JobMaster.Sdk.Abstractions.Models.Buckets;
 using JobMaster.Sdk.Abstractions.Models.GenericRecords;
 using JobMaster.Sdk.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Sdk.Abstractions.Models.Jobs;
 

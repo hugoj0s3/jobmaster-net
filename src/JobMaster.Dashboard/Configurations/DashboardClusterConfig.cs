@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations;
+namespace JobMaster.Dashboard.Configuration;
 
 public class DashboardClusterConfig
 {

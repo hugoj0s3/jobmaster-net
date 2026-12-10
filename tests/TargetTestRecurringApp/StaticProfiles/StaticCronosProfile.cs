@@ -1,5 +1,4 @@
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster;
 using JobMaster.Cronos;
 using TargetTestRecurringApp.Handlers;
 

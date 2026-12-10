@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Background;
 using JobMaster.Sdk.Background.Cancellation;
 

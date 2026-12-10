@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations.Auth;
+namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
 /// Configuration for a single OAuth identity provider (e.g. "github", "google"), nested under

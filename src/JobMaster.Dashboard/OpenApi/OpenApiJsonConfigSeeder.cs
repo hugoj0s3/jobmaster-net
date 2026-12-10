@@ -1,6 +1,5 @@
 using System.Text.Json;
-using JobMaster.Dashboard.Configurations;
-using JobMaster.Dashboard.Configurations.Auth;
+using JobMaster.Dashboard.Configuration;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;

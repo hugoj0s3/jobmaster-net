@@ -1,6 +1,4 @@
 using System.Security.Cryptography;
-using JobMaster.Abstractions.Models;
-using JobMaster.Ioc.Extensions;
 using JobMaster.MySql;
 using JobMaster.Postgres;
 using JobMaster.Postgres.Agents;

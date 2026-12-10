@@ -1,5 +1,4 @@
 using FluentAssertions;
-using JobMaster.Abstractions.Models;
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using JobMaster.MySql;
 using JobMaster.Postgres;

@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Reflection;
-using JobMaster.Abstractions.StaticRecurringSchedules;
 
 namespace JobMaster.Sdk.Reflection;
 

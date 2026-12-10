@@ -1,5 +1,4 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
+using JobMaster;
 
 namespace JobMaster.SampleWeb;
 

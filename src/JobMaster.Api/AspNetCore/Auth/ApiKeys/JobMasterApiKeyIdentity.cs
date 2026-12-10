@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.AspNetCore.Auth.ApiKeys;
+﻿namespace JobMaster.Api;
 
 /// <summary>Represents the identity associated with a registered API key.</summary>
 public sealed class JobMasterApiKeyIdentity

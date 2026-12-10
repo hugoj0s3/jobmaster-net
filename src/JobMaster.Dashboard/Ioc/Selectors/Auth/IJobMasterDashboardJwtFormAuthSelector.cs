@@ -1,6 +1,6 @@
-using JobMaster.Dashboard.Configurations.Auth;
+using JobMaster.Dashboard.Configuration;
 
-namespace JobMaster.Dashboard.Ioc.Selectors.Auth;
+namespace JobMaster.Dashboard;
 
 public interface IJobMasterDashboardJwtFormAuthSelector : IJobMasterDashboardAuthProviderSelector<IJobMasterDashboardJwtFormAuthSelector>
 {

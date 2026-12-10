@@ -1,7 +1,6 @@
 using System.Linq;
 using System;
 using System.Threading.Tasks;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Background;
 

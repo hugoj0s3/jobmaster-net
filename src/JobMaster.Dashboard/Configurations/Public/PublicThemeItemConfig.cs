@@ -1,6 +1,4 @@
-using JobMaster.Dashboard.Configurations.Themes;
-
-namespace JobMaster.Dashboard.Configurations.Public;
+namespace JobMaster.Dashboard.Configuration;
 
 public class PublicThemeItemConfig
 {

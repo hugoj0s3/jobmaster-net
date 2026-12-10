@@ -1,6 +1,5 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using System.Text.Json;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Exceptions;
 using JobMaster.Sdk.Abstractions.Models.GenericRecords;
 using JobMaster.Sdk.Abstractions.Jobs;
@@ -10,6 +9,7 @@ using JobMaster.Sdk.Utils.Extensions;
 using System.Diagnostics;
 using Xunit;
 using Xunit.Abstractions;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.IntegrationTests.RepoConformance.Jobs;
 

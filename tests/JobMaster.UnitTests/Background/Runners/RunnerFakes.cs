@@ -1,6 +1,4 @@
-﻿using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.StaticRecurringSchedules;
-using JobMaster.Sdk.Abstractions;
+﻿using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Agents;
@@ -15,6 +13,7 @@ using JobMaster.Sdk.Abstractions.Services;
 using JobMaster.Sdk.Abstractions.Services.Agent;
 using JobMaster.Sdk.Abstractions.Services.Master;
 using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

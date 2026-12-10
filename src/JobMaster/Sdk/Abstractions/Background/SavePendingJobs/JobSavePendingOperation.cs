@@ -1,5 +1,4 @@
-﻿using JobMaster.Abstractions.Models;
-using JobMaster.Sdk.Abstractions.Extensions;
+﻿using JobMaster.Sdk.Abstractions.Extensions;
 using JobMaster.Sdk.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Buckets;
 using JobMaster.Sdk.Abstractions.Models.Jobs;

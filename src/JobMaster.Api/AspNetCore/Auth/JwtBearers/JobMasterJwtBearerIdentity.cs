@@ -1,4 +1,4 @@
-namespace JobMaster.Api.AspNetCore.Auth.JwtBearers;
+namespace JobMaster.Api;
 
 /// <summary>Represents the identity carried by a validated JWT Bearer token.</summary>
 public sealed class JobMasterJwtBearerIdentity

@@ -1,8 +1,6 @@
 using System.Text.Json;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
+using JobMaster;
 using JobMaster.Cronos;
-using JobMaster.Ioc.Extensions;
 using JobMaster.NCrontab;
 using StackExchange.Redis;
 using TargetTestRecurringApp;

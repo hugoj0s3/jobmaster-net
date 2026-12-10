@@ -1,5 +1,5 @@
 using FluentAssertions;
-using JobMaster.Api.ApiModels;
+using JobMaster.Api.Models;
 
 namespace JobMaster.UnitTests.Api.ApiModels;
 

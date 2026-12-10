@@ -1,5 +1,5 @@
 using Cronos;
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 
 namespace JobMaster.Cronos;
 

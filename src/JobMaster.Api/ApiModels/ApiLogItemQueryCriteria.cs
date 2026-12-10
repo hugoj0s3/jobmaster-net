@@ -1,6 +1,6 @@
 using JobMaster.Sdk.Abstractions.Models.Logs;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for filtering and paginating log items.</summary>
 public class ApiLogItemQueryCriteria

@@ -1,5 +1,3 @@
-using JobMaster.Abstractions.Models;
-using JobMaster.Ioc.Extensions;
 using JobMaster.RavenDB;
 using JobMaster.RavenDB.Agents;
 using JobMaster.RavenDB.Connections;

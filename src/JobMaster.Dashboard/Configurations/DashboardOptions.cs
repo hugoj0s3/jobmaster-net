@@ -1,8 +1,6 @@
 using System.Text;
-using JobMaster.Dashboard.Configurations.Auth;
-using JobMaster.Dashboard.Configurations.Themes;
 
-namespace JobMaster.Dashboard.Configurations;
+namespace JobMaster.Dashboard.Configuration;
 
 internal class DashboardOptions
 {

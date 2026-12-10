@@ -1,4 +1,3 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Utils;
 
 namespace JobMaster.Sdk.Background.Runners.JobsExecution;

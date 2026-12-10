@@ -1,5 +1,5 @@
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
+using JobMaster.Engine.Models;
 using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 
 namespace JobMaster.Sdk.Abstractions.Jobs;

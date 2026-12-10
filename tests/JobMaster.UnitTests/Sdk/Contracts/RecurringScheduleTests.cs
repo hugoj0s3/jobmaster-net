@@ -1,8 +1,7 @@
 using FluentAssertions;
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 using JobMaster.Sdk.Abstractions.Jobs;
+using JobMaster.Engine.RecurrenceExpressions;
 
 namespace JobMaster.UnitTests.Sdk.Contracts;
 

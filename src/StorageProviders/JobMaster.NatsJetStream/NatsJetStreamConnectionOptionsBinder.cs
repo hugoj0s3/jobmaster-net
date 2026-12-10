@@ -1,5 +1,5 @@
 using System.Globalization;
-using JobMaster.Abstractions.Ioc.Selectors;
+using JobMaster.Configuration;
 using JobMaster.Sdk.Abstractions.Ioc;
 using NATS.Client.Core;
 

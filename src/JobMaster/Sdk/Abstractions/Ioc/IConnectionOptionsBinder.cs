@@ -1,4 +1,4 @@
-using JobMaster.Abstractions.Ioc.Selectors;
+using JobMaster.Configuration;
 
 namespace JobMaster.Sdk.Abstractions.Ioc;
 

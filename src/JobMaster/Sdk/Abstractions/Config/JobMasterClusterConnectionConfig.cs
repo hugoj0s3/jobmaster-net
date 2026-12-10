@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Logs;
 using JobMaster.Sdk.Utils;
 

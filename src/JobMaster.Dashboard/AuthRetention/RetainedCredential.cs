@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.AuthRetention;
+namespace JobMaster.Dashboard;
 
 public sealed class RetainedCredential
 {

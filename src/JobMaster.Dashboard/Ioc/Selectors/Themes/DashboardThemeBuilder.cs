@@ -1,6 +1,4 @@
-using JobMaster.Dashboard.Configurations;
-using JobMaster.Dashboard.Configurations.Public;
-using JobMaster.Dashboard.Configurations.Themes;
+using JobMaster.Dashboard.Configuration;
 
 namespace JobMaster.Dashboard.Ioc.Selectors.Themes;
 

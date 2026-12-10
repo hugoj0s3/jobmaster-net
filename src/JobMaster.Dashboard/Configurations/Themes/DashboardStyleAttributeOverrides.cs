@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations.Themes;
+namespace JobMaster.Dashboard.Configuration;
 
 public class DashboardStyleAttributeOverrides
 {

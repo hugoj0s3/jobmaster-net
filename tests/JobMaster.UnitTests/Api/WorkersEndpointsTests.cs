@@ -1,5 +1,5 @@
 using FluentAssertions;
-using JobMaster.Api.ApiModels;
+using JobMaster.Api.Models;
 using JobMaster.Api.Endpoints;
 using JobMaster.Sdk.Abstractions.Models.Agents;
 

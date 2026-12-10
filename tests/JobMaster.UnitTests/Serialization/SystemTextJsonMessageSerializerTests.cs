@@ -1,6 +1,5 @@
 using System.Text.Json;
 using FluentAssertions;
-using JobMaster.Abstractions.Serialization;
 using JobMaster.Serialization;
 
 namespace JobMaster.UnitTests.Serialization;

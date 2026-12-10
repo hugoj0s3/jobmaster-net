@@ -3,7 +3,8 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using JobMaster.Api.AspNetCore;
-using JobMaster.Ioc.Extensions;
+using JobMaster.Api;
+using JobMaster;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);

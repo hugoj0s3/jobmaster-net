@@ -1,6 +1,4 @@
-using JobMaster.Abstractions.Models;
-
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for listing agent workers.</summary>
 public class ApiAgentWorkerCriteria

@@ -358,16 +358,6 @@ One-time and dynamic-recurring scheduling via `IJobMasterScheduler.Advanced` (`J
 Still open: `RecurringScheduleDefinitionCollection.Add<Th>()` (static recurring schedules) has the same
 handler-type coupling and hasn't been given the same treatment yet.
 
-## Clean up `JobMaster.Abstractions`
-
-It should hold only interfaces meant for external implementation (still the intent, e.g. storage providers), even
-though many of those implementations were later made internal. Over time concrete public types landed there too
-(`JobDefinitionConfig`, `JobMasterDefaults`, `NeverRecursExprCompiler`, `RecurrenceCompilerFactory`, the handler
-attributes in `Abstractions.Models.Attributes`, model enums, ...). Move them to namespaces that match their role, the
-way `JobMaster.Serialization` now holds the concrete serializers while `IJobMasterMessageJsonSerializer` stays in
-`Abstractions.Serialization`. Breaking namespace change for users: do it in one pass during alpha (ChangeLog entry, no
-`[Obsolete]`), not piecemeal.
-
 ## Serialization
 
 - **Enum store format: `SetEnumValue<TEnum>(key, value, StoreFormat = Number)`**: Today `SetEnumValue` (MsgData) is

@@ -1,5 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
-using JobMaster.Abstractions.Ioc.Selectors;
+using JobMaster.Configuration;
 using JobMaster.Sdk.Abstractions.Ioc;
 
 namespace JobMaster.RavenDB;

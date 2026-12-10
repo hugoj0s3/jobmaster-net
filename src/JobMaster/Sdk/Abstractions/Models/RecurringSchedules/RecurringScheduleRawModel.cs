@@ -1,13 +1,13 @@
 using System.Text.Json.Serialization;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster.Extensibility;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Abstractions.Models.Agents;
 using JobMaster.Sdk.Abstractions.Models.Buckets;
 using JobMaster.Sdk.Abstractions.Models.GenericRecords;
 using JobMaster.Sdk.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Models;
+using JobMaster.Engine.RecurrenceExpressions;
 
 namespace JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 

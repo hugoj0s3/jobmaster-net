@@ -1,9 +1,9 @@
-namespace JobMaster.Dashboard.OAuthFlow;
+namespace JobMaster.Dashboard;
 
 /// <summary>
 /// Stores the transient state/PKCE-verifier of an in-flight OAuth login between the initiate
 /// and confirm steps. Implement this to plug in a custom backend via
-/// <see cref="Ioc.Selectors.Auth.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>.
+/// <see cref="JobMaster.Dashboard.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>.
 /// </summary>
 public interface IJobMasterOAuthFlowStateStorage
 {

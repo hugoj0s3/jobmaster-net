@@ -2,7 +2,7 @@
 using System.Text.Json.Serialization;
 using JobMaster.Sdk.Abstractions.Models.GenericRecords;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 internal static class ApiGenericRecordValueFilterMappings
 {

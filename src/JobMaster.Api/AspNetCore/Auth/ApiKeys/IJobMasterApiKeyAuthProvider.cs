@@ -1,4 +1,4 @@
-﻿namespace JobMaster.Api.AspNetCore.Auth.ApiKeys;
+﻿namespace JobMaster.Api;
 
 /// <summary>
 /// Resolves an API key to a <see cref="JobMasterApiKeyIdentity"/>.

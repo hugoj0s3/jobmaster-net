@@ -73,7 +73,7 @@ Immediate or Delayed Execution
 ```csharp
 app.MapPost("/send-welcome", async (IJobMasterScheduler scheduler) =>
 {
-    var msg = WriteableMessageData.New().SetStringValue("UserId", "user_123");
+    var msg = WritableMessageData.New().SetStringValue("UserId", "user_123");
     
     // Enqueue for immediate processing
     await scheduler.OnceNowAsync<NotificationHandler>(msg);
@@ -86,7 +86,7 @@ app.MapPost("/send-welcome", async (IJobMasterScheduler scheduler) =>
 JobMaster supports both code-defined (Static) and runtime-defined (Dynamic) recurring tasks.
 #### Simple Interval
 ```csharp
-var msg = WriteableMessageData.New().SetStringValue("UserId", "user_123");
+var msg = WritableMessageData.New().SetStringValue("UserId", "user_123");
 
 await scheduler.RecurringAsync<NotificationHandler>(
     TimeSpan.FromHours(24), 
@@ -99,7 +99,7 @@ await scheduler.RecurringAsync<NotificationHandler>(
 using NaturalCron;
 using JobMaster.RecurrenceExpressions.NaturalCron;
 
-var msg = WriteableMessageData.New().SetStringValue("UserId", "user_123");
+var msg = WritableMessageData.New().SetStringValue("UserId", "user_123");
 // Via Expression
 await scheduler.RecurringAsync<NotificationHandler>(
     NaturalCronExprCompiler.TypeId,

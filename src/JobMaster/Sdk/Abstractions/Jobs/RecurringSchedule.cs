@@ -1,13 +1,12 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.Models.Attributes;
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 using JobMaster.Sdk.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Agents;
 using JobMaster.Sdk.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 using JobMaster.Sdk.Reflection;
 using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Models;
+using JobMaster.Engine.RecurrenceExpressions;
 
 namespace JobMaster.Sdk.Abstractions.Jobs;
 
@@ -30,7 +29,7 @@ internal class RecurringSchedule : JobMasterBaseModel
     public string? ProfileId { get; internal set; }
     public RecurringScheduleStatus Status { get; internal set; }
     public RecurringScheduleType RecurringScheduleType { get; internal set; }
-    public IWriteableMessageData MsgData { get; internal set; } = new MessageData();
+    public IWritableMessageData MsgData { get; internal set; } = new MessageData();
     public IWritableMetadata? Metadata { get; internal set; } = new Metadata();
     public JobMasterPriority? Priority { get; internal set; }
     public int? MaxNumberOfRetries { get; internal set; }
@@ -61,7 +60,7 @@ internal class RecurringSchedule : JobMasterBaseModel
     
     public static RecurringSchedule New<T>(
         string clusterId,
-        IWriteableMessageData? values, 
+        IWritableMessageData? values, 
         IRecurrenceCompiledExpr expression, 
         JobMasterPriority? priority,
         TimeSpan? timeout, 
@@ -100,7 +99,7 @@ internal class RecurringSchedule : JobMasterBaseModel
     public static RecurringSchedule New(
         string clusterId, 
         string jobDefinitionId,
-        IWriteableMessageData? values, 
+        IWritableMessageData? values, 
         IRecurrenceCompiledExpr expression, 
         JobMasterPriority? priority, 
         TimeSpan? timeout, 
@@ -138,7 +137,7 @@ internal class RecurringSchedule : JobMasterBaseModel
     public static RecurringSchedule New(
         string clusterId,
         JobDefinitionConfig config,
-        IWriteableMessageData? values,
+        IWritableMessageData? values,
         IRecurrenceCompiledExpr expression,
         RecurringScheduleType recurringScheduleType,
         string? staticDefinitionId,

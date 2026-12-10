@@ -1,7 +1,7 @@
-using JobMaster.Dashboard.Configurations.Auth;
+using JobMaster.Dashboard.Configuration;
 using JobMaster.Dashboard.OAuthFlow;
 
-namespace JobMaster.Dashboard.Ioc.Selectors.Auth;
+namespace JobMaster.Dashboard;
 
 /// <summary>
 /// Group-level OAuth configuration selector. Unlike every other <c>Config*Auth()</c> method (each

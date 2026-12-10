@@ -1,4 +1,4 @@
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster;
 using JobMaster.RecurrenceExpressions.TimeSpanInterval;
 
 namespace JobMaster.SampleWeb;

@@ -1,4 +1,4 @@
-namespace JobMaster.Api.AspNetCore.Auth.JwtBearers;
+namespace JobMaster.Api;
 
 /// <summary>
 /// Validates and generates JWT Bearer tokens for the JobMaster API.

@@ -30,7 +30,7 @@ internal sealed class ClusterJsonConfig
 
     /// <summary>
     /// When set, mirrors every log entry (including Debug-level, which is never persisted to the
-    /// DB) to this JSONL file path. See <see cref="JobMaster.Sdk.Abstractions.Ioc.Selectors.IClusterConfigSelector.DebugJsonlFileLogger"/>.
+    /// DB) to this JSONL file path. See <see cref="JobMaster.Configuration.IClusterConfigSelector.DebugJsonlFileLogger"/>.
     /// </summary>
     public string? DebugJsonlFilePath { get; set; }
     public List<AgentConnectionJsonConfig>? AgentConnections { get; set; }

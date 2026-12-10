@@ -1,11 +1,10 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Api.Endpoints;
 using JobMaster.Sdk.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Jobs;
 using JobMaster.Sdk.Utils;
 using Microsoft.AspNetCore.Mvc;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for filtering and paginating jobs.</summary>
 public class ApiJobQueryCriteria

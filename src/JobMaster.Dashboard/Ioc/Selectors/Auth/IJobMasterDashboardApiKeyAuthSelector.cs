@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Ioc.Selectors.Auth;
+namespace JobMaster.Dashboard;
 
 public interface IJobMasterDashboardApiKeyAuthSelector : IJobMasterDashboardAuthProviderSelector<IJobMasterDashboardApiKeyAuthSelector>
 {

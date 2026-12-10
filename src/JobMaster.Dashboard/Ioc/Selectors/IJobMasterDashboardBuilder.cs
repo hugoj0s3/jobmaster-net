@@ -1,6 +1,6 @@
-using JobMaster.Dashboard.Configurations.Auth;
+using JobMaster.Dashboard.Configuration;
 
-namespace JobMaster.Dashboard.Ioc.Selectors;
+namespace JobMaster.Dashboard;
 
 public interface IJobMasterDashboardBuilder
 {
@@ -35,43 +35,43 @@ public interface IJobMasterDashboardBuilder
     /// <summary>
     /// Adds a theme with a generated ID from the display name.
     /// </summary>
-    Themes.IJobMasterDashboardThemeSelector AddTheme(Configurations.Themes.DashboardBuiltInTheme theme, string? displayName = null);
+    IJobMasterDashboardThemeSelector AddTheme(JobMaster.Dashboard.Configuration.DashboardBuiltInTheme theme, string? displayName = null);
 
     /// <summary>
     /// Adds a theme and sets it as the primary theme.
     /// </summary>
-    Themes.IJobMasterDashboardPrimaryThemeSelector AddPrimaryTheme(Configurations.Themes.DashboardBuiltInTheme theme, string? displayName = null);
+    IJobMasterDashboardPrimaryThemeSelector AddPrimaryTheme(JobMaster.Dashboard.Configuration.DashboardBuiltInTheme theme, string? displayName = null);
 
     /// <summary>
     /// Configures API key authentication.
     /// If this auth type was already configured, the existing instance is returned for further customisation.
     /// </summary>
-    Auth.IJobMasterDashboardApiKeyAuthSelector ConfigApiKeyAuth();
+    IJobMasterDashboardApiKeyAuthSelector ConfigApiKeyAuth();
 
     /// <summary>
     /// Configures username/password authentication.
     /// If this auth type was already configured, the existing instance is returned for further customisation.
     /// </summary>
-    Auth.IJobMasterDashboardUserPasswordAuthSelector ConfigUserPasswordAuth();
+    IJobMasterDashboardUserPasswordAuthSelector ConfigUserPasswordAuth();
 
     /// <summary>
     /// Configures simple JWT authentication where the user pastes a token directly.
     /// If this auth type was already configured, the existing instance is returned for further customisation.
     /// </summary>
-    Auth.IJobMasterDashboardSimpleJwtAuthSelector ConfigSimpleJwtAuth();
+    IJobMasterDashboardSimpleJwtAuthSelector ConfigSimpleJwtAuth();
 
     /// <summary>
     /// Configures JWT authentication with a custom login form that posts to a token endpoint.
     /// If this auth type was already configured, the existing instance is returned for further customisation.
     /// </summary>
-    Auth.IJobMasterDashboardJwtFormAuthSelector ConfigJwtFormAuth(string tokenUrl);
+    IJobMasterDashboardJwtFormAuthSelector ConfigJwtFormAuth(string tokenUrl);
 
     /// <summary>
     /// Configures OAuth/SSO authentication. Unlike every other <c>Config*Auth()</c> method,
     /// this is a group — call <c>.AddOAuthProvider(...)</c> on the returned selector repeatedly
     /// to configure multiple simultaneous providers (e.g. both GitHub and Google).
     /// </summary>
-    Auth.IJobMasterDashboardOAuthSelector ConfigOAuth();
+    IJobMasterDashboardOAuthSelector ConfigOAuth();
 
     /// <summary>
     /// Disables the specified auth type, preventing it from appearing in the dashboard
@@ -91,5 +91,5 @@ public interface IJobMasterDashboardBuilder
     /// <summary>
     /// Configures auth retention for authentication.
     /// </summary>
-    AuthRetention.IJobMasterDashboardAuthRetentionSelector ConfigureAuthRetention();
+    IJobMasterDashboardAuthRetentionSelector ConfigureAuthRetention();
 }

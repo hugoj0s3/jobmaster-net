@@ -6,9 +6,9 @@ namespace JobMaster.Sdk.Abstractions.Services.Master;
 
 /// <summary>
 /// Runs on the receiving side of a cross-cluster job transfer — either an
-/// <see cref="Abstractions.Models.ClusterMode.Archived"/> cluster (finalized jobs being purged
-/// elsewhere) or an <see cref="Abstractions.Models.ClusterMode.Active"/> cluster (jobs being migrated
-/// off a <see cref="Abstractions.Models.ClusterMode.Migrating"/> cluster). Resolved cross-cluster via
+/// <see cref="JobMaster.ClusterMode.Archived"/> cluster (finalized jobs being purged
+/// elsewhere) or an <see cref="JobMaster.ClusterMode.Active"/> cluster (jobs being migrated
+/// off a <see cref="JobMaster.ClusterMode.Migrating"/> cluster). Resolved cross-cluster via
 /// <see cref="Ioc.IJobMasterClusterAwareComponentFactory.GetComponent{TComponent}"/> — the caller never
 /// touches this cluster's <see cref="JobMaster.Sdk.Abstractions.Repositories.Master.IMasterJobsRepository"/> directly.
 /// </summary>

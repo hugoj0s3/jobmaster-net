@@ -1,5 +1,6 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Serialization;
+
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Sdk.Abstractions.Jobs;
 
@@ -17,13 +18,13 @@ internal static class KeyValueBagUtil
     public static string Serialize(IWritableMetadata? metadata)
         => Serialize(metadata?.ToDictionary());
 
-    public static string Serialize(IWriteableMessageData? msgData)
+    public static string Serialize(IWritableMessageData? msgData)
         => Serialize(msgData?.ToDictionary());
 
     public static IWritableMetadata DeserializeMetadata(string? metadata)
         => new Metadata(Deserialize(metadata));
 
-    public static IWriteableMessageData DeserializeMessageData(string? msgData)
+    public static IWritableMessageData DeserializeMessageData(string? msgData)
         => new MessageData(Deserialize(msgData));
     
     private static string Serialize(IDictionary<string, object?>? dict)

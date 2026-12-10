@@ -75,7 +75,7 @@ Handlers are resolved from the .NET DI container — inject your services (repos
 ```csharp
 app.MapPost("/schedule-job", async (IJobMasterScheduler jobScheduler) =>
 {
-    var msg = WriteableMessageData.New().SetStringValue("Name", "John Doe");
+    var msg = WritableMessageData.New().SetStringValue("Name", "John Doe");
 
     await jobScheduler.OnceNowAsync<HelloJobHandler>(msg);
 

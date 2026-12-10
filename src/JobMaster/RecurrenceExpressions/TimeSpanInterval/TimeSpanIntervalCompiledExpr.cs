@@ -1,4 +1,4 @@
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 
 namespace JobMaster.RecurrenceExpressions.TimeSpanInterval;
 

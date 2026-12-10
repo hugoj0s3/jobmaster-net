@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using JobMaster.Abstractions.Serialization;
 
 namespace JobMaster.Serialization;
 

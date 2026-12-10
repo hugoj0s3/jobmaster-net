@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JobMaster.Api.AspNetCore.Auth.JwtBearers;
 
-namespace JobMaster.Api.AspNetCore.Auth;
+namespace JobMaster.Api;
 
 public sealed class JobMasterApiOptions
 {

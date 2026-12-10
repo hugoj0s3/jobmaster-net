@@ -1,7 +1,4 @@
-using JobMaster.Dashboard.Configurations;
-using JobMaster.Dashboard.Configurations.Auth;
-using JobMaster.Dashboard.Configurations.Public;
-using JobMaster.Dashboard.Configurations.Themes;
+using JobMaster.Dashboard.Configuration;
 using JobMaster.Dashboard.Ioc.Selectors.Auth;
 using JobMaster.Dashboard.Ioc.Selectors.AuthRetention;
 using JobMaster.Dashboard.Ioc.Selectors.Themes;

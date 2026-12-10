@@ -1,7 +1,6 @@
 using System.Reflection;
 using FluentAssertions;
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.RecurrenceExpressions;
+using JobMaster.Extensibility;
 using JobMaster.Sdk.Abstractions.Jobs;
 using JobMaster.Sdk.Abstractions.Models.Agents;
 using JobMaster.Sdk.Abstractions.Models.GenericRecords;
@@ -9,6 +8,7 @@ using JobMaster.Sdk.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 using JobMaster.Sdk.Abstractions.Serialization;
 using JobMaster.SqlBase.Models.RecurringSchedules;
+using JobMaster.Engine.RecurrenceExpressions;
 
 namespace JobMaster.UnitTests.Sdk.Contracts;
 

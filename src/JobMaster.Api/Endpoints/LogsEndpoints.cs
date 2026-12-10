@@ -1,5 +1,5 @@
 using System;
-using JobMaster.Api.ApiModels;
+using JobMaster.Api.Models;
 using JobMaster.Sdk.Abstractions.Services.Master;
 using JobMaster.Sdk.Utils;
 using Microsoft.AspNetCore.Builder;

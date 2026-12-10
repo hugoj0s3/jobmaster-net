@@ -1,4 +1,4 @@
-namespace JobMaster.Dashboard.Configurations.Public;
+namespace JobMaster.Dashboard.Configuration;
 
 public class PublicAuthConfig
 {

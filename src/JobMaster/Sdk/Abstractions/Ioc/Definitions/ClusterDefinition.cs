@@ -1,5 +1,3 @@
-using JobMaster.Abstractions;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Abstractions.Models.Logs;
 
@@ -106,7 +104,7 @@ internal sealed class ClusterDefinition
     // self-reference) is checked once, at startup, in JobMasterRuntime.ValidateClusterDefinitions.
     public void MigrateTo(string targetActiveClusterId)
     {
-        this.ClusterMode = JobMaster.Abstractions.Models.ClusterMode.Migrating;
+        this.ClusterMode = JobMaster.ClusterMode.Migrating;
         TargetActiveClusterId = targetActiveClusterId;
     }
 
@@ -114,7 +112,7 @@ internal sealed class ClusterDefinition
     // A null target replaces nothing: the target is never cleared, only replaced.
     public void Archive(string? targetActiveClusterId)
     {
-        this.ClusterMode = JobMaster.Abstractions.Models.ClusterMode.Archived;
+        this.ClusterMode = JobMaster.ClusterMode.Archived;
         if (targetActiveClusterId != null)
             TargetActiveClusterId = targetActiveClusterId;
     }

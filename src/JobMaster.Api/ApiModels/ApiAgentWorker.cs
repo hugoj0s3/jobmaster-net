@@ -1,7 +1,6 @@
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Models.Agents;
 
-namespace JobMaster.Api.ApiModels;
+namespace JobMaster.Api.Models;
 
 /// <summary>Represents an agent worker as returned by the API.</summary>
 public class ApiAgentWorker : ApiClusterBaseModel

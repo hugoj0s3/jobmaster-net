@@ -1,5 +1,4 @@
-using JobMaster.Abstractions.Models;
-using JobMaster.Abstractions.StaticRecurringSchedules;
+using JobMaster;
 using JobMaster.RecurrenceExpressions.NaturalCron;
 using NaturalCron;
 using NaturalCron.Builder;

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Abstractions;
 using JobMaster.Sdk.Abstractions.Background;

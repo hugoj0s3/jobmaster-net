@@ -1,5 +1,5 @@
 using FluentAssertions;
-using JobMaster.Abstractions.Ioc.Selectors;
+using JobMaster.Configuration;
 using JobMaster.NatsJetStream;
 using JobMaster.Sdk.Abstractions.Config;
 using JobMaster.Sdk.Abstractions.Keys;

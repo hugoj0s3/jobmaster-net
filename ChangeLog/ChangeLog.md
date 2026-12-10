@@ -6,7 +6,45 @@
 
 ---
 
+## JobMaster 0.0.14-alpha (unreleased)
+
+### Breaking changes
+
+- **Public types moved to fewer namespaces.** This is the last planned namespace change before the beta (0.0.15): later changes to the public API will be deliberate and listed here. Most apps now need only `using JobMaster;`. Apart from the renames and the types no longer public listed below, only namespaces changed; behavior is the same. Replace your `using` directives:
+
+  | Old `using` | New `using` |
+  |---|---|
+  | `JobMaster.Abstractions` | `JobMaster` |
+  | `JobMaster.Abstractions.Models` | `JobMaster` |
+  | `JobMaster.Abstractions.Models.Attributes` | `JobMaster` |
+  | `JobMaster.Abstractions.StaticRecurringSchedules` | `JobMaster` |
+  | `JobMaster.Ioc.Extensions` | `JobMaster` |
+  | `JobMaster.Abstractions.Ioc`, `JobMaster.Abstractions.Ioc.Selectors` | `JobMaster.Configuration` |
+  | `JobMaster.Abstractions.RecurrenceExpressions` | `JobMaster.Extensibility` |
+  | `JobMaster.Abstractions.Serialization` | `JobMaster.Serialization` |
+  | `JobMaster.SqlBase` (for `DisableAutoProvisionSqlSchema`) | `JobMaster` |
+  | `JobMaster.Api.AspNetCore`, `JobMaster.Api.AspNetCore.Auth.*` | `JobMaster.Api` |
+  | `JobMaster.Api.ApiModels` | `JobMaster.Api.Models` |
+
+  Unchanged: `JobMaster.Serialization`, `JobMaster.RecurrenceExpressions.NaturalCron`, `JobMaster.RecurrenceExpressions.TimeSpanInterval`, and the storage and recurrence provider namespaces (`JobMaster.Postgres`, `JobMaster.Cronos`, ...).
+- **Renamed for consistent spelling:**
+  - `IWriteableMessageData` → `IWritableMessageData`, and `WriteableMessageData` → `WritableMessageData` (matching `IWritableMetadata` / `WritableMetadata`).
+  - `JobMasterTriggerSourceTypeExtension` → `JobMasterTriggerSourceTypeExtensions`.
+  - `JobMaster.SqlBase.ConfigExtensions` → `JobMaster.SqlConfigExtensions`. Only matters if you called `DisableAutoProvisionSqlSchema` as a static method; as an extension method it works with `using JobMaster;`.
+- **No longer public, as they were never meant to be used directly:** `NeverRecursCompiledExpr` and `NeverRecursExprCompiler` (the default value behind `RecurringScheduleContext.RecurExpression`), `JobExecutionOutcomeStatus`, and `JobMaster.SqlBase.SqlJobMasterRuntimeSetup`.
+
+---
+
 ## JobMaster.Dashboard (next version, unreleased)
+
+### Breaking changes
+
+- **Public types moved to fewer namespaces**, the same change as JobMaster 0.0.14 (behavior is the same). Replace your `using` directives:
+
+  | Old `using` | New `using` |
+  |---|---|
+  | `JobMaster.Dashboard.Ioc`, `JobMaster.Dashboard.Ioc.Selectors.*`, `JobMaster.Dashboard.AuthRetention`, `JobMaster.Dashboard.OAuthFlow` | `JobMaster.Dashboard` |
+  | `JobMaster.Dashboard.Configurations.*` | `JobMaster.Dashboard.Configuration` |
 
 ### Fixed
 

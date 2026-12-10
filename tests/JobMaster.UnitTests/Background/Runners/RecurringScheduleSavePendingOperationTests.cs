@@ -1,5 +1,4 @@
 using FluentAssertions;
-using JobMaster.Abstractions.Models;
 using JobMaster.Sdk.Abstractions.Background.SavePendingRecurringSchedules;
 using JobMaster.Sdk.Abstractions.Models.RecurringSchedules;
 
