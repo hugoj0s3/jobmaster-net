@@ -10,7 +10,7 @@
 
 ### Breaking changes
 
-- **Public types moved to fewer namespaces.** This is the last planned namespace change before the beta (0.0.15): later changes to the public API will be deliberate and listed here. Most apps now need only `using JobMaster;`. Only namespaces changed (plus the three renames below); behavior is the same. Replace your `using` directives:
+- **Public types moved to fewer namespaces.** This is the last planned namespace change before the beta (0.0.15): later changes to the public API will be deliberate and listed here. Most apps now need only `using JobMaster;`. Apart from the renames and the types no longer public listed below, only namespaces changed; behavior is the same. Replace your `using` directives:
 
   | Old `using` | New `using` |
   |---|---|
@@ -25,8 +25,6 @@
   | `JobMaster.SqlBase` (for `DisableAutoProvisionSqlSchema`) | `JobMaster` |
   | `JobMaster.Api.AspNetCore`, `JobMaster.Api.AspNetCore.Auth.*` | `JobMaster.Api` |
   | `JobMaster.Api.ApiModels` | `JobMaster.Api.Models` |
-  | `JobMaster.Dashboard.Ioc`, `JobMaster.Dashboard.Ioc.Selectors.*`, `JobMaster.Dashboard.AuthRetention`, `JobMaster.Dashboard.OAuthFlow` | `JobMaster.Dashboard` |
-  | `JobMaster.Dashboard.Configurations.*` | `JobMaster.Dashboard.Configuration` |
 
   Unchanged: `JobMaster.Serialization`, `JobMaster.RecurrenceExpressions.NaturalCron`, `JobMaster.RecurrenceExpressions.TimeSpanInterval`, and the storage and recurrence provider namespaces (`JobMaster.Postgres`, `JobMaster.Cronos`, ...).
 - **Renamed for consistent spelling:**
@@ -38,6 +36,15 @@
 ---
 
 ## JobMaster.Dashboard (next version, unreleased)
+
+### Breaking changes
+
+- **Public types moved to fewer namespaces**, the same change as JobMaster 0.0.14 (behavior is the same). Replace your `using` directives:
+
+  | Old `using` | New `using` |
+  |---|---|
+  | `JobMaster.Dashboard.Ioc`, `JobMaster.Dashboard.Ioc.Selectors.*`, `JobMaster.Dashboard.AuthRetention`, `JobMaster.Dashboard.OAuthFlow` | `JobMaster.Dashboard` |
+  | `JobMaster.Dashboard.Configurations.*` | `JobMaster.Dashboard.Configuration` |
 
 ### Fixed
 

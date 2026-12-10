@@ -9,7 +9,8 @@
 #### Public API freeze: namespace layout (2026-12-10)
 Step 1 of the 0.0.14 plan (Abstractions cleanup + `JobMaster.Sdk`). 0.0.15 is the first beta, so every public namespace
 change is done here in one pass (no `[Obsolete]`, as the old reminder asked). Solution builds with 0 errors; unit tests
-1022/1022 on `net10.0` (`net8.0` also run, with roll-forward to the .NET 10 runtime), 985/985 on the `netstandard2.0` build.
+1022/1022 on `net10.0`, 985/985 on the `netstandard2.0` build (`net8.0` runs used roll-forward to the .NET 10 runtime, the only one
+installed locally).
 - Placement rules for `JobMaster`'s public types:
   - `JobMaster`: everyday app API (handlers, scheduler, contexts, receipts, enums, all attributes, message
     data/metadata, static schedule profiles, defaults/limits, entry-point extensions).
