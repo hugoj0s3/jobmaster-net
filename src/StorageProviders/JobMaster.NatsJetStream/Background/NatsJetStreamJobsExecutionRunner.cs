@@ -9,6 +9,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Repositories;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Serialization;
+using JobMaster.Sdk;
 
 namespace JobMaster.NatsJetStream.Background;
 

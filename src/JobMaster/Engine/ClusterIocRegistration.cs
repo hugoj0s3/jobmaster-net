@@ -49,22 +49,29 @@ internal class ClusterIocRegistration : IClusterIocRegistration
     }
     
     public void AddJobMasterComponent<TService, TImplementation>() 
-        where TService : class
+        where TService : class, IJobMasterClusterAwareComponent
         where TImplementation : class, TService
     {
         ClusterServices.AddSingleton<TService, TImplementation>();
     }
     
     public void AddJobMasterComponent<TService>(TService instance) 
-        where TService : class
+        where TService : class, IJobMasterClusterAwareComponent
     {
         ClusterServices.AddSingleton(instance);
     }
     
     public void AddJobMasterComponent<TService>(Func<IServiceProvider, TService> factory) 
-        where TService : class
+        where TService : class, IJobMasterClusterAwareComponent
     {
         ClusterServices.AddSingleton(factory);
+    }
+
+    public void AddMasterRepository<TService, TImplementation>()
+        where TService : class
+        where TImplementation : class, TService
+    {
+        ClusterServices.AddSingleton<TService, TImplementation>();
     }
     
     public void AddFingerprintResolver<TFingerprintResolver>(string repositoryTypeId) 

@@ -1,29 +1,30 @@
 using JobMaster.Engine.Abstractions.Exceptions;
 using MySqlConnector;
+using JobMaster.Sdk;
 
 namespace JobMaster.MySql.Exceptions;
 
-internal class MySqlKnownExceptionIdentifierStrategy : IKnownExceptionIdentifierStrategy
+internal class MySqlStorageExceptionClassifier : IStorageExceptionClassifier
 {
-    public string RepoType => MySqlRepositoryConstants.RepositoryTypeId;
+    public string RepositoryTypeId => MySqlRepositoryConstants.RepositoryTypeId;
 
-    public JobMasterKnownExceptionId? Identify(Exception ex)
+    public StorageErrorKind? Classify(Exception ex)
     {
         if (ex is MySqlException mysqlEx)
         {
             if (mysqlEx.Number == 1213)
             {
-                return JobMasterKnownExceptionId.Deadlock;
+                return StorageErrorKind.Deadlock;
             }
 
             if (mysqlEx.Number == 1062 || mysqlEx.ErrorCode == MySqlErrorCode.DuplicateKeyEntry)
             {
-                return JobMasterKnownExceptionId.DuplicateKey;
+                return StorageErrorKind.DuplicateKey;
             }
 
             if (mysqlEx.Number == 1146 || mysqlEx.ErrorCode == MySqlErrorCode.NoSuchTable)
             {
-                return JobMasterKnownExceptionId.SchemaNotProvisioned;
+                return StorageErrorKind.SchemaNotProvisioned;
             }
         }
 

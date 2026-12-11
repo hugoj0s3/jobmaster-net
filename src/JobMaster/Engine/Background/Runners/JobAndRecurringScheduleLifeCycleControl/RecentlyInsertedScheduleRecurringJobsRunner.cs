@@ -8,6 +8,7 @@ using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.ScanPlans;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 

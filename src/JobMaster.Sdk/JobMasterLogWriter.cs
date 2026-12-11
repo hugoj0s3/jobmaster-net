@@ -1,13 +1,31 @@
 using System.Runtime.CompilerServices;
-using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Sdk.Models;
 
-namespace JobMaster.Engine.Abstractions.Extensions;
+namespace JobMaster.Sdk;
 
-internal static class JobMasterLoggerExtensions
+/// <summary>Writes to JobMaster's log, the same one the engine writes to (shown in the dashboard).</summary>
+public interface IJobMasterLogWriter
+{
+    /// <summary>
+    /// Writes one entry. Prefer the <see cref="JobMasterLogWriterExtensions"/> helpers (<c>Debug</c>, <c>Warn</c>,
+    /// <c>Error</c>, ...), which fill in the source member, file and line.
+    /// </summary>
+    /// <param name="referenceId">What the entry is about, e.g. a job id or the cluster id.</param>
+    void Log(
+        JobMasterLogLevel level,
+        string message,
+        JobMasterLogCategory? category = null,
+        string? referenceId = null,
+        Exception? exception = null,
+        string? sourceMember = null,
+        string? sourceFile = null,
+        int? sourceLine = null);
+}
+
+public static class JobMasterLogWriterExtensions
 {
     public static void Debug(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory? category = null,
         string? referenceId = null,
@@ -20,7 +38,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Debug(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory category,
         Guid referenceId,
@@ -33,7 +51,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Info(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory? category = null,
         string? referenceId = null,
@@ -46,7 +64,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Info(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory category,
         Guid referenceId,
@@ -59,7 +77,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Warn(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory? category = null,
         string? referenceId = null,
@@ -72,7 +90,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Warn(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory category,
         Guid referenceId,
@@ -85,7 +103,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Error(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory? category = null,
         string? referenceId = null,
@@ -98,7 +116,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Error(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory category,
         Guid referenceId,
@@ -111,7 +129,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Critical(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory? category = null,
         string? referenceId = null,
@@ -124,7 +142,7 @@ internal static class JobMasterLoggerExtensions
     }
 
     public static void Critical(
-        this IJobMasterLogger logger,
+        this IJobMasterLogWriter logger,
         string message,
         JobMasterLogCategory category,
         Guid referenceId,

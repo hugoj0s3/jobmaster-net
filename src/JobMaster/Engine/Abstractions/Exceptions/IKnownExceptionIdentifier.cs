@@ -1,10 +1,11 @@
 using JobMaster.Engine.Abstractions.Ioc.Markups;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Exceptions;
 
 internal interface IKnownExceptionIdentifier : IJobMasterClusterAwareComponent
 {
-    JobMasterKnownExceptionId? Identify(string repoType, Exception ex);
+    StorageErrorKind? Identify(string repoType, Exception ex);
 
     /// <summary>
     /// Identifies an exception without knowing which repo type threw it — tries every
@@ -16,5 +17,5 @@ internal interface IKnownExceptionIdentifier : IJobMasterClusterAwareComponent
     /// in scope (e.g. a runner's generic tick-failure classifier); prefer
     /// <see cref="Identify(string, Exception)"/> whenever the repo type is actually known.
     /// </summary>
-    JobMasterKnownExceptionId? Identify(Exception ex);
+    StorageErrorKind? Identify(Exception ex);
 }

@@ -23,6 +23,7 @@ using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background;
 

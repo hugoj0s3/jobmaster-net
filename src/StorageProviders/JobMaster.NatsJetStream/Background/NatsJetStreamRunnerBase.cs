@@ -16,6 +16,7 @@ using NATS.Client.Core;
 using NATS.Client.JetStream;
 using Nito.AsyncEx;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.NatsJetStream.Background;
 

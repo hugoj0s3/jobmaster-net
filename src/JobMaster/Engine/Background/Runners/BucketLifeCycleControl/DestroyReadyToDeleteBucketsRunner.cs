@@ -6,6 +6,7 @@ using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 

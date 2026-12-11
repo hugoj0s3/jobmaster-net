@@ -1,4 +1,5 @@
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Exceptions;
 
@@ -12,7 +13,7 @@ namespace JobMaster.Engine.Abstractions.Exceptions;
 /// <para>
 /// Provider neutrality is delegated to <see cref="IKnownExceptionIdentifier"/>: SQL Server
 /// (1205), MySQL (1213), and Postgres (40P01) all map to
-/// <see cref="JobMasterKnownExceptionId.Deadlock"/> via per-provider strategies, so call
+/// <see cref="StorageErrorKind.Deadlock"/> via per-provider strategies, so call
 /// sites stay portable. Only deadlock-classified exceptions are retried; everything else
 /// rethrows immediately.
 /// </para>
@@ -44,7 +45,7 @@ internal class RetryDeadlockPolicy
     /// Creates a policy bound to a provider-aware exception identifier.
     /// </summary>
     /// <param name="knownExceptionIdentifier">Translates a thrown exception to a
-    /// <see cref="JobMasterKnownExceptionId"/> via <see cref="IKnownExceptionIdentifier.Identify(Exception)"/>,
+    /// <see cref="StorageErrorKind"/> via <see cref="IKnownExceptionIdentifier.Identify(Exception)"/>,
     /// since a policy instance isn't bound to any single connection's repo type.</param>
     /// <param name="retryInterval">Base wait between attempts. Actual wait is
     /// <c>retryInterval + Random(0, retryInterval/2)</c> milliseconds (see
@@ -142,7 +143,7 @@ internal class RetryDeadlockPolicy
     /// </summary>
     private bool ShouldRetry(Exception exception, int retryCount)
     {
-        if (knownExceptionIdentifier.Identify(exception) == JobMasterKnownExceptionId.Deadlock
+        if (knownExceptionIdentifier.Identify(exception) == StorageErrorKind.Deadlock
             && retryCount < maxRetryCount)
         {
             return true;

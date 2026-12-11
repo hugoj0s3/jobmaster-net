@@ -8,6 +8,7 @@ using JobMaster.SqlServer.Exceptions;
 using JobMaster.SqlServer.Master;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.SqlServer;
 
@@ -21,12 +22,12 @@ internal static class SqlServerIocRegistration
         registration.ClusterServices.AddKeyedSingleton<IDbConnectionManager, SqlServerDbConnectionManager>(RepositoryType);
         registration.ClusterServices.AddSingleton<IDbConnectionManager>(provider => provider.GetRequiredKeyedService<IDbConnectionManager>(RepositoryType));
 
-        registration.AddJobMasterComponent<IMasterGenericRecordRepository, SqlServerMasterGenericRecordRepository>();
-        registration.AddJobMasterComponent<IMasterDistributedLockerRepository, SqlServerMasterDistributedLockerRepository>();
-        registration.AddJobMasterComponent<IMasterJobsRepository, SqlServerMasterJobsRepository>();
-        registration.AddJobMasterComponent<IMasterRecurringSchedulesRepository, SqlServerMasterRecurringSchedulesRepository>();
-        registration.AddJobMasterComponent<IMasterLogsRepository, SqlServerMasterLogsRepository>();
-        registration.ClusterServices.AddSingleton<IKnownExceptionIdentifierStrategy, SqlServerKnownExceptionIdentifierStrategy>();
+        registration.AddMasterRepository<IMasterGenericRecordRepository, SqlServerMasterGenericRecordRepository>();
+        registration.AddMasterRepository<IMasterDistributedLockerRepository, SqlServerMasterDistributedLockerRepository>();
+        registration.AddMasterRepository<IMasterJobsRepository, SqlServerMasterJobsRepository>();
+        registration.AddMasterRepository<IMasterRecurringSchedulesRepository, SqlServerMasterRecurringSchedulesRepository>();
+        registration.AddMasterRepository<IMasterLogsRepository, SqlServerMasterLogsRepository>();
+        registration.ClusterServices.AddSingleton<IStorageExceptionClassifier, SqlServerStorageExceptionClassifier>();
     }
 
     public static void RegisterForAgent(ClusterIocRegistration registration, string clusterId)
@@ -34,6 +35,6 @@ internal static class SqlServerIocRegistration
         registration.ClusterServices.AddKeyedSingleton<IDbConnectionManager, SqlServerDbConnectionManager>(RepositoryType);
         registration.AddFingerprintResolver<SqlServerAgentRawFingerprintResolver>(RepositoryType);
         registration.AddRepositoryDispatcher<SqlServerRawMessagesDispatcherRepository, SqlServerRawMessagesDispatcherRepository>(RepositoryType);
-        registration.ClusterServices.AddSingleton<IKnownExceptionIdentifierStrategy, SqlServerKnownExceptionIdentifierStrategy>();
+        registration.ClusterServices.AddSingleton<IStorageExceptionClassifier, SqlServerStorageExceptionClassifier>();
     }
 }

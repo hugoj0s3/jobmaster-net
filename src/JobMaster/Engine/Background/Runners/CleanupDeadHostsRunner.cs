@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Services.Master;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background.Runners;
 

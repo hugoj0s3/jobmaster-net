@@ -11,6 +11,7 @@ using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Services.Agents;
 

@@ -19,6 +19,7 @@ using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Services.Master;
 

@@ -6,6 +6,7 @@ using JobMaster.Engine.Background;
 using JobMaster.Engine.Background.Cancellation;
 using JobMaster.Engine.Background.Runners;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Background;
 
@@ -279,8 +280,8 @@ internal abstract class JobMasterRunner : IAsyncDisposable, IJobMasterRunner
         var knownId = knownExceptionIdentifier.Identify(ex);
         return knownId switch
         {
-            JobMasterKnownExceptionId.Deadlock => 0.25,
-            JobMasterKnownExceptionId.VersionConflict => 0.5,
+            StorageErrorKind.Deadlock => 0.25,
+            StorageErrorKind.VersionConflict => 0.5,
             _ => 1.0
         };
     }

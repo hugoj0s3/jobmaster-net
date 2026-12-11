@@ -8,6 +8,7 @@ using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 

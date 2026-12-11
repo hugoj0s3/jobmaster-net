@@ -561,7 +561,7 @@ FROM schedules_page s
                 insertedIds.AddRange(await perRowDeadlockRetry.ExecAsync(() =>
                     InsertIfNotExistsInOneTransactionAsync(new List<RecurringScheduleRecord> { schedule })));
             }
-            catch (Exception ex) when (knownExceptionIdentifier.Identify(MasterRepoTypeId, ex) == JobMasterKnownExceptionId.DuplicateKey)
+            catch (Exception ex) when (knownExceptionIdentifier.Identify(MasterRepoTypeId, ex) == StorageErrorKind.DuplicateKey)
             {
                 // Saved by the other writer: already exists, not inserted by us.
             }
@@ -573,7 +573,7 @@ FROM schedules_page s
     private bool IsBatchConflict(Exception ex)
     {
         var id = knownExceptionIdentifier.Identify(MasterRepoTypeId, ex);
-        return id is JobMasterKnownExceptionId.DuplicateKey or JobMasterKnownExceptionId.Deadlock;
+        return id is StorageErrorKind.DuplicateKey or StorageErrorKind.Deadlock;
     }
 
     private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<RecurringScheduleRecord> schedules)

@@ -1,19 +1,11 @@
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Services.Master;
 
-internal interface IJobMasterLogger : IJobMasterClusterAwareService
+internal interface IJobMasterLogger : IJobMasterClusterAwareService, IJobMasterLogWriter
 {
-    void Log(
-        JobMasterLogLevel level,
-        string message,
-        JobMasterLogCategory? category = null,
-        string? referenceId = null,
-        Exception? exception = null,
-        string? sourceMember = null,
-        string? sourceFile = null,
-        int? sourceLine = null);
 
     Task<List<LogRecord>> QueryAsync(LogQueryCriteria criteria);
 

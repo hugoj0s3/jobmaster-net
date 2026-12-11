@@ -51,7 +51,7 @@ VALUES (@clusterId, @agentConnectionId, @fingerprint, @lastUpdatedAt);",
 
             return fingerprint;
         }
-        catch (Exception ex) when (knownExceptionIdentifier.Identify(AgentRepoTypeId, ex) == JobMasterKnownExceptionId.DuplicateKey)
+        catch (Exception ex) when (knownExceptionIdentifier.Identify(AgentRepoTypeId, ex) == StorageErrorKind.DuplicateKey)
         {
             // Someone else won the race and inserted first — defer to whatever they persisted
             // instead of returning our own locally-generated value, which would silently

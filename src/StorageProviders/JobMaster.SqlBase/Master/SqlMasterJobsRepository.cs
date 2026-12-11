@@ -678,7 +678,7 @@ FROM jobs_page j
     private bool IsBatchConflict(Exception ex)
     {
         var id = knownExceptionIdentifier.Identify(this.ClusterConnConfig.RepositoryTypeId, ex);
-        return id is JobMasterKnownExceptionId.DuplicateKey or JobMasterKnownExceptionId.Deadlock;
+        return id is StorageErrorKind.DuplicateKey or StorageErrorKind.Deadlock;
     }
 
     private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<JobRecord> jobs, ILookup<Guid, JobExecutionRecord> executionsByJobId)
@@ -892,7 +892,7 @@ WHERE j.{cClusterId} = @ClusterId
     
     protected virtual bool IsDupeViolation(Guid jobId, Exception ex)
     {
-        return knownExceptionIdentifier.Identify(this.ClusterConnConfig.RepositoryTypeId, ex) == JobMasterKnownExceptionId.DuplicateKey;
+        return knownExceptionIdentifier.Identify(this.ClusterConnConfig.RepositoryTypeId, ex) == StorageErrorKind.DuplicateKey;
     }
 
     // SQL builders

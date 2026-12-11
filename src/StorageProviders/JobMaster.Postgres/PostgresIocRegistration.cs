@@ -8,6 +8,7 @@ using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.Postgres;
 
@@ -20,12 +21,12 @@ internal static class PostgresIocRegistration
     {
         registration.ClusterServices.AddKeyedSingleton<IDbConnectionManager, PostgresDbConnectionManager>(RepositoryType);
         registration.ClusterServices.AddSingleton<IDbConnectionManager>(provider => provider.GetRequiredKeyedService<IDbConnectionManager>(RepositoryType));
-        registration.AddJobMasterComponent<IMasterGenericRecordRepository, PostgresMasterGenericRecordRepository>();
-        registration.AddJobMasterComponent<IMasterDistributedLockerRepository, PostgresMasterDistributedLockerRepository>();
-        registration.AddJobMasterComponent<IMasterJobsRepository, PostgresMasterJobsRepository>();
-        registration.AddJobMasterComponent<IMasterRecurringSchedulesRepository, PostgresMasterRecurringSchedulesRepository>();
-        registration.AddJobMasterComponent<IMasterLogsRepository, PostgresMasterLogsRepository>();
-        registration.ClusterServices.AddSingleton<IKnownExceptionIdentifierStrategy, PostgresKnownExceptionIdentifierStrategy>();
+        registration.AddMasterRepository<IMasterGenericRecordRepository, PostgresMasterGenericRecordRepository>();
+        registration.AddMasterRepository<IMasterDistributedLockerRepository, PostgresMasterDistributedLockerRepository>();
+        registration.AddMasterRepository<IMasterJobsRepository, PostgresMasterJobsRepository>();
+        registration.AddMasterRepository<IMasterRecurringSchedulesRepository, PostgresMasterRecurringSchedulesRepository>();
+        registration.AddMasterRepository<IMasterLogsRepository, PostgresMasterLogsRepository>();
+        registration.ClusterServices.AddSingleton<IStorageExceptionClassifier, PostgresStorageExceptionClassifier>();
     }
     
     public static void RegisterForAgent(ClusterIocRegistration registration, string clusterId)
@@ -33,6 +34,6 @@ internal static class PostgresIocRegistration
         registration.ClusterServices.AddKeyedSingleton<IDbConnectionManager, PostgresDbConnectionManager>(RepositoryType);
         registration.AddFingerprintResolver<PostgresAgentRawFingerprintResolver>(RepositoryType);
         registration.AddRepositoryDispatcher<PostgresRawMessagesDispatcherRepository, PostgresRawMessagesDispatcherRepository>(PostgresRepositoryConstants.RepositoryTypeId);
-        registration.ClusterServices.AddSingleton<IKnownExceptionIdentifierStrategy, PostgresKnownExceptionIdentifierStrategy>();
+        registration.ClusterServices.AddSingleton<IStorageExceptionClassifier, PostgresStorageExceptionClassifier>();
     }
 }

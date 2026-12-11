@@ -8,6 +8,7 @@ using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.MySql;
 
@@ -21,12 +22,12 @@ internal static class MySqlIocRegistration
         registration.ClusterServices.AddKeyedSingleton<IDbConnectionManager, MySqlDbConnectionManager>(RepositoryType);
         registration.ClusterServices.AddSingleton<IDbConnectionManager>(provider => provider.GetRequiredKeyedService<IDbConnectionManager>(RepositoryType));
         
-        registration.AddJobMasterComponent<IMasterGenericRecordRepository, MySqlMasterGenericRecordRepository>();
-        registration.AddJobMasterComponent<IMasterDistributedLockerRepository, MySqlMasterDistributedLockerRepository>();
-        registration.AddJobMasterComponent<IMasterJobsRepository, MySqlMasterJobsRepository>();
-        registration.AddJobMasterComponent<IMasterRecurringSchedulesRepository, MySqlMasterRecurringSchedulesRepository>();
-        registration.AddJobMasterComponent<IMasterLogsRepository, MySqlMasterLogsRepository>();
-        registration.ClusterServices.AddSingleton<IKnownExceptionIdentifierStrategy, MySqlKnownExceptionIdentifierStrategy>();
+        registration.AddMasterRepository<IMasterGenericRecordRepository, MySqlMasterGenericRecordRepository>();
+        registration.AddMasterRepository<IMasterDistributedLockerRepository, MySqlMasterDistributedLockerRepository>();
+        registration.AddMasterRepository<IMasterJobsRepository, MySqlMasterJobsRepository>();
+        registration.AddMasterRepository<IMasterRecurringSchedulesRepository, MySqlMasterRecurringSchedulesRepository>();
+        registration.AddMasterRepository<IMasterLogsRepository, MySqlMasterLogsRepository>();
+        registration.ClusterServices.AddSingleton<IStorageExceptionClassifier, MySqlStorageExceptionClassifier>();
     }
 
     public static void RegisterForAgent(ClusterIocRegistration registration, string clusterId)
@@ -34,6 +35,6 @@ internal static class MySqlIocRegistration
         registration.ClusterServices.AddKeyedSingleton<IDbConnectionManager, MySqlDbConnectionManager>(RepositoryType);
         registration.AddFingerprintResolver<MySqlAgentRawFingerprintResolver>(RepositoryType);
         registration.AddRepositoryDispatcher<MySqlRawMessagesDispatcherRepository, MySqlRawMessagesDispatcherRepository>(RepositoryType);
-        registration.ClusterServices.AddSingleton<IKnownExceptionIdentifierStrategy, MySqlKnownExceptionIdentifierStrategy>();
+        registration.ClusterServices.AddSingleton<IStorageExceptionClassifier, MySqlStorageExceptionClassifier>();
     }
 }

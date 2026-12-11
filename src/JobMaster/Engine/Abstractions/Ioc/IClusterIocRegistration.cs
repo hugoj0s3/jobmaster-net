@@ -13,14 +13,22 @@ internal interface IClusterIocRegistration
     IServiceCollection ClusterServices { get; }
     
     void AddJobMasterComponent<TService, TImplementation>() 
-        where TService : class
+        where TService : class, IJobMasterClusterAwareComponent
         where TImplementation : class, TService;
     
     void AddJobMasterComponent<TService>(TService instance) 
-        where TService : class;
+        where TService : class, IJobMasterClusterAwareComponent;
     
     void AddJobMasterComponent<TService>(Func<IServiceProvider, TService> factory) 
-        where TService : class;
+        where TService : class, IJobMasterClusterAwareComponent;
+
+    /// <summary>
+    /// Registers a master repository: <typeparamref name="TService"/> is one of the repository interfaces in
+    /// <c>JobMaster.Sdk.Repositories</c>, which don't extend any engine interface.
+    /// </summary>
+    void AddMasterRepository<TService, TImplementation>()
+        where TService : class
+        where TImplementation : class, TService;
     
     void AddRepositoryDispatcher<TSavePendingRepository, TProcessingRepository>(string repositoryTypeId)
         where TSavePendingRepository : class, IAgentRawMessagesDispatcherRepository

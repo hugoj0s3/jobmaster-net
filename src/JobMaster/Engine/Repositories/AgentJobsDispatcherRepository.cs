@@ -9,6 +9,7 @@ using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Serialization;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Repositories;
 

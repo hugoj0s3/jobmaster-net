@@ -155,7 +155,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         {
             return await acquireOperationThrottler.ExecAsync(() => masterJobsRepository.AcquireAndFetchAsync(queryCriteria, partitionLockId, expiresAtUtc));
         }
-        catch (Exception ex) when (exceptionIdentifier.Identify(ex) == JobMasterKnownExceptionId.Deadlock)
+        catch (Exception ex) when (exceptionIdentifier.Identify(ex) == StorageErrorKind.Deadlock)
         {
             // A deadlock here means the claim transaction was rolled back before it committed any
             // row locks, so no job was actually acquired under partitionLockId -- functionally

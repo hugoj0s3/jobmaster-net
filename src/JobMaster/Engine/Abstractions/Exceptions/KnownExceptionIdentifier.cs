@@ -5,15 +5,13 @@ namespace JobMaster.Engine.Abstractions.Exceptions;
 
 internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
 {
-    private readonly IReadOnlyDictionary<string, IKnownExceptionIdentifierStrategy> byRepoType;
-    private readonly IKnownExceptionIdentifierStrategy defaultStrategy;
+    private readonly IReadOnlyDictionary<string, IStorageExceptionClassifier> byRepoType;
 
     public JobMasterClusterConnectionConfig ClusterConnConfig { get; }
 
     public KnownExceptionIdentifier(
         JobMasterClusterConnectionConfig clusterConnConfig,
-        IEnumerable<IKnownExceptionIdentifierStrategy> strategies,
-        DefaultKnownExceptionIdentifierStrategy defaultStrategy)
+        IEnumerable<IStorageExceptionClassifier> strategies)
     {
         this.ClusterConnConfig = clusterConnConfig;
         // The same repo type can be registered more than once (e.g. it's used for both the
@@ -21,45 +19,44 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
         // registration per repo type instead of throwing, since every registration for a given
         // repo type is the same stateless strategy implementation anyway.
         this.byRepoType = strategies
-            .GroupBy(s => s.RepoType, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(s => s.RepositoryTypeId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        this.defaultStrategy = defaultStrategy;
     }
 
-    public JobMasterKnownExceptionId? Identify(string repoType, Exception ex)
+    public StorageErrorKind? Identify(string repoType, Exception ex)
     {
         switch (ex)
         {
             case StorageDuplicateException:
-                return JobMasterKnownExceptionId.DuplicateKey;
+                return StorageErrorKind.DuplicateKey;
             case StorageVersionConflictException:
-                return JobMasterKnownExceptionId.VersionConflict;
+                return StorageErrorKind.VersionConflict;
         }
 
         if (byRepoType.TryGetValue(repoType, out var strategy))
         {
-            return strategy.Identify(ex);
+            return strategy.Classify(ex);
         }
 
-        return defaultStrategy.Identify(ex);
+        return null;
     }
 
-    public JobMasterKnownExceptionId? Identify(Exception ex)
+    public StorageErrorKind? Identify(Exception ex)
     {
         switch (ex)
         {
             case StorageDuplicateException:
-                return JobMasterKnownExceptionId.DuplicateKey;
+                return StorageErrorKind.DuplicateKey;
             case StorageVersionConflictException:
-                return JobMasterKnownExceptionId.VersionConflict;
+                return StorageErrorKind.VersionConflict;
         }
         
         foreach (var strategy in byRepoType.Values)
         {
-            var result = strategy.Identify(ex);
+            var result = strategy.Classify(ex);
             if (result is not null) return result;
         }
 
-        return defaultStrategy.Identify(ex);
+        return null;
     }
 }

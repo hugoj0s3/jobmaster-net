@@ -17,11 +17,11 @@ internal static class RavenDbIocRegistration
     {
         registration.ClusterServices.AddKeyedSingleton<IRavenDbDocumentStoreManager, RavenDbDocumentStoreManager>(RepositoryType);
         registration.ClusterServices.AddSingleton<IRavenDbDocumentStoreManager>(sp => sp.GetRequiredKeyedService<IRavenDbDocumentStoreManager>(RepositoryType));
-        registration.AddJobMasterComponent<IMasterDistributedLockerRepository, RavenDbMasterDistributedLockerRepository>();
-        registration.AddJobMasterComponent<IMasterGenericRecordRepository, RavenDbMasterGenericRecordRepository>();
-        registration.AddJobMasterComponent<IMasterLogsRepository, RavenDbMasterLogsRepository>();
-        registration.AddJobMasterComponent<IMasterJobsRepository, RavenDbMasterJobsRepository>();
-        registration.AddJobMasterComponent<IMasterRecurringSchedulesRepository, RavenDbMasterRecurringSchedulesRepository>();
+        registration.AddMasterRepository<IMasterDistributedLockerRepository, RavenDbMasterDistributedLockerRepository>();
+        registration.AddMasterRepository<IMasterGenericRecordRepository, RavenDbMasterGenericRecordRepository>();
+        registration.AddMasterRepository<IMasterLogsRepository, RavenDbMasterLogsRepository>();
+        registration.AddMasterRepository<IMasterJobsRepository, RavenDbMasterJobsRepository>();
+        registration.AddMasterRepository<IMasterRecurringSchedulesRepository, RavenDbMasterRecurringSchedulesRepository>();
     }
 
     public static void RegisterForAgent(ClusterIocRegistration registration, string clusterId)

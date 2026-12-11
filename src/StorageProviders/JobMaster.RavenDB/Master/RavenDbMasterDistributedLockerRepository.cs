@@ -12,6 +12,7 @@ using Raven.Client.Documents.Session;
 using Raven.Client.Json;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.RavenDB.Master;
 

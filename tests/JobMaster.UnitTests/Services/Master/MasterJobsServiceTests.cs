@@ -9,6 +9,7 @@ using JobMaster.Engine.Utils;
 using Moq;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -103,7 +104,7 @@ public class MasterJobsServiceTests
             .ThrowsAsync(deadlockException);
 
         var exceptionIdentifier = new Mock<IKnownExceptionIdentifier>(MockBehavior.Strict);
-        exceptionIdentifier.Setup(x => x.Identify(deadlockException)).Returns(JobMasterKnownExceptionId.Deadlock);
+        exceptionIdentifier.Setup(x => x.Identify(deadlockException)).Returns(StorageErrorKind.Deadlock);
 
         var sut = CreateSut(clusterId, repo.Object, exceptionIdentifier.Object);
 
@@ -123,7 +124,7 @@ public class MasterJobsServiceTests
             .ThrowsAsync(otherException);
 
         var exceptionIdentifier = new Mock<IKnownExceptionIdentifier>(MockBehavior.Strict);
-        exceptionIdentifier.Setup(x => x.Identify(otherException)).Returns((JobMasterKnownExceptionId?)null);
+        exceptionIdentifier.Setup(x => x.Identify(otherException)).Returns((StorageErrorKind?)null);
 
         var sut = CreateSut(clusterId, repo.Object, exceptionIdentifier.Object);
 

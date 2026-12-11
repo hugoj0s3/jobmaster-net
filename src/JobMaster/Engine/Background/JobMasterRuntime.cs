@@ -21,6 +21,7 @@ using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background;
 
@@ -485,7 +486,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         {
             return await query();
         }
-        catch (Exception ex) when (knownExceptionIdentifier.Identify(ex) == JobMasterKnownExceptionId.SchemaNotProvisioned)
+        catch (Exception ex) when (knownExceptionIdentifier.Identify(ex) == StorageErrorKind.SchemaNotProvisioned)
         {
             return false;
         }
@@ -825,7 +826,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         {
             return masterConfigService.GetFresh();
         }
-        catch (Exception ex) when (knownExceptionIdentifier.Identify(ex) == JobMasterKnownExceptionId.SchemaNotProvisioned)
+        catch (Exception ex) when (knownExceptionIdentifier.Identify(ex) == StorageErrorKind.SchemaNotProvisioned)
         {
             return null;
         }
