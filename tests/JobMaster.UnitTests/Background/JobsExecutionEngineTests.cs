@@ -6,6 +6,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background;
 
@@ -70,10 +71,10 @@ public class JobsExecutionEngineTests
     public async Task TryOnBoardingJobAsync_WhenProcessDeadlineIsNull_ShouldReturnInvalid()
     {
         var f = JobsExecutionEngineFixture.Create();
-        var job = new JobRawModel
+        var job = new JobRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.InBucket,
+            Status = JobRecordStatus.InBucket,
             NextPlanExecutionAt = DateTime.UtcNow.AddMinutes(-1),
             ProcessDeadline = null,
         };
@@ -87,10 +88,10 @@ public class JobsExecutionEngineTests
     public async Task TryOnBoardingJobAsync_WhenJobNotInBucketStatus_ShouldReturnInvalid()
     {
         var f = JobsExecutionEngineFixture.Create();
-        var job = new JobRawModel
+        var job = new JobRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.OnMaster,
+            Status = JobRecordStatus.OnMaster,
             NextPlanExecutionAt = DateTime.UtcNow.AddMinutes(-1),
             ProcessDeadline = DateTime.UtcNow.AddMinutes(10),
         };
@@ -107,11 +108,11 @@ public class JobsExecutionEngineTests
         var sourceId = JobMasterRandomUtil.NewGuid4();
         var job = JobsExecutionEngineFixture.CreateRecurringJob(sourceId);
 
-        var schedule = new RecurringScheduleRawModel
+        var schedule = new RecurringScheduleRecord
         {
             Id = sourceId,
-            Status = RecurringScheduleStatus.Active,
-            RecurringScheduleType = RecurringScheduleType.Static,
+            Status = RecurringScheduleRecordStatus.Active,
+            RecurringScheduleType = RecurringScheduleRecordType.Static,
             StaticDefinitionLastEnsured = DateTime.UtcNow.AddHours(-1),
         };
         f.Schedules.Setup(x => x.GetAsync(sourceId)).ReturnsAsync(schedule);
@@ -119,7 +120,7 @@ public class JobsExecutionEngineTests
         var result = await f.Engine.TryOnBoardingJobAsync(job);
 
         result.Should().Be(OnBoardingResult.MovedToMaster);
-        job.Status.Should().Be(JobMasterJobStatus.OnMaster);
+        job.Status.Should().Be(JobRecordStatus.OnMaster);
         f.SingleUpdateWatcher.Should().ContainSingle(j => j.Id == job.Id);
     }
 
@@ -210,7 +211,7 @@ public class JobsExecutionEngineTests
 
         // Both jobs must be upserted as HeldOnMaster — nothing should remain in OnBoardingControl.
         f.SingleUpdateWatcher.Should().HaveCount(2);
-        f.SingleUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobMasterJobStatus.OnMaster));
+        f.SingleUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
         f.SingleUpdateWatcher.Select(j => j.Id).Should()
             .BeEquivalentTo(new[] { job1.Id, job2.Id });
 
@@ -241,7 +242,7 @@ public class JobsExecutionEngineTests
 
         // Both jobs are upserted as OnMaster — expired job is no longer silently skipped.
         f.SingleUpdateWatcher.Should().HaveCount(2);
-        f.SingleUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobMasterJobStatus.OnMaster));
+        f.SingleUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
         f.SingleUpdateWatcher.Select(j => j.Id).Should()
             .BeEquivalentTo(new[] { expiredJob.Id, validJob.Id });
     }
@@ -258,9 +259,9 @@ public class JobsExecutionEngineTests
         var result = await f.Engine.TryOnBoardingJobAsync(job);
 
         result.Should().Be(OnBoardingResult.MovedToMaster);
-        job.Status.Should().Be(JobMasterJobStatus.OnMaster);
+        job.Status.Should().Be(JobRecordStatus.OnMaster);
         f.SingleUpdateWatcher.Should().ContainSingle(j =>
-            j.Id == job.Id && j.Status == JobMasterJobStatus.OnMaster);
+            j.Id == job.Id && j.Status == JobRecordStatus.OnMaster);
     }
 
     [Fact]
@@ -309,7 +310,7 @@ public class JobsExecutionEngineTests
 
         await f.Engine.FlushToMasterAsync();
 
-        job.Status.Should().Be(JobMasterJobStatus.OnMaster);
+        job.Status.Should().Be(JobRecordStatus.OnMaster);
         f.Ops.Verify(
             x => x.BulkUpdateAsync(It.Is<BulkJobUpdateRequest>(r => r.JobIds.Contains(job.Id))),
             Times.Once);
@@ -328,7 +329,7 @@ public class JobsExecutionEngineTests
 
         await f.Engine.FlushToMasterAsync();
 
-        jobs.Should().AllSatisfy(j => j.Status.Should().Be(JobMasterJobStatus.OnMaster));
+        jobs.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
         f.Ops.Verify(x => x.BulkUpdateAsync(It.IsAny<BulkJobUpdateRequest>()), Times.Exactly(2));
     }
 
@@ -367,13 +368,13 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         f.BulkUpdateWatcher.Should().HaveCount(5);
-        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobMasterJobStatus.Onboarded));
+        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.Onboarded));
 
         // Each job produces 3 single-updates: Queued → Processing → Succeeded
         f.SingleUpdateWatcher.Should().HaveCount(15);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Queued).Should().HaveCount(5);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Processing).Should().HaveCount(5);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Succeeded).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Queued).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Processing).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Succeeded).Should().HaveCount(5);
 
         f.MasterHandler.ExecutionCount.Should().Be(5);
         f.MasterHandler.ExecutedJobs.Select(j => j.JobDefinitionId)
@@ -407,9 +408,9 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         f.MasterHandler.ExecutionCount.Should().Be(3); // only batch A ran
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Queued).Should().HaveCount(3);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Processing).Should().HaveCount(3);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Succeeded).Should().HaveCount(3);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Queued).Should().HaveCount(3);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Processing).Should().HaveCount(3);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Succeeded).Should().HaveCount(3);
 
         // Wait past batch B departure time, then pulse again.
         await Task.Delay(TimeSpan.FromMilliseconds(300));
@@ -418,9 +419,9 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         f.MasterHandler.ExecutionCount.Should().Be(5); // all done
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Queued).Should().HaveCount(5);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Processing).Should().HaveCount(5);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Succeeded).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Queued).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Processing).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Succeeded).Should().HaveCount(5);
 
         AssertControlsEmpty(f);
     }
@@ -446,11 +447,11 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(4));
 
         f.BulkUpdateWatcher.Should().HaveCount(jobCount);
-        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobMasterJobStatus.Onboarded));
+        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.Onboarded));
 
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Queued).Should().HaveCount(jobCount);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Processing).Should().HaveCount(jobCount);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Succeeded).Should().HaveCount(jobCount);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Queued).Should().HaveCount(jobCount);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Processing).Should().HaveCount(jobCount);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Succeeded).Should().HaveCount(jobCount);
 
         f.MasterHandler.ExecutionCount.Should().Be(jobCount);
 
@@ -476,13 +477,13 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         f.BulkUpdateWatcher.Should().HaveCount(5);
-        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobMasterJobStatus.Onboarded));
+        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.Onboarded));
 
         // Each job: Queued (PreEnqueuedAsync) → Processing (ExecuteJobAsync start) → Failed (HandleErrorAsync)
         f.SingleUpdateWatcher.Should().HaveCount(15);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Queued).Should().HaveCount(5);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Processing).Should().HaveCount(5);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Failed).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Queued).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Processing).Should().HaveCount(5);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Failed).Should().HaveCount(5);
 
         f.MasterHandler.ExecutionCount.Should().Be(0);
 
@@ -514,10 +515,10 @@ public class JobsExecutionEngineTests
         f.BulkUpdateWatcher.Should().HaveCount(6);
 
         f.SingleUpdateWatcher.Should().HaveCount(18); // 6 jobs × 3 updates each
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Queued).Should().HaveCount(6);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Processing).Should().HaveCount(6);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Failed).Should().HaveCount(3);
-        f.SingleUpdateWatcher.Where(j => j.Status == JobMasterJobStatus.Succeeded).Should().HaveCount(3);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Queued).Should().HaveCount(6);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Processing).Should().HaveCount(6);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Failed).Should().HaveCount(3);
+        f.SingleUpdateWatcher.Where(j => j.Status == JobRecordStatus.Succeeded).Should().HaveCount(3);
 
         f.MasterHandler.ExecutionCount.Should().Be(3);
 
@@ -543,7 +544,7 @@ public class JobsExecutionEngineTests
         await f.Engine.PulseAsync();
         await Task.Delay(TimeSpan.FromSeconds(4));
 
-        var retried = f.SingleUpdateWatcher.Should().ContainSingle(j => j.Status == JobMasterJobStatus.OnMaster).Subject;
+        var retried = f.SingleUpdateWatcher.Should().ContainSingle(j => j.Status == JobRecordStatus.OnMaster).Subject;
         retried.NumberOfFailures.Should().Be(1);
         retried.NextPlanExecutionAt.Should().BeAfter(DateTime.UtcNow);
         f.MasterHandler.ExecutionCount.Should().Be(0);
@@ -560,7 +561,7 @@ public class JobsExecutionEngineTests
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
         f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
-        f.Ops.Setup(x => x.UpdateAsync(It.Is<JobRawModel>(j => j.Status == JobMasterJobStatus.Processing), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler>()))
+        f.Ops.Setup(x => x.UpdateAsync(It.Is<JobRecord>(j => j.Status == JobRecordStatus.Processing), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler>()))
             .Returns(() => Task.Delay(TimeSpan.FromMilliseconds(3200)));
         f.MasterHandler.RunFor = TimeSpan.FromMilliseconds(250);
 
@@ -573,7 +574,7 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(5));
 
         f.MasterHandler.ExecutionCount.Should().Be(1);
-        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobMasterJobStatus.Succeeded);
+        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobRecordStatus.Succeeded);
         f.SingleUpdateWatcher.Should().OnlyContain(j => j.NumberOfFailures == 0);
     }
 
@@ -598,8 +599,8 @@ public class JobsExecutionEngineTests
         await f.Engine.FlushToMasterAsync();
         await Task.Delay(TimeSpan.FromSeconds(1));
 
-        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobMasterJobStatus.OnMaster && j.NumberOfFailures == 0);
-        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobMasterJobStatus.Failed || j.NumberOfFailures > 0);
+        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobRecordStatus.OnMaster && j.NumberOfFailures == 0);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Failed || j.NumberOfFailures > 0);
     }
 
     [Fact]
@@ -610,7 +611,7 @@ public class JobsExecutionEngineTests
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
         f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
-        f.Ops.Setup(x => x.UpdateAsync(It.Is<JobRawModel>(j => j.Status == JobMasterJobStatus.Succeeded), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler>()))
+        f.Ops.Setup(x => x.UpdateAsync(It.Is<JobRecord>(j => j.Status == JobRecordStatus.Succeeded), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler>()))
             .ThrowsAsync(new TimeoutException("master down"));
 
         var job = JobsExecutionEngineFixture.CreateInBucketJob();
@@ -621,7 +622,7 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         f.MasterHandler.ExecutionCount.Should().Be(1);
-        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobMasterJobStatus.Failed || j.Status == JobMasterJobStatus.OnMaster);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Failed || j.Status == JobRecordStatus.OnMaster);
         f.SingleUpdateWatcher.Should().OnlyContain(j => j.NumberOfFailures == 0);
     }
 
@@ -641,8 +642,8 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         f.MasterHandler.ExecutionCount.Should().Be(0);
-        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobMasterJobStatus.OnMaster && j.NumberOfFailures == 0);
-        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobMasterJobStatus.Processing || j.Status == JobMasterJobStatus.Failed);
+        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobRecordStatus.OnMaster && j.NumberOfFailures == 0);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Processing || j.Status == JobRecordStatus.Failed);
     }
 
     [Fact]
@@ -663,8 +664,8 @@ public class JobsExecutionEngineTests
         await Task.Delay(TimeSpan.FromSeconds(1));
 
         f.MasterHandler.ExecutionCount.Should().Be(0);
-        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobMasterJobStatus.OnMaster && j.NumberOfFailures == 0);
-        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobMasterJobStatus.Failed || j.NumberOfFailures > 0);
+        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobRecordStatus.OnMaster && j.NumberOfFailures == 0);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Failed || j.NumberOfFailures > 0);
     }
 
     // ── CheckDeadlineJobsAsync ────────────────────────────────────────────────
@@ -678,7 +679,7 @@ public class JobsExecutionEngineTests
         var deadlineJob = JobsExecutionEngineFixture.CreateDeadlineExceededJob();
 
         f.Jobs.Setup(x => x.QueryAsync(It.IsAny<JobQueryCriteria>()))
-            .ReturnsAsync(new List<JobRawModel> { deadlineJob });
+            .ReturnsAsync(new List<JobRecord> { deadlineJob });
 
         f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
@@ -702,7 +703,7 @@ public class JobsExecutionEngineTests
             trackedJob, trackedJob.Id.ToString(), trackedJob.GetSafeNextPlanExecutionAt());
 
         f.Jobs.Setup(x => x.QueryAsync(It.IsAny<JobQueryCriteria>()))
-            .ReturnsAsync(new List<JobRawModel> { trackedJob });
+            .ReturnsAsync(new List<JobRecord> { trackedJob });
 
         f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));

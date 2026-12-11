@@ -5,7 +5,6 @@ using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
 using JobMaster.Engine.Ioc.Markups;
@@ -15,6 +14,8 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -93,7 +94,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         };
 
         var genericRecord =
-            GenericRecordEntry.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Host, record.Id, record);
+            GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Host, record.Id, record);
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.InsertAsync(genericRecord);
@@ -118,7 +119,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         host.StatisticsAt = hostStats.StatisticsAt;
         
         var genericRecord =
-            GenericRecordEntry.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Host, host.Id, host);
+            GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Host, host.Id, host);
 
         masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.UpsertAsync(genericRecord);

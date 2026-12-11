@@ -9,6 +9,7 @@ using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
 using JobMaster.Engine.Services.Agents;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Services.Agents;
 
@@ -25,14 +26,14 @@ public class AgentJobsDispatcherServiceTests
         var factory = new Mock<IAgentComponentFactory>(MockBehavior.Strict);
         var sut = new AgentJobsDispatcherService(clusterConfig, factory.Object, new Mock<IJobMasterLogger>().Object);
 
-        var job = new JobRawModel(clusterId)
+        var job = new JobRecord(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = "def",
             NextPlanExecutionAt = DateTime.UtcNow,
             ScheduledAt = DateTime.UtcNow,
-            Priority = JobMasterPriority.High,
-            Status = JobMasterJobStatus.OnMaster,
+            Priority = JobRecordPriority.High,
+            Status = JobRecordStatus.OnMaster,
             Timeout = TimeSpan.FromSeconds(1),
             MaxNumberOfRetries = 0,
             AgentConnectionId = null,
@@ -61,7 +62,7 @@ public class AgentJobsDispatcherServiceTests
         repo.SetupGet(x => x.AgentRepoTypeId).Returns("repo");
         repo.SetupGet(x => x.IsPollingBasedForSaving).Returns(true);
         repo.SetupGet(x => x.IsPollingBasedForProcessing).Returns(true);
-        repo.Setup(x => x.PushSavePendingJob(It.IsAny<JobRawModel>()))
+        repo.Setup(x => x.PushSavePendingJob(It.IsAny<JobRecord>()))
             .Returns("job-id-1");
 
         var factory = new Mock<IAgentComponentFactory>(MockBehavior.Strict);
@@ -69,27 +70,28 @@ public class AgentJobsDispatcherServiceTests
 
         var sut = new AgentJobsDispatcherService(clusterConfig, factory.Object, new Mock<IJobMasterLogger>().Object);
 
-        var job = new JobRawModel(clusterId)
+        var job = new JobRecord(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = "def",
             NextPlanExecutionAt = DateTime.UtcNow,
             ScheduledAt = DateTime.UtcNow,
-            Priority = JobMasterPriority.High,
-            Status = JobMasterJobStatus.PendingSave,
+            Priority = JobRecordPriority.High,
+            Status = JobRecordStatus.PendingSave,
             Timeout = TimeSpan.FromSeconds(1),
             MaxNumberOfRetries = 0,
-            AgentConnectionId = agentConnId,
+            AgentConnectionId = agentConnId.IdValue,
             BucketId = bucketId,
             AgentWorkerId = "worker1",
-            HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost"),
+            HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost").IdValue,
+            HostDisplayName = "testhost",
         };
 
         sut.PushSavePendingJob(job);
 
-        repo.Verify(x => x.PushSavePendingJob(It.Is<JobRawModel>(j => j.Id == job.Id)), Times.Once);
+        repo.Verify(x => x.PushSavePendingJob(It.Is<JobRecord>(j => j.Id == job.Id)), Times.Once);
         factory.Verify(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
-        repo.Verify(x => x.PushSavePendingJob(It.Is<JobRawModel>(j => j.Id == job.Id)), Times.Once);
+        repo.Verify(x => x.PushSavePendingJob(It.Is<JobRecord>(j => j.Id == job.Id)), Times.Once);
     }
 
     [Fact]
@@ -108,7 +110,7 @@ public class AgentJobsDispatcherServiceTests
         repo.SetupGet(x => x.AgentRepoTypeId).Returns("repo");
         repo.SetupGet(x => x.IsPollingBasedForSaving).Returns(true);
         repo.SetupGet(x => x.IsPollingBasedForProcessing).Returns(true);
-        repo.Setup(x => x.PushForProcessingAsync(It.IsAny<JobRawModel>()))
+        repo.Setup(x => x.PushForProcessingAsync(It.IsAny<JobRecord>()))
             .ReturnsAsync("job-id-2");
 
         var factory = new Mock<IAgentComponentFactory>(MockBehavior.Strict);
@@ -116,14 +118,14 @@ public class AgentJobsDispatcherServiceTests
 
         var sut = new AgentJobsDispatcherService(clusterConfig, factory.Object, new Mock<IJobMasterLogger>().Object);
 
-        var job = new JobRawModel(clusterId)
+        var job = new JobRecord(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = "def",
             NextPlanExecutionAt = DateTime.UtcNow,
             ScheduledAt = DateTime.UtcNow,
-            Priority = JobMasterPriority.High,
-            Status = JobMasterJobStatus.OnMaster,
+            Priority = JobRecordPriority.High,
+            Status = JobRecordStatus.OnMaster,
             Timeout = TimeSpan.FromSeconds(1),
             MaxNumberOfRetries = 0,
         };
@@ -132,13 +134,13 @@ public class AgentJobsDispatcherServiceTests
 
         await sut.PushForProcessingAsync(job);
 
-        job.Status.Should().Be(JobMasterJobStatus.InBucket);
+        job.Status.Should().Be(JobRecordStatus.InBucket);
         job.BucketId.Should().Be(bucketId);
         job.AgentWorkerId.Should().Be(workerId);
         job.AgentConnectionId.Should().NotBeNull();
-        job.AgentConnectionId!.IdValue.Should().Be(agentConnId.IdValue);
+        job.AgentConnectionId.Should().Be(agentConnId.IdValue);
 
-        repo.Verify(x => x.PushForProcessingAsync(It.Is<JobRawModel>(j => j.Id == job.Id && j.BucketId == bucketId)), Times.Once);
+        repo.Verify(x => x.PushForProcessingAsync(It.Is<JobRecord>(j => j.Id == job.Id && j.BucketId == bucketId)), Times.Once);
         factory.Verify(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
     }
 
@@ -158,7 +160,7 @@ public class AgentJobsDispatcherServiceTests
         repo.SetupGet(x => x.IsPollingBasedForSaving).Returns(true);
         repo.SetupGet(x => x.IsPollingBasedForProcessing).Returns(true);
 
-        repo.Setup(x => x.BulkPushSavePendingJobAsync(bucketId, It.IsAny<IList<JobRawModel>>()))
+        repo.Setup(x => x.BulkPushSavePendingJobAsync(bucketId, It.IsAny<IList<JobRecord>>()))
             .ReturnsAsync(() => new List<string>(new[] { "job-id-1", "job-id-2" }));
 
         var factory = new Mock<IAgentComponentFactory>(MockBehavior.Strict);
@@ -170,27 +172,28 @@ public class AgentJobsDispatcherServiceTests
         // never partitions internally, regardless of what MaxBatchSize a repository type is
         // configured with (partitioning is the caller's responsibility, e.g. JobMasterSchedulerClusterAware).
         var jobs = Enumerable.Range(0, 51)
-            .Select(_ => new JobRawModel(clusterId)
+            .Select(_ => new JobRecord(clusterId)
             {
                 Id = JobMasterRandomUtil.NewGuid4(),
                 JobDefinitionId = "def",
                 NextPlanExecutionAt = DateTime.UtcNow,
                 ScheduledAt = DateTime.UtcNow,
-                Priority = JobMasterPriority.High,
-                Status = JobMasterJobStatus.OnMaster,
+                Priority = JobRecordPriority.High,
+                Status = JobRecordStatus.OnMaster,
                 Timeout = TimeSpan.FromSeconds(1),
                 MaxNumberOfRetries = 0,
-                AgentConnectionId = agentConnId,
+                AgentConnectionId = agentConnId.IdValue,
                 BucketId = bucketId,
                 AgentWorkerId = "worker1",
-                HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost"),
+                HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost").IdValue,
+                HostDisplayName = "testhost",
             })
             .ToList();
 
         await sut.BulkPushSavePendingJobAsync(agentConnId, bucketId, jobs);
 
         // Partitioning now happens in the caller -- the service pushes whatever it's given in one call.
-        repo.Verify(x => x.BulkPushSavePendingJobAsync(bucketId, It.Is<IList<JobRawModel>>(l => l.Count == jobs.Count)), Times.Once);
+        repo.Verify(x => x.BulkPushSavePendingJobAsync(bucketId, It.Is<IList<JobRecord>>(l => l.Count == jobs.Count)), Times.Once);
         factory.Verify(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
     }
 

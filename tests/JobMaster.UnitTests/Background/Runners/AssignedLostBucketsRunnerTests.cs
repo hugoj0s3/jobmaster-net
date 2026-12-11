@@ -3,9 +3,9 @@ using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 

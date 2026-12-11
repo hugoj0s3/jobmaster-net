@@ -1,12 +1,12 @@
 ﻿using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
 
@@ -32,10 +32,10 @@ internal class RecurringScheduleSavePendingOperation
     /// keeps master's copy). Returns whether it is on master now; false means not saved, so the caller keeps its
     /// message.
     /// </summary>
-    public async Task<bool> SaveAsync(RecurringScheduleRawModel schedule)
+    public async Task<bool> SaveAsync(RecurringScheduleRecord schedule)
     {
         schedule.Active();
-        var result = await masterRecurringSchedulesService.BulkInsertIfNotExistsAsync(new List<RecurringScheduleRawModel> { schedule });
+        var result = await masterRecurringSchedulesService.BulkInsertIfNotExistsAsync(new List<RecurringScheduleRecord> { schedule });
         if (result[BulkInsertStatus.Unknow].Contains(schedule.Id))
         {
             return false;
@@ -53,7 +53,7 @@ internal class RecurringScheduleSavePendingOperation
     /// Returns false when a partition failed or a schedule wasn't confirmed on master (the others are still saved), so
     /// the runner counts the tick as failed.
     /// </summary>
-    public async Task<bool> SaveAndAckAsync(BucketModel currentRunnerBucket, IList<(RecurringScheduleRawModel Schedule, string AckKey)> leasedSchedules)
+    public async Task<bool> SaveAndAckAsync(BucketModel currentRunnerBucket, IList<(RecurringScheduleRecord Schedule, string AckKey)> leasedSchedules)
     {
         var allSaved = true;
         // The same schedule can arrive in more than one message: save it once, ack all of them.

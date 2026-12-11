@@ -4,7 +4,6 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Background.Cancellation;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Ioc.Definitions;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
@@ -15,6 +14,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using NATS.Client.JetStream.Models;
 using Nito.AsyncEx;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 internal sealed class NatsJetStreamConnector
 #if NET6_0_OR_GREATER
@@ -39,22 +40,22 @@ internal sealed class NatsJetStreamConnector
 
     private NatsJetStreamConnector() { }
 
-    private static string GetEntryKey(string agentConnectionId, JobMasterAgentProviderConfig config)
+    private static string GetEntryKey(string agentConnectionId, IProviderConnectionConfig config)
         => $"{agentConnectionId}::{config.ConnectionString}";
 
     // Static facade to preserve current call sites
-    public static (NatsConnection nats, NatsJSContext jsContext, string streamName) GetOrCreateConnection(string agentConnectionId, JobMasterAgentProviderConfig config)
+    public static (NatsConnection nats, NatsJSContext jsContext, string streamName) GetOrCreateConnection(string agentConnectionId, IProviderConnectionConfig config)
         => Instance.GetOrCreateConnectionInternal(agentConnectionId, config);
 
-    public static Task EnsureStreamAsync(string agentConnectionId, JobMasterAgentProviderConfig config, IJobMasterLogger logger, CancellationToken ct = default)
+    public static Task EnsureStreamAsync(string agentConnectionId, IProviderConnectionConfig config, IJobMasterLogger logger, CancellationToken ct = default)
         => Instance.EnsureStreamInternalAsync(agentConnectionId, config, logger, ct);
 
     private static JobMasterStopControlFactory StopControlFactory => JobMasterRuntimeSingleton.Instance.StopControlFactory;
     
-    public static ValueTask<INatsJSConsumer> GetOrCreateConsumerAsync(string agentConnectionId, JobMasterAgentProviderConfig config, string fullBucketAddressId)
+    public static ValueTask<INatsJSConsumer> GetOrCreateConsumerAsync(string agentConnectionId, IProviderConnectionConfig config, string fullBucketAddressId)
         => Instance.GetOrCreateConsumerInternalAsync(agentConnectionId, config, fullBucketAddressId);
     
-    public static ValueTask<INatsJSConsumer> CreateOrUpdateConsumerAsync(string agentConnectionId, JobMasterAgentProviderConfig config, string fullBucketAddressId, int actualBatchSize, TimeSpan bucketBufferLeadTime, TimeSpan transientThreshold, CancellationToken ct)
+    public static ValueTask<INatsJSConsumer> CreateOrUpdateConsumerAsync(string agentConnectionId, IProviderConnectionConfig config, string fullBucketAddressId, int actualBatchSize, TimeSpan bucketBufferLeadTime, TimeSpan transientThreshold, CancellationToken ct)
         => Instance.CreateOrUpdateConsumerInternalAsync(agentConnectionId, config, fullBucketAddressId, actualBatchSize, bucketBufferLeadTime, transientThreshold, ct);
 
 #if NET6_0_OR_GREATER
@@ -65,7 +66,7 @@ internal sealed class NatsJetStreamConnector
     public static void DisposeOne(string agentConnectionId) => Instance.DisposeOneInternal(agentConnectionId);
 #endif
 
-    private (NatsConnection nats, NatsJSContext jsContext, string streamName) GetOrCreateConnectionInternal(string agentConnectionId, JobMasterAgentProviderConfig config)
+    private (NatsConnection nats, NatsJSContext jsContext, string streamName) GetOrCreateConnectionInternal(string agentConnectionId, IProviderConnectionConfig config)
     {
         var key = GetEntryKey(agentConnectionId, config);
         if (entries.TryGetValue(key, out var existing))
@@ -122,7 +123,7 @@ internal sealed class NatsJetStreamConnector
 
     // Creates the stream, or brings an existing one to the configured MaxAge / replicas (last process to start wins).
     // logger is null only from the consumer path, which runs after its callers ensured the stream.
-    private async Task EnsureStreamInternalAsync(string agentConnectionId, JobMasterAgentProviderConfig config, IJobMasterLogger? logger, CancellationToken ct)
+    private async Task EnsureStreamInternalAsync(string agentConnectionId, IProviderConnectionConfig config, IJobMasterLogger? logger, CancellationToken ct)
     {
         GetOrCreateConnectionInternal(agentConnectionId, config);
         var e = entries[GetEntryKey(agentConnectionId, config)];
@@ -182,7 +183,7 @@ internal sealed class NatsJetStreamConnector
     }
     
     private async ValueTask<INatsJSConsumer> CreateOrUpdateConsumerInternalAsync(
-        string agentConnectionId, JobMasterAgentProviderConfig config,
+        string agentConnectionId, IProviderConnectionConfig config,
         string fullBucketAddressId,
         int? bufferSize = null,
         TimeSpan? bucketBufferLeadTime = null,
@@ -266,7 +267,7 @@ internal sealed class NatsJetStreamConnector
         }
     }
     
-    private async ValueTask<INatsJSConsumer> GetOrCreateConsumerInternalAsync(string agentConnectionId, JobMasterAgentProviderConfig config, string fullBucketAddressId)
+    private async ValueTask<INatsJSConsumer> GetOrCreateConsumerInternalAsync(string agentConnectionId, IProviderConnectionConfig config, string fullBucketAddressId)
     {
         // Return cached consumer if present
         var entry = entries[GetEntryKey(agentConnectionId, config)];

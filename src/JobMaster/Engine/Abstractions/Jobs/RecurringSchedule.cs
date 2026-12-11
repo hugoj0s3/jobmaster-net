@@ -7,6 +7,7 @@ using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Models;
 using JobMaster.Engine.RecurrenceExpressions;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Jobs;
 
@@ -31,7 +32,7 @@ internal class RecurringSchedule : JobMasterBaseModel
     public RecurringScheduleType RecurringScheduleType { get; internal set; }
     public IWritableMessageData MsgData { get; internal set; } = new MessageData();
     public IWritableMetadata? Metadata { get; internal set; } = new Metadata();
-    public JobMasterPriority? Priority { get; internal set; }
+    public JobPriority? Priority { get; internal set; }
     public int? MaxNumberOfRetries { get; internal set; }
     public TimeSpan? Timeout { get; internal set; }
     public Guid? PartitionLockId { get; internal set; }
@@ -62,7 +63,7 @@ internal class RecurringSchedule : JobMasterBaseModel
         string clusterId,
         IWritableMessageData? values, 
         IRecurrenceCompiledExpr expression, 
-        JobMasterPriority? priority,
+        JobPriority? priority,
         TimeSpan? timeout, 
         int? maxNumberOfRetries, 
         IWritableMetadata? metadata,
@@ -101,7 +102,7 @@ internal class RecurringSchedule : JobMasterBaseModel
         string jobDefinitionId,
         IWritableMessageData? values, 
         IRecurrenceCompiledExpr expression, 
-        JobMasterPriority? priority, 
+        JobPriority? priority, 
         TimeSpan? timeout, 
         int? maxNumberOfRetries,
         IWritableMetadata? metadata, 
@@ -160,8 +161,8 @@ internal class RecurringSchedule : JobMasterBaseModel
             config.WorkerLane);
     }
 
-    public RecurringScheduleRawModel ToModel()
+    public RecurringScheduleRecord ToModel()
     {
-        return RecurringScheduleConvertUtil.ToRawModel(this);
+        return RecurringScheduleMapper.ToRecord(this);
     }
 }

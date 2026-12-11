@@ -2,7 +2,6 @@ using JobMaster.RavenDB.Connections;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
@@ -14,10 +13,14 @@ using Raven.Client.Documents.Queries;
 using Raven.Client.Documents.Session;
 using Raven.Client.Exceptions;
 using Raven.Client.Json;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.RavenDB.Agents;
 
-internal sealed class RavenDbRawMessagesDispatcherRepository : JobMasterClusterAwareComponent, IAgentRawMessagesDispatcherRepository
+internal sealed class RavenDbRawMessagesDispatcherRepository : 
+    JobMasterClusterAwareComponent, IAgentRawMessagesDispatcherRepository
 {
     // See DestroyBucketAsync for why this needs AllowStale=false + a wait instead of the default fail-fast.
     private static readonly TimeSpan DestroyBucketStaleTimeout = TimeSpan.FromSeconds(15);
@@ -55,7 +58,7 @@ internal sealed class RavenDbRawMessagesDispatcherRepository : JobMasterClusterA
 
     public bool IsInitialized { get; private set; }
 
-    public void Initialize(string agentConnectionId, JobMasterAgentProviderConfig config)
+    public void Initialize(string agentConnectionId, IProviderConnectionConfig config)
     {
         lock (initializeLock)
         {
@@ -72,242 +75,298 @@ internal sealed class RavenDbRawMessagesDispatcherRepository : JobMasterClusterA
 
     // fullBucketAddressId is embedded as a raw ID segment, not re-validated -- it's always machine-built
     // by FullBucketAddressIdsUtil (e.g. "{bucketId}:Job-SavePending"), never free-form user input.
-    private string BucketStreamPrefix(string fullBucketAddressId) =>
-        RavenDbDocumentNaming.DocumentId(prefix, ClusterId, RavenDbCollectionNames.Message, fullBucketAddressId) + "/";
+    private string BucketStreamPrefix(string fullBucketAddressId)
+    {
+        return RavenDbDocumentNaming.DocumentId(prefix, ClusterId, RavenDbCollectionNames.Message, fullBucketAddressId) + "/";
+    }
 
-    private string DocumentId(string fullBucketAddressId, string messageId) =>
-        BucketStreamPrefix(fullBucketAddressId) + messageId;
+    private string DocumentId(string fullBucketAddressId, string messageId)
+    {
+        return BucketStreamPrefix(fullBucketAddressId) + messageId;
+    }
 
-    public string PushMessage(string fullBucketAddressId, string payload, DateTime referenceTime, string correlationId) =>
-        ExecuteWithRetry(() =>
+    public string PushMessage(string fullBucketAddressId, string payload, DateTime referenceTime, string correlationId)
+    {
+        return ExecuteWithRetry(() => PushMessageCore(fullBucketAddressId, payload, referenceTime, correlationId), nameof(PushMessage));
+    }
+
+    public Task<string> PushMessageAsync(string fullBucketAddressId, string payload, DateTime referenceTime, string correlationId)
+    {
+        return ExecuteWithRetryAsync(() => PushMessageCoreAsync(fullBucketAddressId, payload, referenceTime, correlationId), nameof(PushMessageAsync));
+    }
+
+    public Task<IList<string>> BulkPushMessageAsync(string fullBucketAddressId, IList<(string payload, DateTime referenceTime, string correlationId)> messages)
+    {
+        return ExecuteWithRetryAsync(() => BulkPushMessageCoreAsync(fullBucketAddressId, messages), nameof(BulkPushMessageAsync));
+    }
+
+    public Task<IList<RawMessageRecord>> PullMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
+    {
+        return ExecuteWithRetryAsync(() => PullMessagesCoreAsync(fullBucketAddressId, numberOfJobs, referenceTimeTo), nameof(PullMessagesAsync));
+    }
+
+    public Task<IList<RawMessageRecord>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
+    {
+        return ExecuteWithRetryAsync(() => LeaseMessagesCoreAsync(fullBucketAddressId, numberOfJobs, lease), nameof(LeaseMessagesAsync));
+    }
+
+    public Task AckAsync(string fullBucketAddressId, IList<string> messageIds)
+    {
+        return ExecuteWithRetryAsync(() => AckCoreAsync(fullBucketAddressId, messageIds), nameof(AckAsync));
+    }
+
+    public Task UpdateBucketAsync(string fullBucketAddressId, IList<string> messageIds, string newFullBucketAddressId)
+    {
+        return ExecuteWithRetryAsync(() => UpdateBucketCoreAsync(fullBucketAddressId, messageIds, newFullBucketAddressId), nameof(UpdateBucketAsync));
+    }
+
+    public Task<bool> HasJobsAsync(string fullBucketAddressId)
+    {
+        return ExecuteWithRetryAsync(() => HasJobsCoreAsync(fullBucketAddressId), nameof(HasJobsAsync));
+    }
+
+    public Task DestroyBucketAsync(string fullBucketAddressId)
+    {
+        return ExecuteWithRetryAsync(() => DestroyBucketCoreAsync(fullBucketAddressId), nameof(DestroyBucketAsync));
+    }
+
+    public Task CreateBucketAsync(string fullBucketAddressId)
+    {
+        // No-op -- unlike SQL's bucket_dispatcher registry row, RavenDB needs no pre-creation; pushing
+        // the first message is sufficient. Nothing talks to RavenDB here, so no retry needed.
+        return Task.CompletedTask;
+    }
+
+    public Task CreateBucketIfNotExistsAsync(string fullBucketAddressId)
+    {
+        // No-op, like CreateBucketAsync: RavenDB needs no bucket record.
+        return Task.CompletedTask;
+    }
+
+    // ---- One attempt of each operation; the public methods above retry them. ----
+
+    private string PushMessageCore(string fullBucketAddressId, string payload, DateTime referenceTime, string correlationId)
+    {
+        using var session = store.OpenSession();
+        var (doc, docId) = BuildMessage(fullBucketAddressId, payload, referenceTime, correlationId);
+        session.Store(doc, docId);
+        ApplyCollectionMetadata(session.Advanced.GetMetadataFor(doc));
+        session.SaveChanges();
+        return doc.MessageId;
+    }
+
+    private async Task<string> PushMessageCoreAsync(string fullBucketAddressId, string payload, DateTime referenceTime, string correlationId)
+    {
+        using var session = store.OpenAsyncSession();
+        var (doc, docId) = BuildMessage(fullBucketAddressId, payload, referenceTime, correlationId);
+        await session.StoreAsync(doc, docId);
+        ApplyCollectionMetadata(session.Advanced.GetMetadataFor(doc));
+        await session.SaveChangesAsync();
+        return doc.MessageId;
+    }
+
+    private async Task<IList<string>> BulkPushMessageCoreAsync(string fullBucketAddressId, IList<(string payload, DateTime referenceTime, string correlationId)> messages)
+    {
+        if (messages.Count == 0)
+            return new List<string>();
+
+        var ids = new List<string>(messages.Count);
+        await using var bulkInsert = store.BulkInsert();
+        foreach (var (payload, referenceTime, correlationId) in messages)
         {
-            using var session = store.OpenSession();
             var (doc, docId) = BuildMessage(fullBucketAddressId, payload, referenceTime, correlationId);
-            session.Store(doc, docId);
-            ApplyCollectionMetadata(session.Advanced.GetMetadataFor(doc));
-            session.SaveChanges();
-            return doc.MessageId;
-        }, nameof(PushMessage));
+            var metadata = new MetadataAsDictionary { [Constants.Documents.Metadata.Collection] = CollectionName };
+            await bulkInsert.StoreAsync(doc, docId, metadata);
+            ids.Add(doc.MessageId);
+        }
 
-    public Task<string> PushMessageAsync(string fullBucketAddressId, string payload, DateTime referenceTime, string correlationId) =>
-        ExecuteWithRetryAsync(async () =>
+        return ids;
+    }
+
+    private async Task<IList<RawMessageRecord>> PullMessagesCoreAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo)
+    {
+        if (numberOfJobs <= 0)
+            return new List<RawMessageRecord>();
+
+        using var session = store.OpenAsyncSession();
+        var where = "e.BucketAddressId = $bucket";
+        if (referenceTimeTo.HasValue)
         {
-            using var session = store.OpenAsyncSession();
-            var (doc, docId) = BuildMessage(fullBucketAddressId, payload, referenceTime, correlationId);
-            await session.StoreAsync(doc, docId);
-            ApplyCollectionMetadata(session.Advanced.GetMetadataFor(doc));
-            await session.SaveChangesAsync();
-            return doc.MessageId;
-        }, nameof(PushMessageAsync));
+            where += " and e.ReferenceTime <= $to";
+        }
 
-    public Task<IList<string>> BulkPushMessageAsync(string fullBucketAddressId, IList<(string payload, DateTime referenceTime, string correlationId)> messages) =>
-        ExecuteWithRetryAsync(async () =>
+        // No WaitForNonStaleResults -- single-owner-per-bucket means no concurrent claimant to race
+        // against, and a just-pushed message the index hasn't caught up to yet is simply picked up on
+        // the next poll. LoadAsync below is a point lookup, so returned content is never stale either
+        // way. Targets the static index shared with DestroyBucketAsync -- see RavenDbMessageIndexes.
+        var rql = $"from index '{RavenDbMessageIndexes.ByBucketAndReferenceTimeName}' as e where {where} order by e.ReferenceTime asc select id() as Id limit 0, $limit";
+        var query = session.Advanced.AsyncRawQuery<IdProjection>(rql)
+            .AddParameter("bucket", fullBucketAddressId)
+            .AddParameter("limit", numberOfJobs);
+        if (referenceTimeTo.HasValue)
         {
-            if (messages.Count == 0) return (IList<string>)new List<string>();
+            query = query.AddParameter("to", DateTime.SpecifyKind(referenceTimeTo.Value, DateTimeKind.Utc));
+        }
 
-            var ids = new List<string>(messages.Count);
-            await using var bulkInsert = store.BulkInsert();
-            foreach (var (payload, referenceTime, correlationId) in messages)
-            {
-                var (doc, docId) = BuildMessage(fullBucketAddressId, payload, referenceTime, correlationId);
-                var metadata = new MetadataAsDictionary { [Constants.Documents.Metadata.Collection] = CollectionName };
-                await bulkInsert.StoreAsync(doc, docId, metadata);
-                ids.Add(doc.MessageId);
-            }
+        var ids = (await query.ToListAsync()).Select(p => p.Id).ToList();
+        if (ids.Count == 0)
+            return new List<RawMessageRecord>();
 
-            return ids;
-        }, nameof(BulkPushMessageAsync));
+        var docs = await session.LoadAsync<RavenDbMessageDocument>(ids);
 
-    public Task<IList<JobMasterRawMessage>> PullMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null) =>
-        ExecuteWithRetryAsync(async () =>
+        var won = new List<RawMessageRecord>(ids.Count);
+        foreach (var id in ids)
         {
-            if (numberOfJobs <= 0) return (IList<JobMasterRawMessage>)new List<JobMasterRawMessage>();
+            var doc = docs[id];
+            // Already gone -- e.g. the index still listed an id from an earlier pull that already
+            // deleted it. Self-correcting: just fewer results than requested this round.
+            if (doc == null) continue;
 
-            using var session = store.OpenAsyncSession();
-            var where = "e.BucketAddressId = $bucket";
-            if (referenceTimeTo.HasValue)
-            {
-                where += " and e.ReferenceTime <= $to";
-            }
+            session.Delete(id);
+            won.Add(ToDomain(doc));
+        }
 
-            // No WaitForNonStaleResults -- single-owner-per-bucket means no concurrent claimant to race
-            // against, and a just-pushed message the index hasn't caught up to yet is simply picked up on
-            // the next poll. LoadAsync below is a point lookup, so returned content is never stale either
-            // way. Targets the static index shared with DestroyBucketAsync -- see RavenDbMessageIndexes.
-            var rql = $"from index '{RavenDbMessageIndexes.ByBucketAndReferenceTimeName}' as e where {where} order by e.ReferenceTime asc select id() as Id limit 0, $limit";
-            var query = session.Advanced.AsyncRawQuery<IdProjection>(rql)
-                .AddParameter("bucket", fullBucketAddressId)
-                .AddParameter("limit", numberOfJobs);
-            if (referenceTimeTo.HasValue)
-            {
-                query = query.AddParameter("to", DateTime.SpecifyKind(referenceTimeTo.Value, DateTimeKind.Utc));
-            }
-
-            var ids = (await query.ToListAsync()).Select(p => p.Id).ToList();
-            if (ids.Count == 0) return (IList<JobMasterRawMessage>)new List<JobMasterRawMessage>();
-
-            var docs = await session.LoadAsync<RavenDbMessageDocument>(ids);
-
-            var won = new List<JobMasterRawMessage>(ids.Count);
-            foreach (var id in ids)
-            {
-                var doc = docs[id];
-                // Already gone -- e.g. the index still listed an id from an earlier pull that already
-                // deleted it. Self-correcting: just fewer results than requested this round.
-                if (doc == null) continue;
-
-                session.Delete(id);
-                won.Add(ToDomain(doc));
-            }
-
-            await session.SaveChangesAsync();
-            return won;
-        }, nameof(PullMessagesAsync));
+        await session.SaveChangesAsync();
+        return won;
+    }
 
     // Unlike SQL, the lease uses this process's clock (RavenDB queries have no server "now"). Optimistic concurrency:
     // if another worker changed one of these messages first, this call leases nothing and the next poll tries again.
-    public Task<IList<JobMasterRawMessage>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease) =>
-        ExecuteWithRetryAsync(async () =>
+    private async Task<IList<RawMessageRecord>> LeaseMessagesCoreAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
+    {
+        if (numberOfJobs <= 0)
+            return new List<RawMessageRecord>();
+
+        using var session = store.OpenAsyncSession();
+        session.Advanced.UseOptimisticConcurrency = true;
+        var now = DateTime.UtcNow;
+
+        var rql = $"from index '{RavenDbMessageIndexes.ByBucketAndReferenceTimeName}' as e " +
+                  "where e.BucketAddressId = $bucket and (e.LeasedUntil = null or e.LeasedUntil <= $now) " +
+                  "order by e.ReferenceTime asc select id() as Id limit 0, $limit";
+        var ids = (await session.Advanced.AsyncRawQuery<IdProjection>(rql)
+                .AddParameter("bucket", fullBucketAddressId)
+                .AddParameter("now", now)
+                .AddParameter("limit", numberOfJobs)
+                .ToListAsync())
+            .Select(p => p.Id)
+            .ToList();
+        if (ids.Count == 0)
+            return new List<RawMessageRecord>();
+
+        var docs = await session.LoadAsync<RavenDbMessageDocument>(ids);
+
+        var leased = new List<RawMessageRecord>(ids.Count);
+        foreach (var id in ids)
         {
-            if (numberOfJobs <= 0) return (IList<JobMasterRawMessage>)new List<JobMasterRawMessage>();
+            var doc = docs[id];
+            // Gone, or leased since the (possibly stale) index saw it.
+            if (doc == null || doc.LeasedUntil > now) continue;
 
-            using var session = store.OpenAsyncSession();
-            session.Advanced.UseOptimisticConcurrency = true;
-            var now = DateTime.UtcNow;
+            doc.LeasedUntil = now.Add(lease);
+            doc.LeaseCount++;
+            leased.Add(ToDomain(doc));
+        }
 
-            var rql = $"from index '{RavenDbMessageIndexes.ByBucketAndReferenceTimeName}' as e " +
-                      "where e.BucketAddressId = $bucket and (e.LeasedUntil = null or e.LeasedUntil <= $now) " +
-                      "order by e.ReferenceTime asc select id() as Id limit 0, $limit";
-            var ids = (await session.Advanced.AsyncRawQuery<IdProjection>(rql)
-                    .AddParameter("bucket", fullBucketAddressId)
-                    .AddParameter("now", now)
-                    .AddParameter("limit", numberOfJobs)
-                    .ToListAsync())
-                .Select(p => p.Id)
-                .ToList();
-            if (ids.Count == 0) return (IList<JobMasterRawMessage>)new List<JobMasterRawMessage>();
-
-            var docs = await session.LoadAsync<RavenDbMessageDocument>(ids);
-
-            var leased = new List<JobMasterRawMessage>(ids.Count);
-            foreach (var id in ids)
-            {
-                var doc = docs[id];
-                // Gone, or leased since the (possibly stale) index saw it.
-                if (doc == null || doc.LeasedUntil > now) continue;
-
-                doc.LeasedUntil = now.Add(lease);
-                doc.LeaseCount++;
-                leased.Add(ToDomain(doc));
-            }
-
-            try
-            {
-                await session.SaveChangesAsync();
-            }
-            catch (ConcurrencyException)
-            {
-                return (IList<JobMasterRawMessage>)new List<JobMasterRawMessage>();
-            }
-
-            return leased;
-        }, nameof(LeaseMessagesAsync));
-
-    public Task AckAsync(string fullBucketAddressId, IList<string> messageIds) =>
-        ExecuteWithRetryAsync(async () =>
+        try
         {
-            if (messageIds.Count == 0) return true;
-
-            using var session = store.OpenAsyncSession();
-            foreach (var messageId in messageIds)
-            {
-                session.Delete(DocumentId(fullBucketAddressId, messageId));
-            }
-
             await session.SaveChangesAsync();
-            return true;
-        }, nameof(AckAsync));
+        }
+        catch (ConcurrencyException)
+        {
+            return new List<RawMessageRecord>();
+        }
+
+        return leased;
+    }
+
+    private async Task AckCoreAsync(string fullBucketAddressId, IList<string> messageIds)
+    {
+        if (messageIds.Count == 0)
+            return;
+
+        using var session = store.OpenAsyncSession();
+        foreach (var messageId in messageIds)
+        {
+            session.Delete(DocumentId(fullBucketAddressId, messageId));
+        }
+
+        await session.SaveChangesAsync();
+    }
 
     // The bucket is part of the document id (HasJobsAsync streams by it), so a move is a copy under the new id plus a
     // delete, in one SaveChanges.
-    public Task UpdateBucketAsync(string fullBucketAddressId, IList<string> messageIds, string newFullBucketAddressId) =>
-        ExecuteWithRetryAsync(async () =>
-        {
-            if (messageIds.Count == 0) return true;
-
-            using var session = store.OpenAsyncSession();
-            var docs = await session.LoadAsync<RavenDbMessageDocument>(messageIds.Select(id => DocumentId(fullBucketAddressId, id)));
-            foreach (var doc in docs.Values.Where(d => d != null))
-            {
-                var moved = new RavenDbMessageDocument
-                {
-                    MessageId = doc.MessageId,
-                    BucketAddressId = newFullBucketAddressId,
-                    Payload = doc.Payload,
-                    ReferenceTime = doc.ReferenceTime,
-                    CorrelationId = doc.CorrelationId,
-                    EnqueuedAt = doc.EnqueuedAt,
-                    LeasedUntil = null,
-                    LeaseCount = doc.LeaseCount,
-                };
-                await session.StoreAsync(moved, DocumentId(newFullBucketAddressId, doc.MessageId));
-                ApplyCollectionMetadata(session.Advanced.GetMetadataFor(moved));
-                session.Delete(doc);
-            }
-
-            await session.SaveChangesAsync();
-            return true;
-        }, nameof(UpdateBucketAsync));
-
-    public async Task CreateBucketIfNotExistsAsync(string fullBucketAddressId)
+    private async Task UpdateBucketCoreAsync(string fullBucketAddressId, IList<string> messageIds, string newFullBucketAddressId)
     {
-        // No-op, like CreateBucketAsync: RavenDB needs no bucket record.
-        await Task.CompletedTask;
+        if (messageIds.Count == 0)
+            return;
+
+        using var session = store.OpenAsyncSession();
+        var docs = await session.LoadAsync<RavenDbMessageDocument>(messageIds.Select(id => DocumentId(fullBucketAddressId, id)));
+        foreach (var doc in docs.Values.Where(d => d != null))
+        {
+            var moved = new RavenDbMessageDocument
+            {
+                MessageId = doc.MessageId,
+                BucketAddressId = newFullBucketAddressId,
+                Payload = doc.Payload,
+                ReferenceTime = doc.ReferenceTime,
+                CorrelationId = doc.CorrelationId,
+                EnqueuedAt = doc.EnqueuedAt,
+                LeasedUntil = null,
+                LeaseCount = doc.LeaseCount,
+            };
+            await session.StoreAsync(moved, DocumentId(newFullBucketAddressId, doc.MessageId));
+            ApplyCollectionMetadata(session.Advanced.GetMetadataFor(moved));
+            session.Delete(doc);
+        }
+
+        await session.SaveChangesAsync();
     }
+
+    private async Task<bool> HasJobsCoreAsync(string fullBucketAddressId)
+    {
+        using var session = store.OpenAsyncSession();
+        // Streams document IDs directly rather than querying -- bypasses indexes entirely, so this is
+        // never affected by index staleness (unlike a Count-by-filter query would be).
+        await using var stream = await session.Advanced.StreamAsync<RavenDbMessageDocument>(startsWith: BucketStreamPrefix(fullBucketAddressId));
+        return await stream.MoveNextAsync();
+    }
+
+    private async Task DestroyBucketCoreAsync(string fullBucketAddressId)
+    {
+        // AllowStale=false + StaleTimeout wait, deliberately not fire-and-forget: unlike the retention
+        // sweeps elsewhere (safe to under-delete since a missed row is still eligible next tick), this
+        // is a one-shot teardown with no follow-up -- a message missed here due to index lag would be
+        // orphaned forever, not just delayed. Same static index as PullMessagesAsync. Deletes are
+        // idempotent, so retrying against an already-partially-deleted set is safe.
+        var rql = $"from index '{RavenDbMessageIndexes.ByBucketAndReferenceTimeName}' as e where e.BucketAddressId = $bucket";
+        var query = new IndexQuery
+        {
+            Query = rql,
+            QueryParameters = new Parameters { ["bucket"] = fullBucketAddressId },
+        };
+        var options = new QueryOperationOptions { AllowStale = false, StaleTimeout = DestroyBucketStaleTimeout };
+
+        var operation = await store.Operations.SendAsync(new DeleteByQueryOperation(query, options));
+        await operation.WaitForCompletionAsync();
+    }
+
+    // ---- Retry and helpers ----
 
     private sealed class IdProjection
     {
         public string Id { get; set; } = string.Empty;
     }
 
-    public Task<bool> HasJobsAsync(string fullBucketAddressId) =>
-        ExecuteWithRetryAsync(async () =>
-        {
-            using var session = store.OpenAsyncSession();
-            // Streams document IDs directly rather than querying -- bypasses indexes entirely, so this is
-            // never affected by index staleness (unlike a Count-by-filter query would be).
-            await using var stream = await session.Advanced.StreamAsync<RavenDbMessageDocument>(startsWith: BucketStreamPrefix(fullBucketAddressId));
-            return await stream.MoveNextAsync();
-        }, nameof(HasJobsAsync));
-
-    public async Task CreateBucketAsync(string fullBucketAddressId)
+    private Task ExecuteWithRetryAsync(Func<Task> operation, string operationName)
     {
-        // No-op -- unlike SQL's bucket_dispatcher registry row, RavenDB needs no pre-creation; pushing
-        // the first message is sufficient. Nothing talks to RavenDB here, so no retry needed.
-        await Task.CompletedTask;
-    }
-
-    public Task DestroyBucketAsync(string fullBucketAddressId) =>
-        ExecuteWithRetryAsync(async () =>
+        return ExecuteWithRetryAsync(async () =>
         {
-            // AllowStale=false + StaleTimeout wait, deliberately not fire-and-forget: unlike the retention
-            // sweeps elsewhere (safe to under-delete since a missed row is still eligible next tick), this
-            // is a one-shot teardown with no follow-up -- a message missed here due to index lag would be
-            // orphaned forever, not just delayed. Same static index as PullMessagesAsync. Deletes are
-            // idempotent, so retrying against an already-partially-deleted set is safe.
-            var rql = $"from index '{RavenDbMessageIndexes.ByBucketAndReferenceTimeName}' as e where e.BucketAddressId = $bucket";
-            var operation = await store.Operations.SendAsync(new DeleteByQueryOperation(new IndexQuery
-            {
-                Query = rql,
-                QueryParameters = new Parameters
-                {
-                    ["bucket"] = fullBucketAddressId,
-                }
-            }, new QueryOperationOptions { AllowStale = false, StaleTimeout = DestroyBucketStaleTimeout }));
-
-            await operation.WaitForCompletionAsync();
+            await operation();
             return true;
-        }, nameof(DestroyBucketAsync));
+        }, operationName);
+    }
 
     private T ExecuteWithRetry<T>(Func<T> operation, string operationName)
     {
@@ -386,8 +445,9 @@ internal sealed class RavenDbRawMessagesDispatcherRepository : JobMasterClusterA
         metadata[Constants.Documents.Metadata.Collection] = CollectionName;
     }
 
-    private JobMasterRawMessage ToDomain(RavenDbMessageDocument doc) =>
-        JobMasterRawMessage.RecoverFromDb(new JobMasterRawMessagePersistenceRecord
+    private RawMessageRecord ToDomain(RavenDbMessageDocument doc)
+    {
+        return new RawMessageRecord
         {
             ClusterId = ClusterId,
             MessageId = doc.MessageId,
@@ -396,5 +456,6 @@ internal sealed class RavenDbRawMessagesDispatcherRepository : JobMasterClusterA
             CorrelationId = doc.CorrelationId,
             EnqueuedAt = doc.EnqueuedAt,
             LeaseCount = doc.LeaseCount,
-        });
+        };
+    }
 }

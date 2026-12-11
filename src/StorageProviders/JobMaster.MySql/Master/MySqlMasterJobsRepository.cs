@@ -5,7 +5,6 @@ using Dapper;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.SqlBase;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
@@ -14,6 +13,7 @@ using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Scripts;
 using System.Data;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.MySql.Master;
 
@@ -28,7 +28,7 @@ internal class MySqlMasterJobsRepository : SqlMasterJobsRepository
 
     public override string MasterRepoTypeId => MySqlRepositoryConstants.RepositoryTypeId;
     
-    public override async Task<IList<JobRawModel>> AcquireAndFetchAsync(
+    public override async Task<IList<JobRecord>> AcquireAndFetchAsync(
         JobQueryCriteria queryCriteria,
         Guid partitionLockId,
         DateTime expiresAtUtc)
@@ -64,7 +64,7 @@ internal class MySqlMasterJobsRepository : SqlMasterJobsRepository
             if (ids.Count == 0)
             {
                 trans.Commit();
-                return new List<JobRawModel>();
+                return new List<JobRecord>();
             }
 
             // Step 2: Point-UPDATE using the explicit ID list.
@@ -103,7 +103,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
             if (jobs.Count != ids.Count)
             {
                 trans.SafeRollback();
-                return new List<JobRawModel>();
+                return new List<JobRecord>();
             }
 
             trans.Commit();
@@ -116,7 +116,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         }
     }
 
-    private async Task<IList<JobRawModel>> FetchJobsByPartitionLockAsync(
+    private async Task<IList<JobRecord>> FetchJobsByPartitionLockAsync(
         List<Guid> ids,
         Guid partitionLockId,
         DateTime nowUtcWithSkew,
@@ -154,9 +154,9 @@ WHERE j.{Col(x => x.ClusterId)} = @ClusterId
     // re-joins the same derived table against t.version (not just existence) -- since new versions
     // are freshly generated GUIDs never seen before, a match proves the UPDATE's own version-match
     // join condition passed for that row, i.e. it wasn't skipped for carrying a stale/mismatched version.
-    public override async Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs)
+    public override async Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs)
     {
-        if (jobs.Count == 0) return Array.Empty<JobRawModel>();
+        if (jobs.Count == 0) return Array.Empty<JobRecord>();
 
         var newVersions = jobs.ToDictionary(j => j.Id, _ => JobMasterRandomUtil.NewGuid4().ToString("N").ToLowerInvariant());
 
@@ -288,7 +288,7 @@ WHERE t.{Col(x => x.ClusterId)} = @ClusterId;";
         // while leaving Version untouched - and rowsAffected ends up 2 (not 0), because
         // those unguarded columns did change. That makes the conflict partially persist:
         // e.g. Status=InBucket + BucketId=<fallback> get written even though the caller
-        // then throws JobMasterVersionConflictException and never pushes the job to the
+        // then throws StorageVersionConflictException and never pushes the job to the
         // fallback onboarding source. The job becomes orphaned in the fallback bucket.
         //
         // Fix: wrap every column assignment in the same IF() guard. On a version mismatch

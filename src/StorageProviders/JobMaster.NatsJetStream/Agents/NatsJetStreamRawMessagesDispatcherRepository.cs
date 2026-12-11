@@ -15,6 +15,9 @@ using JobMaster.Engine.Utils;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using Nito.AsyncEx;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.NatsJetStream.Agents;
 
@@ -31,7 +34,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
     protected readonly ConcurrentDictionary<string, bool> ensuredConsumers = new();
     
     protected string agentConnectionId = null!;
-    protected JobMasterAgentProviderConfig config = null!;
+    protected IProviderConnectionConfig config = null!;
     
     public NatsJetStreamRawMessagesDispatcherRepository(JobMasterClusterConnectionConfig clusterConnConfig, IJobMasterLogger logger) : base(clusterConnConfig)
     {
@@ -78,12 +81,12 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
         return results;
     }
 
-    public Task<IList<JobMasterRawMessage>> PullMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
+    public Task<IList<RawMessageRecord>> PullMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
     {
         throw new NotSupportedException();
     }
 
-    public Task<IList<JobMasterRawMessage>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
+    public Task<IList<RawMessageRecord>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
     {
         throw new NotSupportedException();
     }
@@ -126,7 +129,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
 
     public bool IsInitialized { get; private set; }
 
-    public void Initialize(string agentConnectionId, JobMasterAgentProviderConfig config)
+    public void Initialize(string agentConnectionId, IProviderConnectionConfig config)
     {
         lock (initializeLock)
         {

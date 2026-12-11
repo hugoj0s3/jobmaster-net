@@ -1,5 +1,5 @@
 using JobMaster.Engine.Abstractions.Ioc.Markups;
-using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Services.Master;
 
@@ -15,9 +15,9 @@ internal interface IJobMasterLogger : IJobMasterClusterAwareService
         string? sourceFile = null,
         int? sourceLine = null);
 
-    Task<List<LogItem>> QueryAsync(LogItemQueryCriteria criteria);
+    Task<List<LogRecord>> QueryAsync(LogQueryCriteria criteria);
 
-    Task<int> CountAsync(LogItemQueryCriteria criteria);
+    Task<int> CountAsync(LogQueryCriteria criteria);
 
-    Task<LogItem?> GetAsync(Guid id);
+    Task<LogRecord?> GetAsync(Guid id);
 }

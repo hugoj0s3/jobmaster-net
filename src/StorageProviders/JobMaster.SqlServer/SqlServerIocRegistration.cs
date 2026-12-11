@@ -1,13 +1,13 @@
 using JobMaster.Engine;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Setup;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlServer.Agents;
 using JobMaster.SqlServer.Exceptions;
 using JobMaster.SqlServer.Master;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.SqlServer;
 

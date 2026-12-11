@@ -15,13 +15,15 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.SqlBase.Master;
 
@@ -50,7 +52,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
     }
 
     // IMasterJobsRepository
-    public void Add(JobRawModel jobRaw)
+    public void Add(JobRecord jobRaw)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -83,7 +85,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
         catch (Exception ex) when (IsDupeViolation(jobRaw.Id, ex))
         {
             trans.SafeRollback();
-            throw new JobMasterDuplicationException(jobRaw.Id, "Job", ex);
+            throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
         }
         catch
         {
@@ -92,7 +94,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    public async Task AddAsync(JobRawModel jobRaw)
+    public async Task AddAsync(JobRecord jobRaw)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -126,7 +128,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
         catch (Exception ex) when (IsDupeViolation(jobRaw.Id, ex))
         {
             trans.SafeRollback();
-            throw new JobMasterDuplicationException(jobRaw.Id, "Job", ex);
+            throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
         }
         catch
         {
@@ -135,7 +137,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    public void Update(JobRawModel jobRaw, JobExecution? addJobExecution = null)
+    public void Update(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -156,7 +158,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
                     $"SELECT 1 FROM {t} WHERE {Col(x => x.ClusterId)} = @ClusterId AND {Col(x => x.Id)} = @Id",
                     new { rec.ClusterId, rec.Id }, trans);
                 if (exists)
-                    throw new JobMasterVersionConflictException(jobRaw.Id, "Job", expectedVersion);
+                    throw new StorageVersionConflictException(jobRaw.Id, "Job", expectedVersion);
             }
 
             if (addJobExecution != null)
@@ -174,7 +176,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    public async Task UpdateAsync(JobRawModel jobRaw, JobExecution? addJobExecution = null)
+    public async Task UpdateAsync(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -195,7 +197,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
                     $"SELECT 1 FROM {t} WHERE {Col(x => x.ClusterId)} = @ClusterId AND {Col(x => x.Id)} = @Id",
                     new { rec.ClusterId, rec.Id }, trans);
                 if (exists)
-                    throw new JobMasterVersionConflictException(jobRaw.Id, "Job", expectedVersion);
+                    throw new StorageVersionConflictException(jobRaw.Id, "Job", expectedVersion);
             }
 
             if (addJobExecution != null)
@@ -213,7 +215,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    public async Task AddJobExecutionAsync(JobExecution jobExecution)
+    public async Task AddJobExecutionAsync(JobExecutionRecord jobExecution)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -229,7 +231,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    public async Task<IList<JobExecution>> QueryJobExecutionsAsync(Guid jobId)
+    public async Task<IList<JobExecutionRecord>> QueryJobExecutionsAsync(Guid jobId)
     {
         var t = JobExecutionTableName();
         var sqlText = $@"
@@ -245,13 +247,13 @@ ORDER BY started_at DESC";
         return rows.Select(SqlJobPersistenceConvertUtil.FromPersistence).ToList();
     }
 
-    public async Task<IList<JobExecution>> QueryJobExecutionsForJobsAsync(IList<Guid> jobIds)
+    public async Task<IList<JobExecutionRecord>> QueryJobExecutionsForJobsAsync(IList<Guid> jobIds)
     {
-        if (jobIds.Count == 0) return new List<JobExecution>();
+        if (jobIds.Count == 0) return new List<JobExecutionRecord>();
 
         var t = JobExecutionTableName();
         var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
-        var results = new List<JobExecution>();
+        var results = new List<JobExecutionRecord>();
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         foreach (var idsPartition in jobIds.Partition(maxBatch).ToList())
@@ -295,7 +297,7 @@ WHERE cluster_id = @ClusterId AND {inClause}";
         return existing.ToList();
     }
 
-    public IList<JobRawModel> Query(JobQueryCriteria queryCriteria)
+    public IList<JobRecord> Query(JobQueryCriteria queryCriteria)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         var (sqlText, args) = BuildQuerySql(queryCriteria);
@@ -304,7 +306,7 @@ WHERE cluster_id = @ClusterId AND {inClause}";
         return rows.Select(SqlJobPersistenceConvertUtil.FromPersistence).ToList();
     }
 
-    public async Task<IList<JobRawModel>> QueryAsync(JobQueryCriteria queryCriteria)
+    public async Task<IList<JobRecord>> QueryAsync(JobQueryCriteria queryCriteria)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         var (sqlText, args) = BuildQuerySql(queryCriteria);
@@ -313,7 +315,7 @@ WHERE cluster_id = @ClusterId AND {inClause}";
         return rows.Select(SqlJobPersistenceConvertUtil.FromPersistence).ToList();
     }
 
-    public JobRawModel? Get(Guid jobId)
+    public JobRecord? Get(Guid jobId)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         var (sqlText, args) = BuildGetSql(jobId);
@@ -323,7 +325,7 @@ WHERE cluster_id = @ClusterId AND {inClause}";
         return rows.Select(SqlJobPersistenceConvertUtil.FromPersistence).SingleOrDefault();
     }
 
-    public async Task<JobRawModel?> GetAsync(Guid jobId)
+    public async Task<JobRecord?> GetAsync(Guid jobId)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         var (sqlText, args) = BuildGetSql(jobId);
@@ -366,18 +368,18 @@ FROM {t} j
 
     public virtual async Task BulkUpdateAsync(BulkJobUpdateRequest request)
     {
-        if (request.JobIds.Count == 0 || request.Properties.Count == 0) return;
+        if (request.JobIds.Count == 0 || request.Set.Count == 0) return;
 
         var t = TableName();
         var args = new DynamicParameters();
         args.Add("ClusterId", ClusterConnConfig.ClusterId);
         args.Add("JobIds", request.JobIds);
 
-        var setClauses = new List<string>(request.Properties.Count + 1);
-        for (var i = 0; i < request.Properties.Count; i++)
+        var setClauses = new List<string>(request.Set.Count + 1);
+        for (var i = 0; i < request.Set.Count; i++)
         {
-            var field = request.Properties[i];
-            var colName = sql.ColumnNameFor(field.Expression);
+            var field = request.Set[i];
+            var colName = ColumnFor(field.Field);
             var paramName = $"f{i}";
             setClauses.Add($"{colName} = @{paramName}");
             args.Add(paramName, field.Value);
@@ -414,9 +416,9 @@ FROM {t} j
     // dialect-specific multi-row UPDATE (see PostgresMasterJobsRepository, SqlServerMasterJobsRepository,
     // MySqlMasterJobsRepository) since there's no ANSI-standard syntax for "UPDATE with per-row differing
     // values from a value list".
-    public virtual async Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs)
+    public virtual async Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs)
     {
-        if (jobs.Count == 0) return Array.Empty<JobRawModel>();
+        if (jobs.Count == 0) return Array.Empty<JobRecord>();
 
         var t = TableName();
         var cId = Col(x => x.Id);
@@ -431,7 +433,7 @@ FROM {t} j
             newVersions[job.Id] = JobMasterRandomUtil.NewGuid4().ToString("N").ToLowerInvariant();
         }
 
-        var updated = new List<JobRawModel>(jobs.Count);
+        var updated = new List<JobRecord>(jobs.Count);
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -529,10 +531,10 @@ ORDER BY {cFinalizedAt} ASC, {cId} ASC");
         {
             ClusterId = ClusterConnConfig.ClusterId,
             CutoffUtc = DateTime.SpecifyKind(cutoffUtc, DateTimeKind.Utc),
-            Succeeded = (int)JobMasterJobStatus.Succeeded,
-            Failed = (int)JobMasterJobStatus.Failed,
-            Cancelled = (int)JobMasterJobStatus.Cancelled,
-            Aborted = (int)JobMasterJobStatus.Aborted,
+            Succeeded = (int)JobStatus.Succeeded,
+            Failed = (int)JobStatus.Failed,
+            Cancelled = (int)JobStatus.Cancelled,
+            Aborted = (int)JobStatus.Aborted,
         })).ToList();
 
         if (ids.Count == 0) return ids;
@@ -541,7 +543,7 @@ ORDER BY {cFinalizedAt} ASC, {cId} ASC");
         return ids;
     }
 
-    public async Task<IList<JobRawModel>> QueryFinalizedToPurgeAsync(DateTime cutoffUtc, int limit)
+    public async Task<IList<JobRecord>> QueryFinalizedToPurgeAsync(DateTime cutoffUtc, int limit)
     {
         if (limit <= 0) throw new ArgumentException("limit must be > 0", nameof(limit));
 
@@ -575,10 +577,10 @@ FROM jobs_page j
         {
             ClusterId = ClusterConnConfig.ClusterId,
             CutoffUtc = DateTime.SpecifyKind(cutoffUtc, DateTimeKind.Utc),
-            Succeeded = (int)JobMasterJobStatus.Succeeded,
-            Failed = (int)JobMasterJobStatus.Failed,
-            Cancelled = (int)JobMasterJobStatus.Cancelled,
-            Aborted = (int)JobMasterJobStatus.Aborted,
+            Succeeded = (int)JobStatus.Succeeded,
+            Failed = (int)JobStatus.Failed,
+            Cancelled = (int)JobStatus.Cancelled,
+            Aborted = (int)JobStatus.Aborted,
         };
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -634,7 +636,7 @@ FROM jobs_page j
         }
     }
 
-    public virtual async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs, IList<JobExecution> jobExecutions)
+    public virtual async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs, IList<JobExecutionRecord> jobExecutions)
     {
         if (jobs.Count == 0) return new List<Guid>();
 
@@ -651,7 +653,7 @@ FROM jobs_page j
         }
     }
 
-    private async Task<IList<Guid>> InsertIfNotExistsPerRowAsync(IList<JobRawModel> jobs, ILookup<Guid, JobExecution> executionsByJobId)
+    private async Task<IList<Guid>> InsertIfNotExistsPerRowAsync(IList<JobRecord> jobs, ILookup<Guid, JobExecutionRecord> executionsByJobId)
     {
         var insertedIds = new List<Guid>();
         
@@ -662,7 +664,7 @@ FROM jobs_page j
                 // A single row can still deadlock with another writer of it (MySQL's locks on the unique index and the
                 // metadata tables): run it again, it reads again and finds the row saved or inserts it.
                 insertedIds.AddRange(await perRowDeadlockRetry.ExecAsync(() =>
-                    InsertIfNotExistsInOneTransactionAsync(new List<JobRawModel> { job }, executionsByJobId)));
+                    InsertIfNotExistsInOneTransactionAsync(new List<JobRecord> { job }, executionsByJobId)));
             }
             catch (Exception ex) when (IsDupeViolation(job.Id, ex))
             {
@@ -679,7 +681,7 @@ FROM jobs_page j
         return id is JobMasterKnownExceptionId.DuplicateKey or JobMasterKnownExceptionId.Deadlock;
     }
 
-    private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<JobRawModel> jobs, ILookup<Guid, JobExecution> executionsByJobId)
+    private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<JobRecord> jobs, ILookup<Guid, JobExecutionRecord> executionsByJobId)
     {
         var t = TableName();
         var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
@@ -743,7 +745,7 @@ FROM jobs_page j
     // Marked virtual so providers can later override with a dialect-specific upsert
     // (ON CONFLICT DO NOTHING / INSERT IGNORE / MERGE) for better performance.
     protected virtual (string sqlText, DynamicParameters dynParams) BuildBulkInsertIfNotExistsSql(
-        string t, IList<JobRawModel> jobs, int offset, int count)
+        string t, IList<JobRecord> jobs, int offset, int count)
     {
         var (cols, _) = InsertColumnsAndParams();
         var cId = Col(x => x.Id);
@@ -798,7 +800,7 @@ WHERE NOT EXISTS (SELECT 1 FROM {t} WHERE {cClusterId} = @ExistsClusterId_{i} AN
         return (sqlText, dynParams);
     }
 
-    public virtual async Task<IList<JobRawModel>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, Guid partitionLockId,
+    public virtual async Task<IList<JobRecord>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, Guid partitionLockId,
         DateTime expiresAtUtc)
     {
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
@@ -842,7 +844,7 @@ where {Col(x => x.ClusterId)} = @ClusterId
 
             if (rowsAffected == 0)
             {
-                return new List<JobRawModel>();
+                return new List<JobRecord>();
             }
 
             using var conn2 = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -856,7 +858,7 @@ where {Col(x => x.ClusterId)} = @ClusterId
         }
     }
 
-    protected async Task<IList<JobRawModel>> QueryLockedJobsAsync(
+    protected async Task<IList<JobRecord>> QueryLockedJobsAsync(
         Guid partitionLockId,
         DateTime nowUtcWithSkew,
         IDbConnection cnn2)
@@ -1156,18 +1158,18 @@ FROM jobs_page j
             (@ClusterId, @Id, @JobId, @StartedAt, @AgentConnectionId, @AgentWorkerId, @BucketId, @HostId, @HostDisplayName, @FinalizedAt, @OutcomeMessage, @Outcome)";
     }
 
-    private static DynamicParameters BuildJobExecutionParams(JobExecution execution)
+    private static DynamicParameters BuildJobExecutionParams(JobExecutionRecord execution)
     {
         var p = new DynamicParameters();
         p.Add("ClusterId", execution.ClusterId);
         p.Add("Id", execution.Id);
         p.Add("JobId", execution.JobId);
         p.Add("StartedAt", execution.StartedAt);
-        p.Add("AgentConnectionId", execution.AgentConnectionId?.IdValue);
+        p.Add("AgentConnectionId", execution.AgentConnectionId);
         p.Add("AgentWorkerId", execution.AgentWorkerId);
         p.Add("BucketId", execution.BucketId);
-        p.Add("HostId", execution.HostId?.IdValue);
-        p.Add("HostDisplayName", execution.HostId?.HostDisplayName);
+        p.Add("HostId", execution.HostId);
+        p.Add("HostDisplayName", execution.HostDisplayName);
         p.Add("FinalizedAt", execution.FinalizedAt);
         p.Add("OutcomeMessage", execution.OutcomeMessage);
         p.Add("Outcome", (int)execution.Outcome);
@@ -1177,7 +1179,7 @@ FROM jobs_page j
     // Bulk variant of BuildJobExecutionInsertSql/BuildJobExecutionParams -- used by BulkInsertIfNotExistsAsync
     // to copy JobExecutions for newly-inserted jobs during archiving/migration. No existence guard needed:
     // the caller only ever passes executions belonging to jobs it just confirmed are new to this cluster.
-    private (string sqlText, DynamicParameters dynParams) BuildBulkInsertJobExecutionsSql(IList<JobExecution> executions)
+    private (string sqlText, DynamicParameters dynParams) BuildBulkInsertJobExecutionsSql(IList<JobExecutionRecord> executions)
     {
         var t = JobExecutionTableName();
         const string cols = "cluster_id, id, job_id, started_at, agent_connection_id, agent_worker_id, bucket_id, host_id, host_display_name, finalized_at, outcome_message, outcome";
@@ -1194,11 +1196,11 @@ FROM jobs_page j
             dynParams.Add($"Id_{i}", e.Id);
             dynParams.Add($"JobId_{i}", e.JobId);
             dynParams.Add($"StartedAt_{i}", e.StartedAt);
-            dynParams.Add($"AgentConnectionId_{i}", e.AgentConnectionId?.IdValue);
+            dynParams.Add($"AgentConnectionId_{i}", e.AgentConnectionId);
             dynParams.Add($"AgentWorkerId_{i}", e.AgentWorkerId);
             dynParams.Add($"BucketId_{i}", e.BucketId);
-            dynParams.Add($"HostId_{i}", e.HostId?.IdValue);
-            dynParams.Add($"HostDisplayName_{i}", e.HostId?.HostDisplayName);
+            dynParams.Add($"HostId_{i}", e.HostId);
+            dynParams.Add($"HostDisplayName_{i}", e.HostDisplayName);
             dynParams.Add($"FinalizedAt_{i}", e.FinalizedAt);
             dynParams.Add($"OutcomeMessage_{i}", e.OutcomeMessage);
             dynParams.Add($"Outcome_{i}", (int)e.Outcome);
@@ -1251,7 +1253,7 @@ WHERE {cClusterId} = @ClusterId
     // Deliberately excludes MetadataJson/Metadata: metadata is set once at insert time and is
     // immutable through Update/Upsert/BulkUpdateAsync (confirmed by RepoConformance's
     // Update_ShouldPersistChanges / BulkUpdate_Models_ShouldPersist_AllChanges, which assert the
-    // original metadata survives even when a caller passes a JobRawModel with different Metadata).
+    // original metadata survives even when a caller passes a JobRecord with different Metadata).
     protected string UpdateSetClause()
     {
         return string.Join(", ", new[]
@@ -1335,6 +1337,19 @@ FROM {jobTableName} j
     }
 
     protected string Col(Expression<Func<SqlJobPersistenceRecordLinearDto, object?>> prop) => sql.ColumnNameFor(prop);
+
+    private string ColumnFor(JobRecordField field) => field switch
+    {
+        JobRecordField.Status => Col(x => x.Status),
+        JobRecordField.AgentConnectionId => Col(x => x.AgentConnectionId),
+        JobRecordField.AgentWorkerId => Col(x => x.AgentWorkerId),
+        JobRecordField.BucketId => Col(x => x.BucketId),
+        JobRecordField.ProcessDeadline => Col(x => x.ProcessDeadline),
+        JobRecordField.PartitionLockId => Col(x => x.PartitionLockId),
+        JobRecordField.PartitionLockExpiresAt => Col(x => x.PartitionLockExpiresAt),
+        JobRecordField.Priority => Col(x => x.Priority),
+        _ => throw new NotSupportedException($"Bulk update of {field} is not supported."),
+    };
 
     // Named "Linear" from when this flattened a LEFT JOIN's (job, metadata-key) rows back into one
     // SqlJobPersistenceRecord per job. That join is gone -- Metadata now comes straight off

@@ -4,6 +4,8 @@ using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Utils;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations.CompareExchange;
+using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.RavenDB.Agents;
 
@@ -24,7 +26,7 @@ internal sealed class RavenDbAgentRawFingerprintResolver : IAgentRawFingerprintR
 
     public bool IsInitialized { get; private set; }
 
-    public void Initialize(string agentConnectionId, JobMasterAgentProviderConfig agentConnConfig)
+    public void Initialize(string agentConnectionId, IProviderConnectionConfig agentConnConfig)
     {
         lock (initializeLock)
         {

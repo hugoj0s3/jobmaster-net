@@ -4,15 +4,16 @@ using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Repositories;
 using NATS.Client.JetStream;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.NatsJetStream.Background;
 
-internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobRawModel>, IDrainProcessingJobsRunner
+internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobRecord>, IDrainProcessingJobsRunner
 {
     private IMasterDistributedLockerService masterDistributedLockerService;
     private JobMasterLockKeys jobmasterBaseLockKeys = null!;
@@ -35,9 +36,9 @@ internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobR
 
     protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses() => new[] { BucketStatus.Draining };
 
-    protected override JobRawModel Deserialize(string json) => InternalJobMasterSerializer.Deserialize<JobRawModel>(json);
+    protected override JobRecord Deserialize(string json) => AgentMessagePayloadMapper.DeserializeJob(json);
 
-    protected override async Task ProcessPayloadAsync(JobRawModel job, MsgAckGuard ackGuard)
+    protected override async Task ProcessPayloadAsync(JobRecord job, MsgAckGuard ackGuard)
     {
         if (savePendingOperation is null)
         {
@@ -45,10 +46,10 @@ internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobR
         }
         
         // Acked even when not held: the job is on master, and the deadline check brings it back.
-        await savePendingOperation.HoldDrainedJobsOnMasterAsync(new List<JobRawModel> { job });
+        await savePendingOperation.HoldDrainedJobsOnMasterAsync(new List<JobRecord> { job });
     }
 
-    protected override async Task<bool> ShouldAckAfterLockAsync(JobRawModel payload, CancellationToken ct)
+    protected override async Task<bool> ShouldAckAfterLockAsync(JobRecord payload, CancellationToken ct)
     {
         var exists = await masterJobsService.GetAsync(payload.Id);
         return exists is not null;

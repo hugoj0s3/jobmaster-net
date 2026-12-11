@@ -1,20 +1,21 @@
 using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Services.Master;
 
 internal interface IMasterJobsService : IJobMasterClusterAwareService
 {
-    Task AddAsync(JobRawModel jobRaw);
-    void Add(JobRawModel jobRaw);
+    Task AddAsync(JobRecord jobRaw);
+    void Add(JobRecord jobRaw);
 
     /// <summary>
     /// Inserts each job that isn't on master yet (existing rows are left untouched) and returns every job's status:
     /// inserted now, already on master, or not confirmed (safe to save again). All three keys are always present.
     /// Unlike <see cref="IMasterJobIntakeService"/>, no status rule.
     /// </summary>
-    Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs);
+    Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs);
 
     /// <summary>Returns which of <paramref name="jobIds"/> exist on master.</summary>
     Task<IList<Guid>> QueryExistingIdsAsync(IList<Guid> jobIds);
@@ -26,17 +27,17 @@ internal interface IMasterJobsService : IJobMasterClusterAwareService
     /// same limiter -- e.g. an execution worker persisting completion status shouldn't have to
     /// queue behind whatever else is using the shared general throttler at that moment.
     /// </summary>
-    Task UpdateAsync(JobRawModel jobRaw, JobExecution? addJobExecution = null, OperationThrottler? throttler = null);
+    Task UpdateAsync(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null, OperationThrottler? throttler = null);
 
     /// <inheritdoc cref="UpdateAsync"/>
-    void Update(JobRawModel jobRaw, JobExecution? addJobExecution = null, OperationThrottler? throttler = null);
-    Task AddJobExecutionAsync(JobExecution jobExecution);
-    Task<IList<JobExecution>> QueryJobExecutionsAsync(Guid jobId);
+    void Update(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null, OperationThrottler? throttler = null);
+    Task AddJobExecutionAsync(JobExecutionRecord jobExecution);
+    Task<IList<JobExecutionRecord>> QueryJobExecutionsAsync(Guid jobId);
 
-    IList<JobRawModel> Query(JobQueryCriteria queryCriteria);
-    Task<IList<JobRawModel>> QueryAsync(JobQueryCriteria queryCriteria);
+    IList<JobRecord> Query(JobQueryCriteria queryCriteria);
+    Task<IList<JobRecord>> QueryAsync(JobQueryCriteria queryCriteria);
 
-    Task<IList<JobRawModel>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, DateTime expiresAtUtc);
+    Task<IList<JobRecord>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, DateTime expiresAtUtc);
 
     long Count(JobQueryCriteria queryCriteria);
     /// <summary>
@@ -47,8 +48,8 @@ internal interface IMasterJobsService : IJobMasterClusterAwareService
     Task<JobProbeResult> ProbeForAcquireAsync(JobQueryCriteria queryCriteria);
     bool CheckVersion(Guid jobId, string? version);
     Task<bool> CheckVersionAsync(Guid jobId, string? version);
-    JobRawModel? Get(Guid jobId);
-    Task<JobRawModel?> GetAsync(Guid jobId);
+    JobRecord? Get(Guid jobId);
+    Task<JobRecord?> GetAsync(Guid jobId);
 
     /// <summary>
     /// The same 1-at-a-time, per-cluster throttler used internally by
@@ -56,7 +57,7 @@ internal interface IMasterJobsService : IJobMasterClusterAwareService
     /// <c>AssignJobsToBucketsRunner</c>'s OnMaster-to-InBucket bulk update, or
     /// <c>WorkerClusterOperations</c>'s dispatch-failure rollback) can explicitly pass it into
     /// <see cref="BulkUpdateAsync(BulkJobUpdateRequest,OperationThrottler)"/> /
-    /// <see cref="BulkUpdateAsync(IList{JobRawModel},OperationThrottler)"/> when that call must not
+    /// <see cref="BulkUpdateAsync(IList{JobRecord},OperationThrottler)"/> when that call must not
     /// run concurrently with another coordinator's acquire/bulk update.
     /// </summary>
     OperationThrottler AcquireThrottler { get; }
@@ -70,5 +71,5 @@ internal interface IMasterJobsService : IJobMasterClusterAwareService
     Task BulkUpdateAsync(BulkJobUpdateRequest request, OperationThrottler? throttler = null);
 
     /// <inheritdoc cref="BulkUpdateAsync(BulkJobUpdateRequest,OperationThrottler)"/>
-    Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs, OperationThrottler? throttler = null);
+    Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs, OperationThrottler? throttler = null);
 }

@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 

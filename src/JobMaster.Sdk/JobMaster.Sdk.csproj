@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>net10.0;net8.0;netstandard2.0</TargetFrameworks>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <LangVersion>12</LangVersion>
+        <RootNamespace>JobMaster.Sdk</RootNamespace>
+        <PackageId>JobMaster.Sdk</PackageId>
+        <Authors>Hugo Silva</Authors>
+        <Company>Hugo Silva</Company>
+        <Copyright>Copyright 2026 Hugo Silva</Copyright>
+        <Description>Contracts for building JobMaster storage providers (alpha).</Description>
+        <PackageProjectUrl>https://docs.jobmaster.hugoj0s3.dev</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/hugoj0s3/jobmaster-net</RepositoryUrl>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageTags>background-jobs, distributed-systems, scheduler, dotnet, job-scheduler, distributed, csharp, cron</PackageTags>
+        <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="System.Text.Json" Version="9.0.2" />
+    </ItemGroup>
+
+</Project>

@@ -1,9 +1,9 @@
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 

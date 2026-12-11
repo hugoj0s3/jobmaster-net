@@ -13,6 +13,7 @@ using JobMaster.SqlBase.Master;
 using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Scripts;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Postgres.Master;
 
@@ -34,7 +35,7 @@ internal class PostgresMasterJobsRepository : SqlMasterJobsRepository
         return baseSql + " FOR UPDATE SKIP LOCKED";
     }
 
-    public override async Task<IList<JobRawModel>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, Guid partitionLockId,
+    public override async Task<IList<JobRecord>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, Guid partitionLockId,
         DateTime expiresAtUtc)
     {
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
@@ -86,7 +87,7 @@ WHERE {t}.{Col(x => x.ClusterId)} = @ClusterId
 
             if (rowsAffected == 0)
             {
-                return new List<JobRawModel>();
+                return new List<JobRecord>();
             }
 
             using var conn2 = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -104,9 +105,9 @@ WHERE {t}.{Col(x => x.ClusterId)} = @ClusterId
     // Postgres-specific: one multi-row UPDATE ... FROM (VALUES ...) instead of N sequential
     // single-row UPDATEs. RETURNING gives back exactly which ids were touched in the same
     // round trip, so no follow-up query is needed here (unlike MySQL).
-    public override async Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs)
+    public override async Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs)
     {
-        if (jobs.Count == 0) return Array.Empty<JobRawModel>();
+        if (jobs.Count == 0) return Array.Empty<JobRecord>();
 
         var newVersions = jobs.ToDictionary(j => j.Id, _ => JobMasterRandomUtil.NewGuid4().ToString("N").ToLowerInvariant());
 

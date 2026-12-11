@@ -15,6 +15,8 @@ using JobMaster.Engine.Repositories;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.IntegrationTests.RepoConformance.Hybrid;
 
@@ -160,17 +162,17 @@ public sealed class HybridAgentConnectionIntegrationTests : IAsyncLifetime
         return resolver;
     }
 
-    private JobRawModel NewJob(string bucketId) => new(RepoConformanceBootstrap.HybridClusterId)
+    private JobRecord NewJob(string bucketId) => new(RepoConformanceBootstrap.HybridClusterId)
     {
         Id = JobMasterRandomUtil.NewGuid4(),
         JobDefinitionId = "hybrid-def",
         NextPlanExecutionAt = DateTime.UtcNow.AddSeconds(-1),
         ScheduledAt = DateTime.UtcNow,
-        Priority = JobMasterPriority.Medium,
-        Status = JobMasterJobStatus.OnMaster,
+        Priority = JobRecordPriority.Medium,
+        Status = JobRecordStatus.OnMaster,
         Timeout = TimeSpan.FromSeconds(30),
         MaxNumberOfRetries = 0,
-        AgentConnectionId = agentConnectionId,
+        AgentConnectionId = agentConnectionId.IdValue,
         BucketId = bucketId,
     };
 }

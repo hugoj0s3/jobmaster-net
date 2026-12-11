@@ -1,8 +1,6 @@
 using JobMaster.RavenDB.Connections;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Ioc.Markups;
 using Raven.Client;
 using Raven.Client.Documents;
@@ -11,6 +9,9 @@ using Raven.Client.Documents.Queries;
 using Raven.Client.Documents.Session;
 using Raven.Client.Json;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Serialization;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.RavenDB.Master;
 
@@ -404,7 +405,7 @@ internal sealed class RavenDbMasterGenericRecordRepository : JobMasterClusterAwa
                 // stored.ToString()), so it must be JSON-encoded here rather than stored as a native
                 // nested object -- matches how the SQL providers persist it as flat text too.
                 case IDictionary<string, object> dict:
-                    doc.Values[kv.Key] = InternalJobMasterSerializer.Serialize(dict);
+                    doc.Values[kv.Key] = StorageJson.Serialize(dict);
                     break;
                 default:
                     doc.Values[kv.Key] = kv.Value;
@@ -422,11 +423,11 @@ internal sealed class RavenDbMasterGenericRecordRepository : JobMasterClusterAwa
         foreach (var kv in doc.GuidValues) merged[kv.Key] = kv.Value;
         foreach (var kv in doc.DecimalValues) merged[kv.Key] = kv.Value;
 
-        var entry = GenericRecordEntry.FromWritableMetadata(
+        var entry = GenericRecordEntry.FromValues(
             doc.ClusterId,
             doc.GroupId,
             doc.EntryId,
-            new Metadata(merged),
+            merged,
             expiresAt: doc.ExpiresAt);
         entry.CreatedAt = doc.CreatedAt;
         return entry;

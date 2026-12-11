@@ -1,4 +1,5 @@
-﻿using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Models;
+using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -6,13 +7,14 @@ using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Cancellation;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -214,11 +216,11 @@ internal sealed record RunnerFixture(
 
     // â”€â”€ job helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    public static JobRawModel FinalizedJob(DateTime finalizedAt, JobMasterJobStatus status = JobMasterJobStatus.Succeeded)
+    public static JobRecord FinalizedJob(DateTime finalizedAt, JobStatus status = JobStatus.Succeeded)
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = status,
+            Status = status.ToRecord(),
             FinalizedAt = finalizedAt,
         };
 
@@ -262,25 +264,25 @@ internal sealed record RunnerFixture(
 
     // â”€â”€ recurring schedule helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    public static RecurringScheduleRawModel ActiveSchedule(string clusterId)
+    public static RecurringScheduleRecord ActiveSchedule(string clusterId)
         => new(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = RecurringScheduleStatus.Active,
+            Status = RecurringScheduleRecordStatus.Active,
         };
 
-    public static RecurringScheduleRawModel InactiveSchedule(string clusterId)
+    public static RecurringScheduleRecord InactiveSchedule(string clusterId)
         => new(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = RecurringScheduleStatus.Inactive,
+            Status = RecurringScheduleRecordStatus.Inactive,
         };
 
-    public static RecurringScheduleRawModel CanceledScheduleWithJobCancellationPending(string clusterId)
+    public static RecurringScheduleRecord CanceledScheduleWithJobCancellationPending(string clusterId)
         => new(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = RecurringScheduleStatus.Canceled,
+            Status = RecurringScheduleRecordStatus.Canceled,
             IsJobCancellationPending = true,
         };
 }

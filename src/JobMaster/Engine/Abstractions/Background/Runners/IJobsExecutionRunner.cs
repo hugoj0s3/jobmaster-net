@@ -5,6 +5,6 @@ namespace JobMaster.Engine.Abstractions.Background.Runners;
 /// </summary>
 internal interface IJobsExecutionRunner : IBucketAwareRunner
 {
-    void DefineBucketId(string bucketId, JobMasterPriority priority);
-    JobMasterPriority Priority { get; }
+    void DefineBucketId(string bucketId, JobPriority priority);
+    JobPriority Priority { get; }
 }

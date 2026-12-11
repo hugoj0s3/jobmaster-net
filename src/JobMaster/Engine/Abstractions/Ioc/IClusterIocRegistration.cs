@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Abstractions.Ioc;
 
@@ -12,14 +13,14 @@ internal interface IClusterIocRegistration
     IServiceCollection ClusterServices { get; }
     
     void AddJobMasterComponent<TService, TImplementation>() 
-        where TService : class, IJobMasterClusterAwareComponent
+        where TService : class
         where TImplementation : class, TService;
     
     void AddJobMasterComponent<TService>(TService instance) 
-        where TService : class, IJobMasterClusterAwareComponent;
+        where TService : class;
     
     void AddJobMasterComponent<TService>(Func<IServiceProvider, TService> factory) 
-        where TService : class, IJobMasterClusterAwareComponent;
+        where TService : class;
     
     void AddRepositoryDispatcher<TSavePendingRepository, TProcessingRepository>(string repositoryTypeId)
         where TSavePendingRepository : class, IAgentRawMessagesDispatcherRepository

@@ -1,6 +1,7 @@
+using JobMaster.Sdk;
 namespace JobMaster.Engine.Abstractions.Config;
 
-internal class JobMasterAgentProviderConfig : IHasAdditionalConnConfig
+internal class JobMasterAgentProviderConfig : IProviderConnectionConfig
 {
     public JobMasterAgentProviderConfig(
         string repositoryTypeId,

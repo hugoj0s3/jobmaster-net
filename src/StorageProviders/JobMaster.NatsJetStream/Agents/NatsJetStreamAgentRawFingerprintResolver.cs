@@ -6,6 +6,8 @@ using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
 using NATS.Client.KeyValueStore;
+using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.NatsJetStream.Agents;
 
@@ -13,7 +15,7 @@ internal sealed class NatsJetStreamAgentRawFingerprintResolver : IAgentRawFinger
 {
     private NatsConnection? natsConnection;
     private INatsJSContext? kvContext;
-    private JobMasterAgentProviderConfig? config;
+    private IProviderConnectionConfig? config;
     private const string KvSuffixStoreName = "agent_fingerprints";
     public string AgentRepoTypeId => NatsJetStreamConstants.RepositoryTypeId;
 
@@ -80,7 +82,7 @@ internal sealed class NatsJetStreamAgentRawFingerprintResolver : IAgentRawFinger
 
     public bool IsInitialized { get; private set; }
 
-    public void Initialize(string agentConnectionId, JobMasterAgentProviderConfig agentConnConfig)
+    public void Initialize(string agentConnectionId, IProviderConnectionConfig agentConnConfig)
     {
         lock (initializeLock)
         {

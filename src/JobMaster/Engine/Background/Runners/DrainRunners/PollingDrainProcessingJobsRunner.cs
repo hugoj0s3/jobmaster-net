@@ -7,7 +7,6 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils.Extensions;

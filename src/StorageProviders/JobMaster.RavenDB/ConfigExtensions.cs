@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using JobMaster.Configuration;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc.Selectors;
+using JobMaster.Sdk;
 
 namespace JobMaster.RavenDB;
 
@@ -172,30 +173,30 @@ public static class ConfigExtensions
     }
 
     // Shared by cluster (master) and agent provider configs.
-    internal static string GetCollectionPrefix(this IHasAdditionalConnConfig connConfig)
+    internal static string GetCollectionPrefix(this IProviderConnectionConfig connConfig)
     {
         return connConfig.AdditionalConnConfig.TryGetValue<string>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CollectionPrefixKey)
                ?? RavenDbConfigKeys.DefaultCollectionPrefix;
     }
 
-    internal static X509Certificate2? GetCertificate(this IHasAdditionalConnConfig connConfig)
+    internal static X509Certificate2? GetCertificate(this IProviderConnectionConfig connConfig)
     {
         return connConfig.AdditionalConnConfig.TryGetValue<X509Certificate2>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CertificateKey);
     }
 
-    internal static TimeSpan? GetRequestTimeout(this IHasAdditionalConnConfig connConfig)
+    internal static TimeSpan? GetRequestTimeout(this IProviderConnectionConfig connConfig)
     {
         var ms = connConfig.AdditionalConnConfig.TryGetValue<long?>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.RequestTimeoutKey);
         return ms.HasValue ? TimeSpan.FromMilliseconds(ms.Value) : null;
     }
 
-    internal static TimeSpan? GetPooledConnectionLifetime(this IHasAdditionalConnConfig connConfig)
+    internal static TimeSpan? GetPooledConnectionLifetime(this IProviderConnectionConfig connConfig)
     {
         var ms = connConfig.AdditionalConnConfig.TryGetValue<long?>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionLifetimeKey);
         return ms.HasValue ? TimeSpan.FromMilliseconds(ms.Value) : null;
     }
 
-    internal static TimeSpan? GetPooledConnectionIdleTimeout(this IHasAdditionalConnConfig connConfig)
+    internal static TimeSpan? GetPooledConnectionIdleTimeout(this IProviderConnectionConfig connConfig)
     {
         var ms = connConfig.AdditionalConnConfig.TryGetValue<long?>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionIdleTimeoutKey);
         return ms.HasValue ? TimeSpan.FromMilliseconds(ms.Value) : null;

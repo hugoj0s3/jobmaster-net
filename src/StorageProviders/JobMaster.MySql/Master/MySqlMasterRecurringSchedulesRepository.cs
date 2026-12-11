@@ -13,6 +13,7 @@ using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Master;
 using JobMaster.SqlBase.Models.RecurringSchedules;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.MySql.Master;
 
@@ -27,7 +28,7 @@ internal class MySqlMasterRecurringSchedulesRepository : SqlMasterRecurringSched
 
     public override string MasterRepoTypeId => MySqlRepositoryConstants.RepositoryTypeId;
 
-    public override async Task<IList<RecurringScheduleRawModel>> AcquireAndFetchAsync(
+    public override async Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(
         RecurringScheduleQueryCriteria queryCriteria,
         Guid partitionLockId,
         DateTime expiresAtUtc)
@@ -63,7 +64,7 @@ internal class MySqlMasterRecurringSchedulesRepository : SqlMasterRecurringSched
             if (ids.Count == 0)
             {
                 trans.Commit();
-                return new List<RecurringScheduleRawModel>();
+                return new List<RecurringScheduleRecord>();
             }
 
             // Step 2: Point-UPDATE using the explicit ID list.
@@ -100,7 +101,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
             if (schedules.Count != ids.Count)
             {
                 trans.SafeRollback();
-                return new List<RecurringScheduleRawModel>();
+                return new List<RecurringScheduleRecord>();
             }
 
             trans.Commit();
@@ -113,7 +114,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         }
     }
 
-    private async Task<IList<RecurringScheduleRawModel>> FetchSchedulesByPartitionLockAsync(
+    private async Task<IList<RecurringScheduleRecord>> FetchSchedulesByPartitionLockAsync(
         List<Guid> ids,
         Guid partitionLockId,
         DateTime nowUtcWithSkew,

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Extensions;
 

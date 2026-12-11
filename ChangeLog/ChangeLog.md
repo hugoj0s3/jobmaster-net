@@ -29,8 +29,14 @@
   Unchanged: `JobMaster.Serialization`, `JobMaster.RecurrenceExpressions.NaturalCron`, `JobMaster.RecurrenceExpressions.TimeSpanInterval`, and the storage and recurrence provider namespaces (`JobMaster.Postgres`, `JobMaster.Cronos`, ...).
 - **Renamed for consistent spelling:**
   - `IWriteableMessageData` → `IWritableMessageData`, and `WriteableMessageData` → `WritableMessageData` (matching `IWritableMetadata` / `WritableMetadata`).
-  - `JobMasterTriggerSourceTypeExtension` → `JobMasterTriggerSourceTypeExtensions`.
+  - `JobMasterTriggerSourceTypeExtension` → `JobTriggerSourceTypeExtensions` (see the enum renames below).
   - `JobMaster.SqlBase.ConfigExtensions` → `JobMaster.SqlConfigExtensions`. Only matters if you called `DisableAutoProvisionSqlSchema` as a static method; as an extension method it works with `using JobMaster;`.
+- **Job enums lose the `JobMaster` prefix**, matching `RecurringScheduleStatus`, `BucketType` and the other enums. Only the type names change; values and behavior are the same, and stored jobs and JSON config are unaffected (enums are stored by value).
+  - `JobMasterJobStatus` → `JobStatus`
+  - `JobMasterPriority` → `JobPriority`
+  - `JobMasterTriggerSourceType` → `JobTriggerSourceType`
+
+  The attributes and service interfaces keep the prefix, since they sit next to other libraries' types in your code: `[JobMasterPriority(JobPriority.High)]`, `IJobMasterHandler`, `IJobMasterScheduler`. In the API's OpenAPI document, the enum schemas are renamed the same way.
 - **`RecurrenceCompilerFactory` and `RecurrenceExprCompiler` are merged into `RecurrenceExprCompilers` (`JobMaster.Extensibility`).** One class now registers compilers and compiles expressions:
   - `RecurrenceCompilerFactory.RegisterCompiler(compiler)` → `RecurrenceExprCompilers.Register(compiler)` (same `replaceIfExists` parameter).
   - `RecurrenceExprCompiler.Compile(typeId, expression)` → `RecurrenceExprCompilers.Compile(typeId, expression)`.

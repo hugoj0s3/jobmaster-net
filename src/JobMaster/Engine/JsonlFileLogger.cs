@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
-using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine;
 
@@ -9,7 +9,7 @@ internal class JsonlFileLogger
 {
      public string FilePath;
 
-    private readonly List<LogItem> buffer = new();
+    private readonly List<LogRecord> buffer = new();
     private readonly object sync = new();
     private readonly int maxBufferItems;
     private readonly TimeSpan flushInterval;
@@ -30,7 +30,7 @@ internal class JsonlFileLogger
         loggers.AddOrUpdate(clusterId, _ => new JsonlFileLogger(filePath, maxBufferItems, flushInterval), (k, v) => v);
     }
     
-    public static void LogMirror(LogItem logItem)
+    public static void LogMirror(LogRecord logItem)
     {
         if (!loggers.TryGetValue(logItem.ClusterId, out var logger))
         {
@@ -40,7 +40,7 @@ internal class JsonlFileLogger
         logger.Log(logItem);
     }
 
-    public void Log(LogItem logItem)
+    public void Log(LogRecord logItem)
     {
         bool shouldFlush = false;
         lock (sync)
@@ -62,7 +62,7 @@ internal class JsonlFileLogger
             return;
         }
 
-        List<LogItem> toWrite;
+        List<LogRecord> toWrite;
         lock (sync)
         {
             if (buffer.Count == 0) return;

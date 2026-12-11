@@ -60,19 +60,19 @@ public class JobMasterClusterConnectionConfigTests
     {
         var config = CreateConfig();
 
-        foreach (JobMasterPriority p in Enum.GetValues(typeof(JobMasterPriority)))
+        foreach (JobPriority p in Enum.GetValues(typeof(JobPriority)))
             config.IsPriorityDisabled(p).Should().BeFalse($"{p} should not be disabled by default");
     }
 
     [Theory]
-    [InlineData(JobMasterPriority.VeryLow)]
-    [InlineData(JobMasterPriority.Low)]
-    [InlineData(JobMasterPriority.High)]
-    [InlineData(JobMasterPriority.Critical)]
-    public void IsPriorityDisabled_AfterSetDisabledPriorities_ReturnsTrueForDisabledPriority(JobMasterPriority priority)
+    [InlineData(JobPriority.VeryLow)]
+    [InlineData(JobPriority.Low)]
+    [InlineData(JobPriority.High)]
+    [InlineData(JobPriority.Critical)]
+    public void IsPriorityDisabled_AfterSetDisabledPriorities_ReturnsTrueForDisabledPriority(JobPriority priority)
     {
         var config = CreateConfig();
-        config.SetDisabledPriorities(new HashSet<JobMasterPriority> { priority });
+        config.SetDisabledPriorities(new HashSet<JobPriority> { priority });
 
         config.IsPriorityDisabled(priority).Should().BeTrue();
     }
@@ -81,21 +81,21 @@ public class JobMasterClusterConnectionConfigTests
     public void IsPriorityDisabled_AfterSetDisabledPriorities_ReturnsFalseForNonDisabledPriority()
     {
         var config = CreateConfig();
-        config.SetDisabledPriorities(new HashSet<JobMasterPriority> { JobMasterPriority.VeryLow });
+        config.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.VeryLow });
 
-        config.IsPriorityDisabled(JobMasterPriority.High).Should().BeFalse();
-        config.IsPriorityDisabled(JobMasterPriority.Critical).Should().BeFalse();
-        config.IsPriorityDisabled(JobMasterPriority.Medium).Should().BeFalse();
+        config.IsPriorityDisabled(JobPriority.High).Should().BeFalse();
+        config.IsPriorityDisabled(JobPriority.Critical).Should().BeFalse();
+        config.IsPriorityDisabled(JobPriority.Medium).Should().BeFalse();
     }
 
     [Fact]
     public void IsPriorityDisabled_SetDisabledPriorities_IsAdditive()
     {
         var config = CreateConfig();
-        config.SetDisabledPriorities(new HashSet<JobMasterPriority> { JobMasterPriority.VeryLow });
-        config.SetDisabledPriorities(new HashSet<JobMasterPriority> { JobMasterPriority.Critical });
+        config.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.VeryLow });
+        config.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.Critical });
 
-        config.IsPriorityDisabled(JobMasterPriority.VeryLow).Should().BeTrue();
-        config.IsPriorityDisabled(JobMasterPriority.Critical).Should().BeTrue();
+        config.IsPriorityDisabled(JobPriority.VeryLow).Should().BeTrue();
+        config.IsPriorityDisabled(JobPriority.Critical).Should().BeTrue();
     }
 }

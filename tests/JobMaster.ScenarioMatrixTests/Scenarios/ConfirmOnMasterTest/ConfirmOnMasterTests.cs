@@ -22,7 +22,7 @@ public sealed class ConfirmOnMasterTests(ScenarioGlobalEnvironment global)
 
     private const int QtyCancelJobs = 50;
 
-    // Mirror JobMasterJobStatus.Succeeded / Cancelled and RecurringScheduleStatus.Canceled (no JobMaster reference here).
+    // Mirror JobStatus.Succeeded / Cancelled and RecurringScheduleStatus.Canceled (no JobMaster reference here).
     private const int SucceededStatus = 5;
     private const int CancelledStatus = 8;
     private const int CanceledStatus = 3;

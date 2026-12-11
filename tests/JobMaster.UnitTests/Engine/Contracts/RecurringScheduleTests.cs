@@ -32,7 +32,7 @@ public class RecurringScheduleTests
     {
         var config = new JobDefinitionConfig(
             "orders.recur",
-            priority: JobMasterPriority.High,
+            priority: JobPriority.High,
             timeout: TimeSpan.FromSeconds(30),
             maxNumberOfRetries: 4,
             workerLane: "orders");
@@ -48,7 +48,7 @@ public class RecurringScheduleTests
             endBefore: null);
 
         rec.JobDefinitionId.Should().Be("orders.recur");
-        rec.Priority.Should().Be(JobMasterPriority.High);
+        rec.Priority.Should().Be(JobPriority.High);
         rec.Timeout.Should().Be(TimeSpan.FromSeconds(30));
         rec.MaxNumberOfRetries.Should().Be(4);
         rec.WorkerLane.Should().Be("orders");

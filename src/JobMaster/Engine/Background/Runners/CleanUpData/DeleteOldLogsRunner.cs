@@ -1,9 +1,9 @@
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Background.Runners.CleanUpData;
 
@@ -61,7 +61,7 @@ internal sealed class DeleteOldLogsRunner : JobMasterRunner
             // cause real, permanent data loss (deleting a log before it's ever archived). With no archive
             // target, DeleteOldFinalJobsRunner deletes that same log locally anyway once the job is purged,
             // so there's nothing to protect -- deleting it a little earlier here is harmless, and letting it
-            // through the normal blanket purge avoids JobExecution logs otherwise only ever being cleaned up
+            // through the normal blanket purge avoids JobExecutionRecord logs otherwise only ever being cleaned up
             // whenever their specific job happens to be purged (which can lag well behind their own age, or
             // never happen if the job keeps retrying).
             var excludeCategory = !string.IsNullOrEmpty(cfg.TargetArchivedClusterId) ? JobMasterLogCategory.JobExecution : (JobMasterLogCategory?)null;

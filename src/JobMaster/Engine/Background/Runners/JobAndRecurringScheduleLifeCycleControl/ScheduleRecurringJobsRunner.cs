@@ -7,6 +7,7 @@ using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.ScanPlans;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 
@@ -53,12 +54,12 @@ internal class ScheduleRecurringJobsRunner : JobMasterRunner
         var recurringScheduleQueryCriteria = new RecurringScheduleQueryCriteria()
         {
             CountLimit = BackgroundAgentWorker.TransferBatchSize,
-            Status = RecurringScheduleStatus.Active,
+            Status = RecurringScheduleRecordStatus.Active,
             CoverageUntil = utcNow.Add(transientThreshold),
             Offset = 0,
             SortBy = new SortByCriteria()
             {
-                Property = nameof(RecurringScheduleRawModel.LastPlanCoverageUntil),
+                Property = nameof(RecurringScheduleRecord.LastPlanCoverageUntil),
                 Ascending = false,
             }
         };

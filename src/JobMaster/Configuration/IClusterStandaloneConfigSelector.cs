@@ -1,5 +1,6 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Keys;
+using JobMaster.Sdk;
 
 namespace JobMaster.Configuration;
 
@@ -125,11 +126,11 @@ public interface IClusterStandaloneConfigSelector
     /// Once disabled: no execution bucket is created for this priority at startup;
     /// any job handler or static recurring schedule configured for this priority throws at startup;
     /// and scheduling a job at this priority throws at scheduling time.
-    /// <see cref="JobMasterPriority.Medium"/> cannot be disabled — it is the fallback for all
-    /// handlers that do not declare an explicit <see cref="JobMasterPriority"/> attribute.
+    /// <see cref="JobPriority.Medium"/> cannot be disabled — it is the fallback for all
+    /// handlers that do not declare an explicit <see cref="JobPriority"/> attribute.
     /// </summary>
-    /// <param name="priority">The priority to disable. Must not be <see cref="JobMasterPriority.Medium"/>.</param>
-    public IClusterStandaloneConfigSelector DisablePriority(JobMasterPriority priority);
+    /// <param name="priority">The priority to disable. Must not be <see cref="JobPriority.Medium"/>.</param>
+    public IClusterStandaloneConfigSelector DisablePriority(JobPriority priority);
 
     /// <summary>
     /// Registers an in-process worker that picks up and executes jobs for this standalone cluster.

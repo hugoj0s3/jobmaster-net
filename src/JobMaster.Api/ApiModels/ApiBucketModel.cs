@@ -22,7 +22,7 @@ public class ApiBucketModel : ApiClusterBaseModel
     /// <summary>Repository type identifier for this bucket.</summary>
     public string RepositoryTypeId { get; set; } = string.Empty;
     /// <summary>Priority level of jobs held in this bucket.</summary>
-    public JobMasterPriority Priority { get; set; }
+    public JobPriority Priority { get; set; }
     /// <summary>Current lifecycle status of the bucket.</summary>
     public BucketStatus Status { get; set; }
     /// <summary>UTC timestamp when the bucket was created.</summary>

@@ -32,6 +32,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\src\JobMaster\JobMaster.csproj" />
+      <ProjectReference Include="..\..\src\JobMaster.Sdk\JobMaster.Sdk.csproj" />
       <ProjectReference Include="..\..\src\StorageProviders\JobMaster.Postgres\JobMaster.Postgres.csproj" />
       <ProjectReference Include="..\..\src\StorageProviders\JobMaster.MySql\JobMaster.MySql.csproj" />
       <ProjectReference Include="..\..\src\StorageProviders\JobMaster.SqlServer\JobMaster.SqlServer.csproj" />

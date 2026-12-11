@@ -4,11 +4,11 @@ using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 

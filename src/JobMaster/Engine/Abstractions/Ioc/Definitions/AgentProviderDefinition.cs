@@ -1,4 +1,5 @@
 using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Ioc.Definitions;
 

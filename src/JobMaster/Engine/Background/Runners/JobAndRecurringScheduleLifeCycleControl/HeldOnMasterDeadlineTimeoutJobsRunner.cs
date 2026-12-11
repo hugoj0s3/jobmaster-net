@@ -5,13 +5,13 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.ScanPlans;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 
@@ -76,7 +76,7 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner
             ExcludeBucketIds = activeBucketIds,
             SortBy = new SortByCriteria()
             {
-                Property = nameof(JobRawModel.ProcessDeadline),
+                Property = nameof(JobRecord.ProcessDeadline),
                 Ascending = true,
             },
         };
@@ -136,7 +136,7 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner
                     break;
                 }
 
-                await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequest.HeldOnMaster(partition.ToList()));
+                await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequests.HeldOnMaster(partition.ToList()));
             }
 
             return OnTickResult.Success(lastScanPlanResult.Interval);

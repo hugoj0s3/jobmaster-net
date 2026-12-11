@@ -9,6 +9,7 @@ using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Runners.CleanUpData;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -24,14 +25,14 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
     private static ClusterConfigurationModel ConfigWithTtl(TimeSpan ttl)
         => new("test-cluster") { DataRetentionTtl = ttl };
 
-    private static RecurringScheduleRawModel TerminatedSchedule(DateTime terminatedAt)
+    private static RecurringScheduleRecord TerminatedSchedule(DateTime terminatedAt)
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             TerminatedAt = terminatedAt,
         };
 
-    private static RecurringScheduleRawModel ActiveSchedule()
+    private static RecurringScheduleRecord ActiveSchedule()
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
@@ -138,7 +139,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
 
         var intakeService = new Mock<IMasterRecurringScheduleIntakeService>(MockBehavior.Strict);
         intakeService
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRawModel>>()))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRecord>>()))
             .ReturnsAsync(new List<Guid> { confirmed.Id });
 
         var archiveFactory = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);

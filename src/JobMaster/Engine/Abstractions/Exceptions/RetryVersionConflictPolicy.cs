@@ -1,9 +1,10 @@
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Exceptions;
 
 /// <summary>
-/// Retries a read-check-write delegate when its versioned write throws <see cref="JobMasterVersionConflictException"/>
+/// Retries a read-check-write delegate when its versioned write throws <see cref="StorageVersionConflictException"/>
 /// (another writer updated the item after it was read). Same shape as <see cref="RetryDeadlockPolicy"/>.
 /// </summary>
 /// <remarks>
@@ -45,7 +46,7 @@ internal class RetryVersionConflictPolicy
             {
                 return await func();
             }
-            catch (JobMasterVersionConflictException) when (retryCount < maxRetryCount)
+            catch (StorageVersionConflictException) when (retryCount < maxRetryCount)
             {
                 await Task.Delay(JitteredDelay());
                 retryCount++;
@@ -63,7 +64,7 @@ internal class RetryVersionConflictPolicy
             {
                 return func();
             }
-            catch (JobMasterVersionConflictException) when (retryCount < maxRetryCount)
+            catch (StorageVersionConflictException) when (retryCount < maxRetryCount)
             {
                 Thread.Sleep(JitteredDelay());
                 retryCount++;

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 namespace JobMaster.RavenDB;
 
 // Every RavenDB collection name this provider creates, in one place -- avoids repositories reaching into

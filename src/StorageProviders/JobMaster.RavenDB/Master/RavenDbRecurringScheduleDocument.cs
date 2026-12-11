@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 namespace JobMaster.RavenDB.Master;
 
 internal sealed class RavenDbRecurringScheduleDocument
@@ -9,8 +10,8 @@ internal sealed class RavenDbRecurringScheduleDocument
     public string JobDefinitionId { get; set; } = string.Empty;
     public string? StaticDefinitionId { get; set; }
     public string? ProfileId { get; set; }
-    public RecurringScheduleStatus Status { get; set; }
-    public RecurringScheduleType RecurringScheduleType { get; set; }
+    public RecurringScheduleRecordStatus Status { get; set; }
+    public RecurringScheduleRecordType RecurringScheduleType { get; set; }
     public DateTime? StaticDefinitionLastEnsured { get; set; }
     public DateTime? TerminatedAt { get; set; }
     public string MsgData { get; set; } = "{}";
@@ -19,7 +20,7 @@ internal sealed class RavenDbRecurringScheduleDocument
     public IDictionary<string, DateTime> MetadataDateTimeValues { get; set; } = new Dictionary<string, DateTime>();
     public IDictionary<string, Guid> MetadataGuidValues { get; set; } = new Dictionary<string, Guid>();
     public IDictionary<string, decimal> MetadataDecimalValues { get; set; } = new Dictionary<string, decimal>();
-    public JobMasterPriority? Priority { get; set; }
+    public JobRecordPriority? Priority { get; set; }
     public int? MaxNumberOfRetries { get; set; }
     public long? TimeoutTicks { get; set; }
     public string? BucketId { get; set; }

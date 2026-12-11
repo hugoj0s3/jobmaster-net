@@ -2,8 +2,6 @@ using JobMaster.RavenDB.Connections;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
@@ -12,6 +10,8 @@ using Raven.Client.Documents;
 using Raven.Client.Documents.Operations.CompareExchange;
 using Raven.Client.Documents.Session;
 using Raven.Client.Json;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.RavenDB.Master;
 

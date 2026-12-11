@@ -6,10 +6,11 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
 using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -79,7 +80,7 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
     public void Save(ClusterConfigurationModel clusterConfiguration)
     {
         masterChangesSentinelService.NotifyChanges(sentinelKeys.GetMasterConfiguration(), DateTime.UtcNow);
-        var record = GenericRecordEntry.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId, clusterConfiguration);
+        var record = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId, clusterConfiguration);
         repository.Upsert(record);
     }
 

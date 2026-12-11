@@ -1,12 +1,13 @@
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Extensions;
 
 internal static class JobMasterRawMessageExtensions
 {
     // Never includes the payload (user data); its size only.
-    public static string ToLogSummary(this JobMasterRawMessage message)
+    public static string ToLogSummary(this RawMessageRecord message)
     {
         return FormatLogSummary(message.CorrelationId, message.MessageId, message.Payload.Length);
     }

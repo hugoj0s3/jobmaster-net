@@ -2,6 +2,7 @@ using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Services.Agent;
 
@@ -15,27 +16,27 @@ namespace JobMaster.Engine.Abstractions.Services.Agent;
 /// </summary>
 internal interface IAgentJobsDispatcherService : IJobMasterClusterAwareService
 {
-    string PushSavePendingJob(JobRawModel jobRaw, OperationThrottler? throttler = null);
+    string PushSavePendingJob(JobRecord jobRaw, OperationThrottler? throttler = null);
 
-    Task<string> PushSavePendingJobAsync(JobRawModel jobRaw, OperationThrottler? throttler = null);
+    Task<string> PushSavePendingJobAsync(JobRecord jobRaw, OperationThrottler? throttler = null);
 
-    Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRawModel> jobRawModels, OperationThrottler? throttler = null);
-    Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRawModel> jobRawModels, OperationThrottler? throttler = null);
+    Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null);
+    Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null);
 
-    string PushSavePendingRecur(RecurringScheduleRawModel recurringScheduleRaw, OperationThrottler? throttler = null);
+    string PushSavePendingRecur(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null);
 
-    Task<string> PushSavePendingRecurAsync(RecurringScheduleRawModel recurringScheduleRaw, OperationThrottler? throttler = null);
+    Task<string> PushSavePendingRecurAsync(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null);
 
-    Task<string> PushForProcessingAsync(JobRawModel jobRaw, OperationThrottler? throttler = null);
+    Task<string> PushForProcessingAsync(JobRecord jobRaw, OperationThrottler? throttler = null);
 
-    Task<IList<JobRawModel>> PullForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null);
+    Task<IList<JobRecord>> PullForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null);
 
     /// <summary>
     /// Leases pending-save jobs: the first half of lease + ack, explained on
     /// <see cref="Repositories.Agent.IAgentJobsDispatcherRepository.LeaseSavePendingJobsAsync"/>. Ack them with
     /// <see cref="AckSavePendingJobsAsync"/> once on master; an unacked one is leased again after its lease.
     /// </summary>
-    Task<IList<(JobRawModel Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null);
+    Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null);
 
     /// <summary>
     /// Acks leased jobs (removes their messages): the second half of <see cref="LeaseSavePendingJobsAsync"/>. Only
@@ -47,7 +48,7 @@ internal interface IAgentJobsDispatcherService : IJobMasterClusterAwareService
     /// Leases pending-save recurring schedules: lease + ack as for <see cref="LeaseSavePendingJobsAsync"/>, acked
     /// with <see cref="AckSavePendingRecurAsync"/>.
     /// </summary>
-    Task<IList<(RecurringScheduleRawModel Schedule, string AckKey)>> LeaseSavePendingRecurAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null);
+    Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null);
 
     /// <summary>
     /// Acks leased recurring schedules (removes their messages): the second half of

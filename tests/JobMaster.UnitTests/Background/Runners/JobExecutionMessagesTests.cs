@@ -58,7 +58,7 @@ public class JobExecutionMessagesTests
     [Fact]
     public void ConcurrentChange_NamesTheStatus_AndPointsToTheLogs()
     {
-        JobExecutionMessages.ConcurrentChange(JobMasterJobStatus.Processing)
+        JobExecutionMessages.ConcurrentChange(JobStatus.Processing)
             .Should().Contain("now Processing").And.EndWith("See the job's logs for the full error.");
     }
 

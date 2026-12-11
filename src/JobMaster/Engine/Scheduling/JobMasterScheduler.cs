@@ -1,3 +1,4 @@
+using JobMaster.Engine.Models;
 using JobMaster.Extensibility;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
@@ -7,6 +8,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Master;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Scheduling;
 
@@ -30,7 +32,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     public JobScheduleReceipt OnceNow<T>(
         IWritableMessageData? msgData = null, 
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null, 
         int? maxNumberOfRetries = null, 
@@ -48,7 +50,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     public async Task<JobScheduleReceipt> OnceNowAsync<T>(
         IWritableMessageData? msgData = null, 
         string? clusterId = null,
-        JobMasterPriority? priority = null, 
+        JobPriority? priority = null, 
         string? workerLane = null,
         TimeSpan? timeout = null, 
         int? maxNumberOfRetries = null, 
@@ -67,7 +69,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime dateTime, 
         IWritableMessageData? msgData = null, 
         string? clusterId = null,
-        JobMasterPriority? priority = null, 
+        JobPriority? priority = null, 
         string? workerLane = null,
         TimeSpan? timeout = null, 
         int? maxNumberOfRetries = null, 
@@ -85,7 +87,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         TimeSpan after, 
         IWritableMessageData? msgData = null, 
         string? clusterId = null,
-        JobMasterPriority? priority = null, 
+        JobPriority? priority = null, 
         string? workerLane = null,
         TimeSpan? timeout = null, 
         int? maxNumberOfRetries = null, 
@@ -104,7 +106,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime scheduledAt, 
         IWritableMessageData? msgData = null, 
         string? clusterId = null,
-        JobMasterPriority? priority = null, 
+        JobPriority? priority = null, 
         string? workerLane = null,
         TimeSpan? timeout = null, 
         int? maxNumberOfRetries = null, 
@@ -118,7 +120,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         return ToReceipt(jobRawModel, bucket);
     }
 
-    public async Task<JobScheduleReceipt> OnceAfterAsync<T>(TimeSpan after, IWritableMessageData? msgData = null, string? clusterId = null, JobMasterPriority? priority = null, string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null, IWritableMetadata? metadata = null) where T : IJobMasterHandler
+    public async Task<JobScheduleReceipt> OnceAfterAsync<T>(TimeSpan after, IWritableMessageData? msgData = null, string? clusterId = null, JobPriority? priority = null, string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null, IWritableMetadata? metadata = null) where T : IJobMasterHandler
     {
         var scheduledAt = DateTime.UtcNow.Add(after);
         var job = NewJob<T>(clusterId, msgData, priority, timeout, maxNumberOfRetries, metadata, scheduledAt, workerLane);
@@ -129,7 +131,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         return ToReceipt(jobRawModel, bucket);
     }
 
-    public RecurringScheduleReceipt Recurring<T>(IRecurrenceCompiledExpr expression, IWritableMessageData? data = null, string? clusterId = null, JobMasterPriority? priority = null, string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null,
+    public RecurringScheduleReceipt Recurring<T>(IRecurrenceCompiledExpr expression, IWritableMessageData? data = null, string? clusterId = null, JobPriority? priority = null, string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null, DateTime? startAfter = null, DateTime? endBefore = null) where T : IJobMasterHandler
     {
         var recurring = NewRecurSchedule<T>(clusterId, data, expression, priority, timeout, maxNumberOfRetries, metadata, startAfter, endBefore, workerLane);
@@ -139,7 +141,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         return ToReceipt(raw, bucket);
     }
 
-    public async Task<RecurringScheduleReceipt> RecurringAsync<T>(IRecurrenceCompiledExpr expression, IWritableMessageData? data = null, string? clusterId = null, JobMasterPriority? priority = null,  string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null,
+    public async Task<RecurringScheduleReceipt> RecurringAsync<T>(IRecurrenceCompiledExpr expression, IWritableMessageData? data = null, string? clusterId = null, JobPriority? priority = null,  string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null, DateTime? startAfter = null, DateTime? endBefore = null) where T : IJobMasterHandler
     {
         var recurring = NewRecurSchedule<T>(clusterId, data, expression, priority, timeout, maxNumberOfRetries, metadata, startAfter, endBefore, workerLane);
@@ -150,7 +152,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         return ToReceipt(raw, bucket);
     }
 
-    public RecurringScheduleReceipt Recurring<T>(string expressionTypeId, string expression, IWritableMessageData? data = null, string? clusterId = null, JobMasterPriority? priority = null, string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null,
+    public RecurringScheduleReceipt Recurring<T>(string expressionTypeId, string expression, IWritableMessageData? data = null, string? clusterId = null, JobPriority? priority = null, string? workerLane = null, TimeSpan? timeout = null, int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null, DateTime? startAfter = null, DateTime? endBefore = null) where T : IJobMasterHandler
     {
         var compiled = RecurrenceExprCompilers.Compile(expressionTypeId, expression);
@@ -161,7 +163,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         return ToReceipt(raw, bucket);
     }
 
-    public async Task<RecurringScheduleReceipt> RecurringAsync<T>(string expressionTypeId, string expression, IWritableMessageData? data = null, string? clusterId = null, JobMasterPriority? priority = null, string? workerLane = null,  TimeSpan? timeout = null, int? maxNumberOfRetries = null,
+    public async Task<RecurringScheduleReceipt> RecurringAsync<T>(string expressionTypeId, string expression, IWritableMessageData? data = null, string? clusterId = null, JobPriority? priority = null, string? workerLane = null,  TimeSpan? timeout = null, int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null, DateTime? startAfter = null, DateTime? endBefore = null) where T : IJobMasterHandler
     {
         var compiled = RecurrenceExprCompilers.Compile(expressionTypeId, expression);
@@ -219,7 +221,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     JobScheduleReceipt IJobMasterSchedulerAdvanced.OnceNow<TDefinition>(
         IWritableMessageData? msgData,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -243,7 +245,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     async Task<JobScheduleReceipt> IJobMasterSchedulerAdvanced.OnceNowAsync<TDefinition>(
         IWritableMessageData? msgData,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -268,7 +270,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime dateTime,
         IWritableMessageData? msgData,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -293,7 +295,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         DateTime dateTime,
         IWritableMessageData? msgData,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -318,7 +320,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         TimeSpan after,
         IWritableMessageData? msgData,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -344,7 +346,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         TimeSpan after,
         IWritableMessageData? msgData,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -370,7 +372,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         IRecurrenceCompiledExpr expression,
         IWritableMessageData? data,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -398,7 +400,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         IRecurrenceCompiledExpr expression,
         IWritableMessageData? data,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -427,7 +429,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         string expression,
         IWritableMessageData? data,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -458,7 +460,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         string expression,
         IWritableMessageData? data,
         string? clusterId,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -494,7 +496,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     /// </summary>
     private static JobDefinitionConfig ApplyOverrides(
         JobDefinitionConfig config,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         string? workerLane,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
@@ -544,7 +546,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
             config,
             data,
             scheduledAt,
-            triggerSourceType: JobMasterTriggerSourceType.Once,
+            triggerSourceType: JobTriggerSourceType.Once,
             masterConfig: clusterConfiguration);
     }
 
@@ -573,7 +575,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         string? clusterId,
         IWritableMessageData? values, 
         IRecurrenceCompiledExpr expression, 
-        JobMasterPriority? priority,
+        JobPriority? priority,
         TimeSpan? timeout, 
         int? maxNumberOfRetries, 
         IWritableMetadata? metadata,
@@ -602,7 +604,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     private Job NewJob<T>(
         string? clusterId,
         IWritableMessageData? data,
-        JobMasterPriority? priority,
+        JobPriority? priority,
         TimeSpan? timeout,
         int? maxNumberOfRetries,
         IWritableMetadata? writableMetadata,
@@ -619,7 +621,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
             timeout: timeout,
             maxNumberOfRetries: maxNumberOfRetries,
             writableMetadata: writableMetadata,
-            triggerSourceType: JobMasterTriggerSourceType.Once,
+            triggerSourceType: JobTriggerSourceType.Once,
             masterConfig: clusterConfiguration,
             workerLane: workerLane);
     }
@@ -628,7 +630,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
 
     // Validates against the model's already-resolved ClusterId (explicit → definition/attribute → default),
     // never the raw clusterId argument, which would silently fall back to the default cluster.
-    private void EnsureCanSave(RecurringScheduleRawModel recurringSchMd)
+    private void EnsureCanSave(RecurringScheduleRecord recurringSchMd)
     {
         if (recurringSchMd.MaxNumberOfRetries < 0)
         {
@@ -641,7 +643,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
             throw new KeyNotFoundException("Cluster config not found");
 
         // Checked, not stored: a schedule without its own priority still resolves the handler's on each run.
-        var priority = recurringSchMd.Priority ?? JobUtil.GetHandlerPriority(recurringSchMd.JobDefinitionId);
+        var priority = recurringSchMd.Priority?.ToPublic() ?? JobUtil.GetHandlerPriority(recurringSchMd.JobDefinitionId);
         if (priority.HasValue &&
             JobMasterClusterConnectionConfig.TryGet(recurringSchMd.ClusterId, includeNotReady: true)
                 ?.IsPriorityDisabled(priority.Value) == true)
@@ -652,7 +654,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         }
     }
 
-    private void EnsureCanSave(JobRawModel job)
+    private void EnsureCanSave(JobRecord job)
     {
         if (job.MaxNumberOfRetries < 0)
         {
@@ -664,7 +666,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         if (config == null)
             throw new KeyNotFoundException("Cluster config not found");
 
-        if (JobMasterClusterConnectionConfig.TryGet(job.ClusterId, includeNotReady: true)?.IsPriorityDisabled(job.Priority) == true)
+        if (JobMasterClusterConnectionConfig.TryGet(job.ClusterId, includeNotReady: true)?.IsPriorityDisabled(job.Priority.ToPublic()) == true)
             throw new InvalidOperationException(
                 $"Priority {job.Priority} is disabled on cluster '{job.ClusterId}'. " +
                 $"Cannot schedule job '{job.JobDefinitionId}'.");
@@ -702,25 +704,25 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     }
     
     
-    private BucketModel? SaveJob(JobRawModel jobRawModel)
+    private BucketModel? SaveJob(JobRecord jobRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(jobRawModel.ClusterId);
         return service.Schedule(jobRawModel);
     }
 
-    private BucketModel? SaveRecurringSchedule(RecurringScheduleRawModel recurringRawModel)
+    private BucketModel? SaveRecurringSchedule(RecurringScheduleRecord recurringRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(recurringRawModel.ClusterId);
         return service.Schedule(recurringRawModel);
     }
 
-    private Task<BucketModel?> SaveJobAsync(JobRawModel jobRawModel)
+    private Task<BucketModel?> SaveJobAsync(JobRecord jobRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(jobRawModel.ClusterId);
         return service.ScheduleAsync(jobRawModel);
     }
 
-    private Task<BucketModel?> SaveRecurringScheduleAsync(RecurringScheduleRawModel recurringRawModel)
+    private Task<BucketModel?> SaveRecurringScheduleAsync(RecurringScheduleRecord recurringRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(recurringRawModel.ClusterId);
         return service.ScheduleAsync(recurringRawModel);
@@ -773,10 +775,10 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     }
 
     // bucket: where the cluster-aware scheduler handed it on the agent transport; null = stored on master.
-    private static JobScheduleReceipt ToReceipt(JobRawModel model, BucketModel? bucket) =>
+    private static JobScheduleReceipt ToReceipt(JobRecord model, BucketModel? bucket) =>
         new(StatusOf(bucket), model);
 
-    private static RecurringScheduleReceipt ToReceipt(RecurringScheduleRawModel model, BucketModel? bucket) =>
+    private static RecurringScheduleReceipt ToReceipt(RecurringScheduleRecord model, BucketModel? bucket) =>
         new(StatusOf(bucket), model);
 
     private static ScheduleReceiptStatus StatusOf(BucketModel? bucket) =>

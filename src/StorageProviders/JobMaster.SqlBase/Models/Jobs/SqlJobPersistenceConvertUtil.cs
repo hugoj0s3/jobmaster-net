@@ -1,34 +1,33 @@
 using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.SqlBase.Models.Jobs;
 
 /// <summary>
-/// Conversions between JobRawModel/JobExecution and the SQL-owned persistence DTOs. Each repository
+/// Conversions between JobRecord/JobExecutionRecord and the SQL-owned persistence DTOs. Each repository
 /// family owns its own persistence-shape transform -- this one is SQL's.
 /// </summary>
 internal static class SqlJobPersistenceConvertUtil
 {
-    public static JobRawModel FromPersistence(SqlJobPersistenceRecord d)
+    public static JobRecord FromPersistence(SqlJobPersistenceRecord d)
     {
-        var m = new JobRawModel(d.ClusterId)
+        var m = new JobRecord(d.ClusterId)
         {
             Id = d.Id,
             JobDefinitionId = d.JobDefinitionId,
-            TriggerSourceType = (JobMasterTriggerSourceType)d.TriggerSourceType,
+            TriggerSourceType = (JobRecordTriggerSourceType)d.TriggerSourceType,
             BucketId = d.BucketId,
-            AgentConnectionId = d.AgentConnectionId != null ? new AgentConnectionId(d.AgentConnectionId) : null,
+            AgentConnectionId = d.AgentConnectionId,
             AgentWorkerId = d.AgentWorkerId,
-            Priority = (JobMasterPriority)d.Priority,
+            Priority = (JobRecordPriority)d.Priority,
             ScheduledAt = d.ScheduledAt.AsUtc(),
             NextPlanExecutionAt = d.NextPlanExecutionAt.AsUtc(),
             MsgData = string.IsNullOrEmpty(d.MsgData) ? "{}" : d.MsgData,
             Metadata = d.MetadataJson,
-            Status = (JobMasterJobStatus)d.Status,
+            Status = (JobRecordStatus)d.Status,
             NumberOfFailures = d.NumberOfFailures,
             Timeout = TimeSpan.FromTicks(d.TimeoutTicks),
             MaxNumberOfRetries = d.MaxNumberOfRetries,
@@ -41,18 +40,16 @@ internal static class SqlJobPersistenceConvertUtil
             FinalizedAt = d.FinalizedAt.AsUtc(),
             WorkerLane = d.WorkerLane,
             Version = d.Version,
-            HostId = !string.IsNullOrEmpty(d.HostId) && !string.IsNullOrEmpty(d.HostDisplayName)
-                ? HostId.Recover(d.HostDisplayName!, d.HostId!)
-                : null,
+            HostId = d.HostId,
+            HostDisplayName = d.HostDisplayName,
         };
 
         return m;
     }
 
-    public static SqlJobPersistenceRecord ToPersistence(JobRawModel m)
+    public static SqlJobPersistenceRecord ToPersistence(JobRecord m)
     {
-        IWritableMetadata metadata = KeyValueBagUtil.DeserializeMetadata(m.Metadata);
-        GenericRecordEntry metadataEntry = GenericRecordEntry.FromWritableMetadata(m.ClusterId, MasterGenericRecordGroupIds.JobMetadata, m.Id.ToString("N"), metadata);
+        GenericRecordEntry metadataEntry = GenericRecordEntry.FromValues(m.ClusterId, MasterGenericRecordGroupIds.JobMetadata, m.Id.ToString("N"), StorageJson.ReadValues(m.Metadata));
 
         return new SqlJobPersistenceRecord
         {
@@ -61,7 +58,7 @@ internal static class SqlJobPersistenceConvertUtil
             JobDefinitionId = m.JobDefinitionId,
             TriggerSourceType = (int)m.TriggerSourceType,
             BucketId = m.BucketId,
-            AgentConnectionId = m.AgentConnectionId?.IdValue,
+            AgentConnectionId = m.AgentConnectionId,
             AgentWorkerId = m.AgentWorkerId,
             Priority = (int)m.Priority,
             ScheduledAt = m.ScheduledAt,
@@ -82,33 +79,24 @@ internal static class SqlJobPersistenceConvertUtil
             FinalizedAt = m.FinalizedAt,
             WorkerLane = m.WorkerLane,
             Version = m.Version,
-            HostId = m.HostId?.IdValue,
-            HostDisplayName = m.HostId?.HostDisplayName,
+            HostId = m.HostId,
+            HostDisplayName = m.HostDisplayName,
         };
     }
 
-    public static JobExecution FromPersistence(SqlJobExecutionPersistenceRecord rec)
+    public static JobExecutionRecord FromPersistence(SqlJobExecutionPersistenceRecord rec) => new()
     {
-        var ex = new JobExecution(rec.ClusterId);
-        ex.Id = rec.Id;
-        ex.JobId = rec.JobId;
-        ex.StartedAt = rec.StartedAt;
-        ex.AgentWorkerId = rec.AgentWorkerId;
-        ex.BucketId = rec.BucketId;
-        ex.FinalizedAt = rec.FinalizedAt;
-        ex.OutcomeMessage = rec.OutcomeMessage;
-        ex.Outcome = (JobExecutionOutcomeStatus)rec.Outcome;
-
-        if (!string.IsNullOrEmpty(rec.AgentConnectionId))
-        {
-            ex.AgentConnectionId = new AgentConnectionId(rec.AgentConnectionId!);
-        }
-
-        if (!string.IsNullOrEmpty(rec.HostId))
-        {
-            ex.HostId = HostId.Recover(rec.HostDisplayName ?? string.Empty, rec.HostId!);
-        }
-
-        return ex;
-    }
+        ClusterId = rec.ClusterId,
+        Id = rec.Id,
+        JobId = rec.JobId,
+        StartedAt = rec.StartedAt,
+        AgentConnectionId = rec.AgentConnectionId,
+        AgentWorkerId = rec.AgentWorkerId,
+        BucketId = rec.BucketId,
+        HostId = rec.HostId,
+        HostDisplayName = rec.HostDisplayName,
+        FinalizedAt = rec.FinalizedAt,
+        OutcomeMessage = rec.OutcomeMessage,
+        Outcome = (JobExecutionOutcome)rec.Outcome,
+    };
 }

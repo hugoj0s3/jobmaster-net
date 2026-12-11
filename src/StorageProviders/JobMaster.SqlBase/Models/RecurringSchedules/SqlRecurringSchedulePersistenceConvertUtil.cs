@@ -4,18 +4,20 @@ using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.SqlBase.Models.RecurringSchedules;
 
 /// <summary>
-/// Conversions between RecurringScheduleRawModel and the SQL-owned persistence DTO. Each repository
+/// Conversions between RecurringScheduleRecord and the SQL-owned persistence DTO. Each repository
 /// family owns its own persistence-shape transform -- this one is SQL's.
 /// </summary>
 internal static class SqlRecurringSchedulePersistenceConvertUtil
 {
-    public static RecurringScheduleRawModel FromPersistence(SqlRecurringSchedulePersistenceRecord d)
+    public static RecurringScheduleRecord FromPersistence(SqlRecurringSchedulePersistenceRecord d)
     {
-        var m = new RecurringScheduleRawModel(d.ClusterId)
+        var m = new RecurringScheduleRecord(d.ClusterId)
         {
             Id = d.Id,
             Expression = d.Expression,
@@ -23,20 +25,21 @@ internal static class SqlRecurringSchedulePersistenceConvertUtil
             JobDefinitionId = d.JobDefinitionId,
             StaticDefinitionId = d.StaticDefinitionId,
             ProfileId = d.ProfileId,
-            Status = (RecurringScheduleStatus)d.Status,
-            RecurringScheduleType = (RecurringScheduleType)d.RecurringScheduleType,
+            Status = (RecurringScheduleRecordStatus)d.Status,
+            RecurringScheduleType = (RecurringScheduleRecordType)d.RecurringScheduleType,
             StaticDefinitionLastEnsured = d.StaticDefinitionLastEnsured.AsUtc(),
             TerminatedAt = d.TerminatedAt.AsUtc(),
             MsgData = string.IsNullOrEmpty(d.MsgData) ? "{}" : d.MsgData,
             Metadata = d.MetadataJson,
-            Priority = d.Priority.HasValue ? (JobMasterPriority?)d.Priority.Value : null,
+            Priority = d.Priority.HasValue ? (JobRecordPriority?)d.Priority.Value : null,
             MaxNumberOfRetries = d.MaxNumberOfRetries,
             Timeout = d.TimeoutTicks.HasValue ? TimeSpan.FromTicks(d.TimeoutTicks.Value) : null,
             BucketId = d.BucketId,
-            AgentConnectionId = d.AgentConnectionId != null ? new AgentConnectionId(d.AgentConnectionId) : null,
+            AgentConnectionId = d.AgentConnectionId,
             AgentWorkerId = d.AgentWorkerId,
             PartitionLockId = d.PartitionLockId,
-            HostId = d.HostId != null ? HostId.Recover(d.HostDisplayName ?? "", d.HostId) : null,
+            HostId = d.HostId,
+            HostDisplayName = d.HostDisplayName,
             PartitionLockExpiresAt = d.PartitionLockExpiresAt.AsUtc(),
             CreatedAt = d.CreatedAt.AsUtc(),
             StartAfter = d.StartAfter.AsUtc(),
@@ -52,10 +55,9 @@ internal static class SqlRecurringSchedulePersistenceConvertUtil
         return m;
     }
 
-    public static SqlRecurringSchedulePersistenceRecord ToPersistence(RecurringScheduleRawModel m)
+    public static SqlRecurringSchedulePersistenceRecord ToPersistence(RecurringScheduleRecord m)
     {
-        var writableMetadata = KeyValueBagUtil.DeserializeMetadata(m.Metadata);
-        var metadataEntry = GenericRecordEntry.FromWritableMetadata(m.ClusterId, MasterGenericRecordGroupIds.RecurringScheduleMetadata, m.Id.ToString("N"), writableMetadata);
+        var metadataEntry = GenericRecordEntry.FromValues(m.ClusterId, MasterGenericRecordGroupIds.RecurringScheduleMetadata, m.Id.ToString("N"), StorageJson.ReadValues(m.Metadata));
 
         return new SqlRecurringSchedulePersistenceRecord
         {
@@ -77,11 +79,11 @@ internal static class SqlRecurringSchedulePersistenceConvertUtil
             MaxNumberOfRetries = m.MaxNumberOfRetries,
             TimeoutTicks = m.Timeout?.Ticks,
             BucketId = m.BucketId,
-            AgentConnectionId = m.AgentConnectionId?.IdValue,
+            AgentConnectionId = m.AgentConnectionId,
             AgentWorkerId = m.AgentWorkerId,
             PartitionLockId = m.PartitionLockId,
-            HostId = m.HostId?.IdValue,
-            HostDisplayName = m.HostId?.HostDisplayName,
+            HostId = m.HostId,
+            HostDisplayName = m.HostDisplayName,
             PartitionLockExpiresAt = m.PartitionLockExpiresAt,
             CreatedAt = m.CreatedAt,
             StartAfter = m.StartAfter,

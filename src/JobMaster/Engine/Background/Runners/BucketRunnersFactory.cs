@@ -102,7 +102,7 @@ internal class BucketRunnersFactory : JobMasterClusterAwareComponent, IBucketRun
         IJobMasterBackgroundAgentWorker backgroundAgentWorker,
         AgentConnectionId agentConnectionId,
         string bucketId,
-        JobMasterPriority priority)
+        JobPriority priority)
     {
         var agentJobsDispatcherRepository = agentComponentFactory.GetRepository(agentConnectionId);
         IJobsExecutionRunner jobsExecutionRunner;

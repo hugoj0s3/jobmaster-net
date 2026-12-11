@@ -25,17 +25,17 @@ public class DisablePriorityTests
     public void DisablePriority_Medium_ThrowsArgumentException()
     {
         var b = Builder();
-        b.Invoking(x => x.DisablePriority(JobMasterPriority.Medium))
+        b.Invoking(x => x.DisablePriority(JobPriority.Medium))
             .Should().Throw<ArgumentException>()
             .WithMessage("*Medium*");
     }
 
     [Theory]
-    [InlineData(JobMasterPriority.VeryLow)]
-    [InlineData(JobMasterPriority.Low)]
-    [InlineData(JobMasterPriority.High)]
-    [InlineData(JobMasterPriority.Critical)]
-    public void DisablePriority_NonMedium_AddsToDisabledPriorities(JobMasterPriority priority)
+    [InlineData(JobPriority.VeryLow)]
+    [InlineData(JobPriority.Low)]
+    [InlineData(JobPriority.High)]
+    [InlineData(JobPriority.Critical)]
+    public void DisablePriority_NonMedium_AddsToDisabledPriorities(JobPriority priority)
     {
         var b = Builder();
         b.DisablePriority(priority);
@@ -47,29 +47,29 @@ public class DisablePriorityTests
     public void DisablePriority_MultiplePriorities_AccumulatesAll()
     {
         var b = Builder();
-        b.DisablePriority(JobMasterPriority.VeryLow);
-        b.DisablePriority(JobMasterPriority.Critical);
+        b.DisablePriority(JobPriority.VeryLow);
+        b.DisablePriority(JobPriority.Critical);
 
         b.clusterDefinition.DisabledPriorities.Should().BeEquivalentTo(
-            new[] { JobMasterPriority.VeryLow, JobMasterPriority.Critical });
+            new[] { JobPriority.VeryLow, JobPriority.Critical });
     }
 
     [Fact]
     public void DisablePriority_SamePriorityTwice_IsIdempotent()
     {
         var b = Builder();
-        b.DisablePriority(JobMasterPriority.Low);
-        b.DisablePriority(JobMasterPriority.Low);
+        b.DisablePriority(JobPriority.Low);
+        b.DisablePriority(JobPriority.Low);
 
         b.clusterDefinition.DisabledPriorities.Should().ContainSingle()
-            .Which.Should().Be(JobMasterPriority.Low);
+            .Which.Should().Be(JobPriority.Low);
     }
 
     [Fact]
     public void DisablePriority_ReturnsSelector_AllowingChaining()
     {
         var b = Builder();
-        var result = b.DisablePriority(JobMasterPriority.VeryLow);
+        var result = b.DisablePriority(JobPriority.VeryLow);
 
         result.Should().BeSameAs(b);
     }
@@ -78,10 +78,10 @@ public class DisablePriorityTests
     public void DisablePriority_MediumNotDisabled_NeverAppearsInSet()
     {
         var b = Builder();
-        b.DisablePriority(JobMasterPriority.VeryLow);
-        b.DisablePriority(JobMasterPriority.Low);
+        b.DisablePriority(JobPriority.VeryLow);
+        b.DisablePriority(JobPriority.Low);
 
-        b.clusterDefinition.DisabledPriorities.Should().NotContain(JobMasterPriority.Medium);
+        b.clusterDefinition.DisabledPriorities.Should().NotContain(JobPriority.Medium);
     }
 
     // ── DisablePriority on ClusterStandaloneConfigBuilder ────────────────────
@@ -90,17 +90,17 @@ public class DisablePriorityTests
     public void Standalone_DisablePriority_Medium_ThrowsArgumentException()
     {
         var s = StandaloneBuilder();
-        s.Invoking(x => x.DisablePriority(JobMasterPriority.Medium))
+        s.Invoking(x => x.DisablePriority(JobPriority.Medium))
             .Should().Throw<ArgumentException>()
             .WithMessage("*Medium*");
     }
 
     [Theory]
-    [InlineData(JobMasterPriority.VeryLow)]
-    [InlineData(JobMasterPriority.Low)]
-    [InlineData(JobMasterPriority.High)]
-    [InlineData(JobMasterPriority.Critical)]
-    public void Standalone_DisablePriority_NonMedium_AddsToDisabledPriorities(JobMasterPriority priority)
+    [InlineData(JobPriority.VeryLow)]
+    [InlineData(JobPriority.Low)]
+    [InlineData(JobPriority.High)]
+    [InlineData(JobPriority.Critical)]
+    public void Standalone_DisablePriority_NonMedium_AddsToDisabledPriorities(JobPriority priority)
     {
         // UseStandaloneCluster() wraps the same clusterDefinition, so we check via the builder
         var b = Builder();
@@ -116,7 +116,7 @@ public class DisablePriorityTests
     public void Standalone_DisablePriority_ReturnsStandaloneSelector_AllowingChaining()
     {
         var s = StandaloneBuilder();
-        var result = s.DisablePriority(JobMasterPriority.VeryLow);
+        var result = s.DisablePriority(JobPriority.VeryLow);
 
         result.Should().BeSameAs(s);
     }
@@ -136,9 +136,9 @@ public class DisablePriorityTests
     public void BucketQtyConfig_SetsExplicitEntry_InDict()
     {
         var b = Builder();
-        b.AddWorker("w1", "agent1").BucketQtyConfig(JobMasterPriority.High, 3);
+        b.AddWorker("w1", "agent1").BucketQtyConfig(JobPriority.High, 3);
 
-        b.clusterDefinition.Workers[0].BucketQty[JobMasterPriority.High].Should().Be(3);
+        b.clusterDefinition.Workers[0].BucketQty[JobPriority.High].Should().Be(3);
         b.clusterDefinition.Workers[0].BucketQty.Should().HaveCount(1);
     }
 
@@ -146,8 +146,8 @@ public class DisablePriorityTests
     public void DisablePriority_WithConflictingBucketQtyConfig_ThrowsOnFinishLogic()
     {
         var b = Builder();
-        b.AddWorker("w1", "agent1").BucketQtyConfig(JobMasterPriority.VeryLow, 2);
-        b.DisablePriority(JobMasterPriority.VeryLow);
+        b.AddWorker("w1", "agent1").BucketQtyConfig(JobPriority.VeryLow, 2);
+        b.DisablePriority(JobPriority.VeryLow);
 
         var worker = b.clusterDefinition.Workers[0];
         var act = () =>
@@ -166,8 +166,8 @@ public class DisablePriorityTests
     public void DisablePriority_WithExplicitZeroBucketQty_DoesNotConflict()
     {
         var b = Builder();
-        b.AddWorker("w1", "agent1").BucketQtyConfig(JobMasterPriority.VeryLow, 0);
-        b.DisablePriority(JobMasterPriority.VeryLow);
+        b.AddWorker("w1", "agent1").BucketQtyConfig(JobPriority.VeryLow, 0);
+        b.DisablePriority(JobPriority.VeryLow);
 
         var worker = b.clusterDefinition.Workers[0];
         var conflicts = b.clusterDefinition.DisabledPriorities
@@ -181,12 +181,12 @@ public class DisablePriorityTests
     public void DisablePriority_AllNonMediumCanBeDisabledTogether()
     {
         var b = Builder();
-        b.DisablePriority(JobMasterPriority.VeryLow);
-        b.DisablePriority(JobMasterPriority.Low);
-        b.DisablePriority(JobMasterPriority.High);
-        b.DisablePriority(JobMasterPriority.Critical);
+        b.DisablePriority(JobPriority.VeryLow);
+        b.DisablePriority(JobPriority.Low);
+        b.DisablePriority(JobPriority.High);
+        b.DisablePriority(JobPriority.Critical);
 
         b.clusterDefinition.DisabledPriorities.Should().HaveCount(4)
-            .And.NotContain(JobMasterPriority.Medium);
+            .And.NotContain(JobPriority.Medium);
     }
 }

@@ -5,7 +5,7 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 /// <summary>
 /// Text of an attempt. A failed one has the same shape on every failure path: what happened, then what happens next,
 /// then (only when the log has more, i.e. a stack trace) where to look. Used for the execution's <c>OutcomeMessage</c>
-/// (shown on the attempt in the dashboard) and its JobExecution log line. Ids are base64, like everything users read.
+/// (shown on the attempt in the dashboard) and its JobExecutionRecord log line. Ids are base64, like everything users read.
 /// Never the job's message data or metadata.
 /// </summary>
 internal static class JobExecutionMessages
@@ -50,7 +50,7 @@ internal static class JobExecutionMessages
     }
 
     /// <summary>The job changed on master during the run (another process is probably running it).</summary>
-    public static string ConcurrentChange(JobMasterJobStatus currentStatus)
+    public static string ConcurrentChange(JobStatus currentStatus)
     {
         return $"Recorded as failed: the job changed on master during the run (now {currentStatus}); it's probably running in another process. {SeeLogs}";
     }

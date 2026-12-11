@@ -8,18 +8,18 @@ using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Repositories;
 using JobMaster.Engine.Services.Master;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.NatsJetStream.Background;
 
-internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBase<JobRawModel>, ISavePendingJobsRunner
+internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBase<JobRecord>, ISavePendingJobsRunner
 {
     private readonly IMasterJobsService masterJobsService;
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
@@ -42,16 +42,16 @@ internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBa
 
     protected override bool LostRisk() => true;
 
-    protected override JobRawModel Deserialize(string json)
-        => InternalJobMasterSerializer.Deserialize<JobRawModel>(json);
+    protected override JobRecord Deserialize(string json)
+        => AgentMessagePayloadMapper.DeserializeJob(json);
 
-    protected override async Task<bool> ShouldAckAfterLockAsync(JobRawModel payload, CancellationToken ct)
+    protected override async Task<bool> ShouldAckAfterLockAsync(JobRecord payload, CancellationToken ct)
     {
         var exists = await masterJobsService.GetAsync(payload.Id);
         return exists is not null;
     }
 
-    protected override async Task ProcessPayloadAsync(JobRawModel job, MsgAckGuard ackGuard)
+    protected override async Task ProcessPayloadAsync(JobRecord job, MsgAckGuard ackGuard)
     {
         if (savePendingOperation is null)
         {

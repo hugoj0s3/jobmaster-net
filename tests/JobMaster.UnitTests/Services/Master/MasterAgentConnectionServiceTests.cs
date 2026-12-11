@@ -5,11 +5,12 @@ using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -79,7 +80,7 @@ public class MasterAgentConnectionServiceTests
         var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
 
         var connId = new AgentConnectionId(clusterId, "agent");
-        var existing = GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.AgentConnection, connId.IdValue,
+        var existing = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.AgentConnection, connId.IdValue,
             new AgentConnectionRecordDto
             {
                 ClusterId = clusterId,
@@ -124,7 +125,7 @@ public class MasterAgentConnectionServiceTests
         var freshCreatedAt = DateTime.UtcNow;
         var staleHeartbeat = DateTime.UtcNow.AddDays(-10);
 
-        var entry = GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.AgentConnection, connId.IdValue,
+        var entry = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.AgentConnection, connId.IdValue,
             new AgentConnectionRecordDto
             {
                 ClusterId = clusterId,

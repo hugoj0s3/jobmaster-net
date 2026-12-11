@@ -1,5 +1,6 @@
 using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Services.Master;
 
@@ -22,5 +23,5 @@ internal interface IMasterRecurringScheduleIntakeService : IJobMasterClusterAwar
     /// Returns the ids confirmed in this cluster (inserted now or already there). Callers must only delete
     /// these from the source: a schedule missing from the result may not have been saved.
     /// </summary>
-    Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules);
+    Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules);
 }

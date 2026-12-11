@@ -5,9 +5,9 @@ using JobMaster.SqlBase.Connections;
 using JobMaster.Engine;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.MySql;
 

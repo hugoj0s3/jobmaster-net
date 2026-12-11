@@ -8,11 +8,13 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.SqlBase;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.SqlBase.Master;
 

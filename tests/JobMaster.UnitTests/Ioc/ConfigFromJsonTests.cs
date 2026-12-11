@@ -292,8 +292,8 @@ public class ConfigFromJsonTests
         w.Mode.Should().Be(AgentWorkerMode.Execution);
         w.ParallelismFactor.Should().Be(2.0);
         w.SkipWarmUpTime.Should().BeTrue();
-        w.BucketQty[JobMasterPriority.Medium].Should().Be(2);
-        w.BucketQty[JobMasterPriority.High].Should().Be(3);
+        w.BucketQty[JobPriority.Medium].Should().Be(2);
+        w.BucketQty[JobPriority.High].Should().Be(3);
     }
 
     [Fact]
@@ -465,12 +465,12 @@ public class ConfigFromJsonTests
     }
 
     [Theory]
-    [InlineData("verylow",  JobMasterPriority.VeryLow)]
-    [InlineData("LOW",      JobMasterPriority.Low)]
-    [InlineData("Medium",   JobMasterPriority.Medium)]
-    [InlineData("HIGH",     JobMasterPriority.High)]
-    [InlineData("critical", JobMasterPriority.Critical)]
-    public void ConfigFromJson_String_BucketQtyConfigKeysCaseInsensitive(string key, JobMasterPriority expected)
+    [InlineData("verylow",  JobPriority.VeryLow)]
+    [InlineData("LOW",      JobPriority.Low)]
+    [InlineData("Medium",   JobPriority.Medium)]
+    [InlineData("HIGH",     JobPriority.High)]
+    [InlineData("critical", JobPriority.Critical)]
+    public void ConfigFromJson_String_BucketQtyConfigKeysCaseInsensitive(string key, JobPriority expected)
     {
         var json = $$"""
         {
@@ -697,7 +697,7 @@ public class ConfigFromJsonTests
         b.ConfigFromJson(json);
 
         b.clusterDefinition.DisabledPriorities.Should().BeEquivalentTo(
-            new[] { JobMasterPriority.VeryLow, JobMasterPriority.Critical });
+            new[] { JobPriority.VeryLow, JobPriority.Critical });
     }
 
     [Fact]
@@ -713,7 +713,7 @@ public class ConfigFromJsonTests
         b.ConfigFromJson(json);
 
         b.clusterDefinition.DisabledPriorities.Should().BeEquivalentTo(
-            new[] { JobMasterPriority.VeryLow, JobMasterPriority.Critical });
+            new[] { JobPriority.VeryLow, JobPriority.Critical });
     }
 
     [Fact]

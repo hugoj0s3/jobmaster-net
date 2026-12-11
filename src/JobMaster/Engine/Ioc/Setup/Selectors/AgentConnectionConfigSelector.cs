@@ -3,6 +3,7 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc.Definitions;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Reflection;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Ioc.Setup.Selectors;
 

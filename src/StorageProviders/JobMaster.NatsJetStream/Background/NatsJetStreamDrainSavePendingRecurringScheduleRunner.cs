@@ -3,16 +3,17 @@ using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background;
 using JobMaster.Engine.Repositories;
 using NATS.Client.JetStream;
+using JobMaster.Sdk.Serialization;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.NatsJetStream.Background;
 
 internal sealed class NatsJetStreamDrainSavePendingRecurringScheduleRunner
-    : NatsJetStreamRunnerBase<RecurringScheduleRawModel>, IDrainSavePendingRecurringScheduleRunner
+    : NatsJetStreamRunnerBase<RecurringScheduleRecord>, IDrainSavePendingRecurringScheduleRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly RecurringScheduleSavePendingOperation savePendingOperation;
@@ -34,10 +35,10 @@ internal sealed class NatsJetStreamDrainSavePendingRecurringScheduleRunner
     protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses()
         => new[] { BucketStatus.Draining };
 
-    protected override RecurringScheduleRawModel Deserialize(string json)
-        => InternalJobMasterSerializer.Deserialize<RecurringScheduleRawModel>(json);
+    protected override RecurringScheduleRecord Deserialize(string json)
+        => AgentMessagePayloadMapper.DeserializeRecurringSchedule(json);
 
-    protected override async Task ProcessPayloadAsync(RecurringScheduleRawModel recurring, MsgAckGuard ackGuard)
+    protected override async Task ProcessPayloadAsync(RecurringScheduleRecord recurring, MsgAckGuard ackGuard)
     {
         // Not on master: nak, so the message comes back.
         if (!await savePendingOperation.SaveAsync(recurring))
@@ -46,7 +47,7 @@ internal sealed class NatsJetStreamDrainSavePendingRecurringScheduleRunner
         }
     }
 
-    protected override async Task<bool> ShouldAckAfterLockAsync(RecurringScheduleRawModel payload, CancellationToken ct)
+    protected override async Task<bool> ShouldAckAfterLockAsync(RecurringScheduleRecord payload, CancellationToken ct)
     {
         var existing = await masterRecurringSchedulesService.GetAsync(payload.Id);
         return existing is not null;

@@ -6,13 +6,13 @@ using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Repositories;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.NatsJetStream.Background;
 
-internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRawModel>, IJobsExecutionRunner
+internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRecord>, IJobsExecutionRunner
 {
     private IJobsExecutionEngine? jobsExecutionEngine;
     private readonly Stopwatch lifetimeSw = new();
@@ -31,12 +31,12 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRaw
 
     protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses() => new[] { BucketStatus.Active, BucketStatus.Completing };
 
-    protected override JobRawModel Deserialize(string json)
+    protected override JobRecord Deserialize(string json)
     {
-        return InternalJobMasterSerializer.Deserialize<JobRawModel>(json);
+        return AgentMessagePayloadMapper.DeserializeJob(json);
     }
 
-    protected override async Task ProcessPayloadAsync(JobRawModel payload, MsgAckGuard ackGuard)
+    protected override async Task ProcessPayloadAsync(JobRecord payload, MsgAckGuard ackGuard)
     {
         // Wait for the next pulse cycle to fully complete before processing — ensures flush has run and
         // slots may have been freed. Triggered when the engine is full, or randomly (5%) as light backpressure.
@@ -46,7 +46,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRaw
         await DoProcessPayloadAsync(payload, ackGuard);
     }
 
-    private async Task DoProcessPayloadAsync(JobRawModel payload, MsgAckGuard ackGuard)
+    private async Task DoProcessPayloadAsync(JobRecord payload, MsgAckGuard ackGuard)
     {
         logger.Debug($"Processing payload: JobId={payload.Id.ToBase64()}");
         
@@ -133,9 +133,9 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRaw
         prev.TrySetResult(true);
     }
 
-    protected override Task<bool> ShouldAckAfterLockAsync(JobRawModel payload, CancellationToken ct) => Task.FromResult(true);
+    protected override Task<bool> ShouldAckAfterLockAsync(JobRecord payload, CancellationToken ct) => Task.FromResult(true);
 
-    public void DefineBucketId(string bucketId, JobMasterPriority priority)
+    public void DefineBucketId(string bucketId, JobPriority priority)
     {
         this.DefineBucketId(bucketId);
         this.Priority = priority;
@@ -156,7 +156,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRaw
         }
     }
 
-    public JobMasterPriority Priority { get; internal set; }
+    public JobPriority Priority { get; internal set; }
 
     public override TimeSpan WarmUpInterval => TimeSpan.FromMilliseconds(125);
     

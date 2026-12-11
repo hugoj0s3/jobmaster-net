@@ -34,6 +34,9 @@ using JobMaster.SqlServer;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NATS.Client.Core;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Ioc;
 
@@ -843,7 +846,7 @@ public class HybridAgentConnectionTests
 
         const string bucketId = "b1";
         var job = NewRoutingJob(clusterId, bucketId);
-        var recur = new RecurringScheduleRawModel(clusterId)
+        var recur = new RecurringScheduleRecord(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = "def",
@@ -855,14 +858,14 @@ public class HybridAgentConnectionTests
         await dispatcher.PushSavePendingRecurAsync(recur);
         dispatcher.PushSavePendingJob(job);
         await dispatcher.PushSavePendingJobAsync(job);
-        await dispatcher.BulkPushSavePendingJobAsync(bucketId, new List<JobRawModel> { job });
+        await dispatcher.BulkPushSavePendingJobAsync(bucketId, new List<JobRecord> { job });
         await dispatcher.LeaseSavePendingRecurAsync(bucketId, 10, TimeSpan.FromMinutes(1));
         await dispatcher.AckSavePendingRecurAsync(bucketId, new List<string> { "k" });
         await dispatcher.LeaseSavePendingJobsAsync(bucketId, 10, TimeSpan.FromMinutes(1));
         await dispatcher.AckSavePendingJobsAsync(bucketId, new List<string> { "k" });
         dispatcher.PushForProcessing(job);
         await dispatcher.PushForProcessingAsync(job);
-        await dispatcher.BulkPushForProcessingAsync(bucketId, new List<JobRawModel> { job });
+        await dispatcher.BulkPushForProcessingAsync(bucketId, new List<JobRecord> { job });
         await dispatcher.PullForProcessingAsync(bucketId, 10, null);
         await dispatcher.HasJobsAsync(bucketId);
         await dispatcher.CreateBucketAsync(bucketId);
@@ -916,9 +919,9 @@ public class HybridAgentConnectionTests
         mock.Setup(r => r.BulkPushMessageAsync(It.IsAny<string>(), It.IsAny<IList<(string payload, DateTime referenceTime, string correlationId)>>()))
             .ReturnsAsync(new List<string> { "id" });
         mock.Setup(r => r.PullMessagesAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<DateTime?>()))
-            .ReturnsAsync(new List<JobMasterRawMessage>());
+            .ReturnsAsync(new List<RawMessageRecord>());
         mock.Setup(r => r.LeaseMessagesAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<TimeSpan>()))
-            .ReturnsAsync(new List<JobMasterRawMessage>());
+            .ReturnsAsync(new List<RawMessageRecord>());
         mock.Setup(r => r.AckAsync(It.IsAny<string>(), It.IsAny<IList<string>>())).Returns(Task.CompletedTask);
         mock.Setup(r => r.HasJobsAsync(It.IsAny<string>())).ReturnsAsync(false);
         mock.Setup(r => r.CreateBucketAsync(It.IsAny<string>())).Returns(Task.CompletedTask);
@@ -935,15 +938,15 @@ public class HybridAgentConnectionTests
             .ToList();
     }
 
-    private static JobRawModel NewRoutingJob(string clusterId, string bucketId) => new(clusterId)
+    private static JobRecord NewRoutingJob(string clusterId, string bucketId) => new(clusterId)
     {
         Id = JobMasterRandomUtil.NewGuid4(),
         JobDefinitionId = "def",
         CreatedAt = DateTime.UtcNow,
         ScheduledAt = DateTime.UtcNow,
         NextPlanExecutionAt = DateTime.UtcNow,
-        Priority = JobMasterPriority.Medium,
-        Status = JobMasterJobStatus.OnMaster,
+        Priority = JobRecordPriority.Medium,
+        Status = JobRecordStatus.OnMaster,
         Timeout = TimeSpan.FromSeconds(30),
         BucketId = bucketId,
     };

@@ -1,0 +1,34 @@
+namespace JobMaster.Sdk.Models;
+
+public class RecurringScheduleQueryCriteria
+{
+    public RecurringScheduleRecordStatus? Status { get; set; }
+    
+    public DateTime? StartAfterTo { get; set; }
+    public DateTime? StartAfterFrom { get; set; }
+    
+    public DateTime? EndBeforeTo { get; set; }
+    public DateTime? EndBeforeFrom { get; set; }
+    public DateTime? CoverageUntil { get; set; }
+    public int CountLimit { get; set; } = 100;
+    
+    public int Offset { get; set; }
+
+    public bool? IsJobCancellationPending { get; set; }
+    
+    public bool? CanceledOrInactive { get; set; }
+    
+    public RecurringScheduleRecordType? RecurringScheduleType { get; set; }
+    
+    public string? JobDefinitionId { get; set; }
+    
+    public string? ProfileId { get; set; }
+    
+    public string? WorkerLane { get; set; }
+    
+    public IList<Guid>? Ids { get; set; }
+    
+    public IList<GenericRecordValueFilter> MetadataFilters { get; set; } = new List<GenericRecordValueFilter>();
+    
+    public SortByCriteria? SortBy { get; set; }
+}

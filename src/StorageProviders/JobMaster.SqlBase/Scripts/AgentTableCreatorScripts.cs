@@ -1,4 +1,5 @@
 ﻿using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.SqlBase.Scripts;
 
@@ -31,11 +32,11 @@ internal class AgentTableCreatorScripts
         var bucketTable = $"{prefix}bucket_dispatcher";
 
         // Column names (snake_case to align with repository queries)
-        var msgIdCol = sqlGenerator.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
-        var payloadCol = sqlGenerator.ColumnNameFor<JobMasterRawMessage>(x => x.Payload);
-        var refTimeCol = sqlGenerator.ColumnNameFor<JobMasterRawMessage>(x => x.ReferenceTime);
-        var corrIdCol = sqlGenerator.ColumnNameFor<JobMasterRawMessage>(x => x.CorrelationId);
-        var enqAtCol = sqlGenerator.ColumnNameFor<JobMasterRawMessage>(x => x.EnqueuedAt);
+        var msgIdCol = sqlGenerator.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
+        var payloadCol = sqlGenerator.ColumnNameFor<RawMessageRecord>(x => x.Payload);
+        var refTimeCol = sqlGenerator.ColumnNameFor<RawMessageRecord>(x => x.ReferenceTime);
+        var corrIdCol = sqlGenerator.ColumnNameFor<RawMessageRecord>(x => x.CorrelationId);
+        var enqAtCol = sqlGenerator.ColumnNameFor<RawMessageRecord>(x => x.EnqueuedAt);
         var bucketCol = "bucket_address_id";
         // Set while leased (UTC, database clock); null or past = available.
         var leasedUntilCol = LeasedUntilColumn;

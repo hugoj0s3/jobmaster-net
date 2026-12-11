@@ -1,4 +1,5 @@
 using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Exceptions;
 
@@ -29,9 +30,9 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
     {
         switch (ex)
         {
-            case JobMasterDuplicationException:
+            case StorageDuplicateException:
                 return JobMasterKnownExceptionId.DuplicateKey;
-            case JobMasterVersionConflictException:
+            case StorageVersionConflictException:
                 return JobMasterKnownExceptionId.VersionConflict;
         }
 
@@ -47,9 +48,9 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
     {
         switch (ex)
         {
-            case JobMasterDuplicationException:
+            case StorageDuplicateException:
                 return JobMasterKnownExceptionId.DuplicateKey;
-            case JobMasterVersionConflictException:
+            case StorageVersionConflictException:
                 return JobMasterKnownExceptionId.VersionConflict;
         }
         

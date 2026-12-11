@@ -6,6 +6,8 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Utils;
 using Xunit;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.IntegrationTests.RepoConformance.RavenDb;
 
@@ -33,7 +35,7 @@ public sealed class RavenDbGenericRecordsRepositoryConformanceTests
         var namespaceKey = new JobMasterNamespaceUniqueKey("diagnostic-group", Guid.NewGuid());
         var model = new ClusterConfigurationModel(Fixture.ClusterId) { IanaTimeZoneId = "America/Sao_Paulo" };
         model.AdditionalConfig.SetValue(namespaceKey, "key", "value");
-        var entry = GenericRecordEntry.Create(Fixture.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, Fixture.ClusterId, model);
+        var entry = GenericRecordEntries.Create(Fixture.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, Fixture.ClusterId, model);
 
         await Fixture.MasterGenericRecords.UpsertAsync(entry);
 

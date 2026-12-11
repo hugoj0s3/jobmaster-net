@@ -7,6 +7,7 @@ using JobMaster.Engine.Background.Runners.JobsExecution;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -153,7 +154,7 @@ public class JobRetryDeciderTests
             Mock.Of<IJobMasterLogger>(), new JobMasterStopControlFactory(), interceptorTimeout);
     }
 
-    private static JobRawModel NewJob(int numberOfFailures) => new("retry-cluster")
+    private static JobRecord NewJob(int numberOfFailures) => new("retry-cluster")
     {
         Id = JobMasterRandomUtil.NewGuid7(),
         JobDefinitionId = "job-def",

@@ -1,3 +1,4 @@
+using JobMaster.Engine.Models;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using JobMaster.Engine.Abstractions;
@@ -9,7 +10,6 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -18,6 +18,7 @@ using JobMaster.Engine.Background.ScanPlans;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 
@@ -113,12 +114,12 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
         var jobQueryCriteria = new JobQueryCriteria()
         {
             CountLimit = transferBatchSize,
-            Status = JobMasterJobStatus.OnMaster,
+            Status = JobRecordStatus.OnMaster,
             NextPlanExecutionAtTo = startTimeUtc.Add(transientThreshold),
             Offset = 0,
             SortBy = new SortByCriteria()
             {
-                Property = nameof(JobRawModel.NextPlanExecutionAt),
+                Property = nameof(JobRecord.NextPlanExecutionAt),
                 Ascending = true,
             },
         };
@@ -235,7 +236,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
 
     // Step 2: Acquire -- claims up to jobQueryCriteria.CountLimit OnMaster jobs by setting their
     // PartitionLockId/Expiry, without changing their Status.
-    private async Task<IList<JobRawModel>> AcquireJobsAsync(JobQueryCriteria jobQueryCriteria, DateTime lockExpiresAtUtc)
+    private async Task<IList<JobRecord>> AcquireJobsAsync(JobQueryCriteria jobQueryCriteria, DateTime lockExpiresAtUtc)
     {
         var jobs = await masterJobsService.AcquireAndFetchAsync(jobQueryCriteria, lockExpiresAtUtc);
 
@@ -257,10 +258,10 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     // completely untouched (still OnMaster with their original claim) rather than pushing on -- they're
     // safe to expire naturally and get re-acquired cleanly next time, unlike anything that's already
     // been flipped to InBucket.
-    private async Task<(List<JobRawModel> AssignedJobs, Dictionary<Guid, BucketModel> BucketAssignments)> AssignJobsToBucketsInMemoryAsync(
-        IList<JobRawModel> jobs, DateTime cutOffTime, TimeSpan durationToLock, CancellationToken ct)
+    private async Task<(List<JobRecord> AssignedJobs, Dictionary<Guid, BucketModel> BucketAssignments)> AssignJobsToBucketsInMemoryAsync(
+        IList<JobRecord> jobs, DateTime cutOffTime, TimeSpan durationToLock, CancellationToken ct)
     {
-        var assignedJobs = new List<JobRawModel>(jobs.Count);
+        var assignedJobs = new List<JobRecord>(jobs.Count);
         var bucketAssignments = new Dictionary<Guid, BucketModel>();
         var jobIdsNeedingLockRelease = new List<Guid>();
         var assignmentTimedOut = false;
@@ -304,7 +305,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
         var masterMaxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         foreach (var partition in jobIdsNeedingLockRelease.Partition(masterMaxBatchSize))
         {
-            await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequest.ReleasePartitionLock(partition.ToList()), masterJobsService.AcquireThrottler);
+            await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequests.ReleasePartitionLock(partition.ToList()), masterJobsService.AcquireThrottler);
         }
 
         return (assignedJobs, bucketAssignments);
@@ -312,10 +313,10 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
 
     // Step 4: Bulk update on master -- flips each assigned job's Status from OnMaster to InBucket,
     // partitioned to respect the bulk-operation batch size.
-    private async Task<List<JobRawModel>> BulkUpdateJobsOnMasterAsync(
-        List<JobRawModel> assignedJobs, DateTime cutOffTime, TimeSpan durationToLock, CancellationToken ct)
+    private async Task<List<JobRecord>> BulkUpdateJobsOnMasterAsync(
+        List<JobRecord> assignedJobs, DateTime cutOffTime, TimeSpan durationToLock, CancellationToken ct)
     {
-        var updatedJobs = new List<JobRawModel>();
+        var updatedJobs = new List<JobRecord>();
         var masterMaxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         foreach (var partition in assignedJobs.Partition(masterMaxBatchSize))
         {
@@ -348,11 +349,11 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     // are moved back to OnMaster (HeldOnMaster) so they're re-acquired cleanly next tick instead of
     // staying stuck InBucket with a stale bucket/lock assignment.
     private async Task DispatchJobsToBucketsAsync(
-        List<JobRawModel> updatedJobs, Dictionary<Guid, BucketModel> bucketAssignments, CancellationToken ct)
+        List<JobRecord> updatedJobs, Dictionary<Guid, BucketModel> bucketAssignments, CancellationToken ct)
     {
         // Grouping by bucket and partitioning happen here rather than inside the dispatcher so a
         // failed partition only holds back that partition's jobs, not the whole tick's batch.
-        var jobsByBucket = new Dictionary<string, (BucketModel Bucket, List<JobRawModel> Jobs)>();
+        var jobsByBucket = new Dictionary<string, (BucketModel Bucket, List<JobRecord> Jobs)>();
         foreach (var job in updatedJobs)
         {
             if (!bucketAssignments.TryGetValue(job.Id, out var bucket))
@@ -362,7 +363,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
 
             if (!jobsByBucket.TryGetValue(bucket.Id, out var entry))
             {
-                entry = (bucket, new List<JobRawModel>());
+                entry = (bucket, new List<JobRecord>());
                 jobsByBucket[bucket.Id] = entry;
             }
 
@@ -434,11 +435,11 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
 
 
     private async Task<(HandleJobBucketAssignmentResult, BucketModel?)> HandleJobBucketAssignmentAsync(
-        JobRawModel job,
+        JobRecord job,
         CancellationToken ct,
         List<Guid> jobIdsNeedingLockRelease)
     {
-        if (job.Status != JobMasterJobStatus.OnMaster)
+        if (job.Status != JobRecordStatus.OnMaster)
         {
             logger.Error($"Job {job.Id.ToBase64()} is not held on master. This is not allowed.", JobMasterLogCategory.Job,
                 job.Id);
@@ -453,7 +454,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
 
         var bucket = await masterBucketsService.SelectBucketAsync(
             JobMasterConstants.BucketFastAllowDiscrepancy,
-            job.Priority,
+            job.Priority.ToPublic(),
             job.WorkerLane);
 
         if (bucket is null)
@@ -477,7 +478,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     // Returns the fallback bucket once NoBucketFallbackThreshold has elapsed with no standard
     // bucket found, or null while still within the threshold (the job is delayed and its lock
     // queued for release instead).
-    private async Task<BucketModel?> HandleJobFallbackAssignmentAsync(JobRawModel job, List<Guid> jobIdsNeedingLockRelease)
+    private async Task<BucketModel?> HandleJobFallbackAssignmentAsync(JobRecord job, List<Guid> jobIdsNeedingLockRelease)
     {
         var bucketKey = BucketFailureKey(job);
         if (!bucketAssignFirstFailure.TryGetValue(bucketKey, out var firstFailure))
@@ -566,14 +567,14 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     // Preference order for the fallback bucket's priority: prefer Critical (fastest drain), falling back to
     // the next-highest priority the cluster hasn't disabled. Medium can never be disabled (see
     // ClusterConfigBuilder.DisablePriority), so this is always guaranteed to resolve.
-    private static readonly JobMasterPriority[] FallbackPriorityPreference =
+    private static readonly JobPriority[] FallbackPriorityPreference =
     {
-        JobMasterPriority.Critical,
-        JobMasterPriority.High,
-        JobMasterPriority.Medium,
+        JobPriority.Critical,
+        JobPriority.High,
+        JobPriority.Medium,
     };
 
-    private JobMasterPriority ResolveFallbackPriority()
+    private JobPriority ResolveFallbackPriority()
     {
         foreach (var priority in FallbackPriorityPreference)
         {
@@ -583,10 +584,10 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
             }
         }
 
-        return JobMasterPriority.Medium;
+        return JobPriority.Medium;
     }
 
-    private string BucketFailureKey(JobRawModel job) =>
+    private string BucketFailureKey(JobRecord job) =>
         $"{BackgroundAgentWorker.ClusterConnConfig.ClusterId}_{job.WorkerLane}_{job.Priority}";
 
     private enum HandleJobBucketAssignmentResult

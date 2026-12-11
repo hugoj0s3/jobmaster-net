@@ -11,7 +11,6 @@ using JobMaster.Engine.Abstractions.Ioc.Definitions;
 using JobMaster.Engine.Abstractions.Ioc.Selectors;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.LocalCache;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Agent;
@@ -33,6 +32,8 @@ using JobMaster.Engine.Ioc.Setup.Binders;
 using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Scheduling;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Ioc.Setup;
 
@@ -48,7 +49,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
         this.services = serviceProvider;
     }
 
-    public IClusterConfigSelector EnableMirrorLog(Action<LogItem> mirrorLog)
+    public IClusterConfigSelector EnableMirrorLog(Action<LogRecord> mirrorLog)
     {
         clusterDefinition.MirrorLog = mirrorLog;
         return this;
@@ -144,7 +145,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
             var workerCanOwnBuckets = effectiveClusterMode == JobMaster.ClusterMode.Active &&
                 (worker.Mode == AgentWorkerMode.Full || worker.Mode == AgentWorkerMode.Execution);
 
-            foreach (JobMasterPriority p in Enum.GetValues(typeof(JobMasterPriority)))
+            foreach (JobPriority p in Enum.GetValues(typeof(JobPriority)))
             {
                 if (!worker.BucketQty.ContainsKey(p))
                     worker.BucketQty[p] = (!workerCanOwnBuckets || clusterDefinition.DisabledPriorities.Contains(p))
@@ -363,7 +364,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
         return this;
     }
 
-    public IClusterConfigSelector DisablePriority(JobMasterPriority priority)
+    public IClusterConfigSelector DisablePriority(JobPriority priority)
     {
         clusterDefinition.DisablePriority(priority);
         return this;
@@ -549,8 +550,8 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
 
         foreach (var raw in config.DisabledPriorities ?? [])
         {
-            if (!Enum.TryParse(raw, ignoreCase: true, out JobMasterPriority disabledPriority))
-                throw new ArgumentException($"Invalid JobMasterPriority value in DisabledPriorities: '{raw}'.");
+            if (!Enum.TryParse(raw, ignoreCase: true, out JobPriority disabledPriority))
+                throw new ArgumentException($"Invalid JobPriority value in DisabledPriorities: '{raw}'.");
             DisablePriority(disabledPriority);
         }
 
@@ -666,7 +667,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
 
                 foreach (var kvp in w.BucketQtyConfig ?? new Dictionary<string, int>())
                 {
-                    if (Enum.TryParse(kvp.Key, ignoreCase: true, out JobMasterPriority priority))
+                    if (Enum.TryParse(kvp.Key, ignoreCase: true, out JobPriority priority))
                         workerSel.BucketQtyConfig(priority, kvp.Value);
                 }
             }
@@ -771,7 +772,7 @@ internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
         return this;
     }
 
-    public IClusterStandaloneConfigSelector DisablePriority(JobMasterPriority priority)
+    public IClusterStandaloneConfigSelector DisablePriority(JobPriority priority)
     {
         clusterDefinition.DisablePriority(priority);
         return this;

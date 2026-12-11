@@ -22,7 +22,7 @@ internal class BucketModel : JobMasterBaseModel
     
     public string? AgentWorkerId { get; internal set; }
     public string RepositoryTypeId { get; internal set; } = string.Empty;
-    public JobMasterPriority Priority { get; internal set; }
+    public JobPriority Priority { get; internal set; }
     public BucketStatus Status { get; internal set; }
     public DateTime CreatedAt { get; internal set; }
     public BucketColor Color { get; internal set; }

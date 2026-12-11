@@ -1,11 +1,11 @@
 ﻿using System.Diagnostics;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background;
 using JobMaster.Engine.Background.Cancellation;
 using JobMaster.Engine.Background.Runners;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Background;
 

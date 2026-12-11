@@ -5,11 +5,11 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Runners.CleanUpData;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -119,7 +119,7 @@ public class DeleteOldFinalJobsRunnerTests
         var oldJob = RunnerFixture.FinalizedJob(DateTime.UtcNow.AddDays(-30));
         f.JobsRepository.Jobs.Add(oldJob);
 
-        var jobExecutionLog = new LogItem
+        var jobExecutionLog = new LogRecord
         {
             ClusterId = f.ClusterId,
             Id = JobMasterRandomUtil.NewGuid7(),
@@ -129,7 +129,7 @@ public class DeleteOldFinalJobsRunnerTests
             ReferenceId = oldJob.Id.ToString("N"), // matches JobMasterLoggerExtensions' real ReferenceId format
             TimestampUtc = DateTime.UtcNow.AddDays(-30),
         };
-        var unrelatedLog = new LogItem
+        var unrelatedLog = new LogRecord
         {
             ClusterId = f.ClusterId,
             Id = JobMasterRandomUtil.NewGuid7(),
@@ -160,10 +160,10 @@ public class DeleteOldFinalJobsRunnerTests
         var oldJob = RunnerFixture.FinalizedJob(DateTime.UtcNow.AddDays(-30));
         f.JobsRepository.Jobs.Add(oldJob);
 
-        var execution = new JobExecution(f.ClusterId) { JobId = oldJob.Id };
+        var execution = new JobExecutionRecord { ClusterId = f.ClusterId, Id = JobMasterRandomUtil.NewGuid7(), JobId = oldJob.Id };
         f.JobsRepository.JobExecutions.Add(execution);
 
-        var jobExecutionLog = new LogItem
+        var jobExecutionLog = new LogRecord
         {
             ClusterId = f.ClusterId,
             Id = JobMasterRandomUtil.NewGuid7(),
@@ -175,21 +175,21 @@ public class DeleteOldFinalJobsRunnerTests
         };
         f.LogsRepository.Logs.Add(jobExecutionLog);
 
-        IList<JobRawModel>? receivedJobs = null;
-        IList<JobExecution>? receivedExecutions = null;
-        IList<LogItem>? receivedLogs = null;
+        IList<JobRecord>? receivedJobs = null;
+        IList<JobExecutionRecord>? receivedExecutions = null;
+        IList<LogRecord>? receivedLogs = null;
 
         var intakeService = new Mock<IMasterJobIntakeService>(MockBehavior.Strict);
         intakeService
             .Setup(x => x.BulkInsertIfNotExistsAsync(
-                It.IsAny<IList<JobRawModel>>(), It.IsAny<IList<JobExecution>>(), It.IsAny<IList<LogItem>>()))
-            .Callback<IList<JobRawModel>, IList<JobExecution>, IList<LogItem>>((jobs, executions, logs) =>
+                It.IsAny<IList<JobRecord>>(), It.IsAny<IList<JobExecutionRecord>>(), It.IsAny<IList<LogRecord>>()))
+            .Callback<IList<JobRecord>, IList<JobExecutionRecord>, IList<LogRecord>>((jobs, executions, logs) =>
             {
                 receivedJobs = jobs;
                 receivedExecutions = executions;
                 receivedLogs = logs;
             })
-            .ReturnsAsync((IList<JobRawModel> jobs, IList<JobExecution> _, IList<LogItem> _) => jobs.Select(j => j.Id).ToList());
+            .ReturnsAsync((IList<JobRecord> jobs, IList<JobExecutionRecord> _, IList<LogRecord> _) => jobs.Select(j => j.Id).ToList());
 
         var archiveFactory = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
         archiveFactory.SetupGet(x => x.ClusterId).Returns(archiveClusterId);
@@ -233,7 +233,7 @@ public class DeleteOldFinalJobsRunnerTests
         var intakeService = new Mock<IMasterJobIntakeService>(MockBehavior.Strict);
         intakeService
             .Setup(x => x.BulkInsertIfNotExistsAsync(
-                It.IsAny<IList<JobRawModel>>(), It.IsAny<IList<JobExecution>>(), It.IsAny<IList<LogItem>>()))
+                It.IsAny<IList<JobRecord>>(), It.IsAny<IList<JobExecutionRecord>>(), It.IsAny<IList<LogRecord>>()))
             .ReturnsAsync(new List<Guid> { confirmedJob.Id });
 
         var archiveFactory = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -250,7 +250,7 @@ public class DeleteOldFinalJobsRunnerTests
         f.LogsRepository.Logs.Should().ContainSingle(l => l.Id == unconfirmedLog.Id);
     }
 
-    private static LogItem JobExecutionLog(string clusterId, Guid jobId) => new()
+    private static LogRecord JobExecutionLog(string clusterId, Guid jobId) => new()
     {
         ClusterId = clusterId,
         Id = JobMasterRandomUtil.NewGuid7(),

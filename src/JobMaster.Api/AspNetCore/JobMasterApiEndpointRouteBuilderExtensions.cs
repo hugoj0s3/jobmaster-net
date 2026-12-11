@@ -9,9 +9,9 @@ using JobMaster.Api.Endpoints;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.AspNetCore;
 

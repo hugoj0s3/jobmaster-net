@@ -3,6 +3,7 @@ using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -70,10 +71,10 @@ public class CancelJobsFromRecurScheduleInactiveOrCanceledRunnerTests
         f.RecurringSchedulesService.Schedules.Add(schedule);
 
         // Add a non-final job that the fake service will return.
-        var pendingJob = new JobRawModel
+        var pendingJob = new JobRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.OnMaster,
+            Status = JobRecordStatus.OnMaster,
             SourceId = schedule.Id,
             NextPlanExecutionAt = DateTime.UtcNow.AddHours(1),
         };

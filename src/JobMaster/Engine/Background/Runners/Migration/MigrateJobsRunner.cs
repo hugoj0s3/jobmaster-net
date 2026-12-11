@@ -3,11 +3,11 @@ using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Background.Runners.Migration;
 
@@ -51,8 +51,8 @@ internal sealed class MigrateJobsRunner : JobMasterRunner
         var criteria = new JobQueryCriteria
         {
             CountLimit = BackgroundAgentWorker.TransferBatchSize,
-            Status = JobMasterJobStatus.OnMaster,
-            SortBy = new SortByCriteria { Property = nameof(JobRawModel.NextPlanExecutionAt), Ascending = true },
+            Status = JobRecordStatus.OnMaster,
+            SortBy = new SortByCriteria { Property = nameof(JobRecord.NextPlanExecutionAt), Ascending = true },
         };
 
         var probe = await masterJobsService.ProbeForAcquireAsync(criteria);
@@ -101,7 +101,7 @@ internal sealed class MigrateJobsRunner : JobMasterRunner
         return OnTickResult.Success(this);
     }
 
-    private async Task MigratePartitionAsync(IMasterJobIntakeService intakeService, IList<JobRawModel> jobs, string targetClusterId)
+    private async Task MigratePartitionAsync(IMasterJobIntakeService intakeService, IList<JobRecord> jobs, string targetClusterId)
     {
         var jobIds = jobs.Select(j => j.Id).ToList();
         var executions = await jobsRepo.QueryJobExecutionsForJobsAsync(jobIds);

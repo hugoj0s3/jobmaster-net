@@ -14,6 +14,7 @@ using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
 using JobMaster.Engine.RecurrenceExpressions;
 using JobMaster.Engine.Scheduling;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests;
 
@@ -41,7 +42,7 @@ public class JobMasterSchedulerTests
             .Returns(new ClusterConfigurationModel(clusterId));
 
         schedulerMock
-            .Setup(x => x.Schedule(It.Is<JobRawModel>(m => m.ClusterId == clusterId)))
+            .Setup(x => x.Schedule(It.Is<JobRecord>(m => m.ClusterId == clusterId)))
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -84,7 +85,7 @@ public class JobMasterSchedulerTests
             .Returns(new ClusterConfigurationModel(clusterId));
 
         schedulerMock
-            .Setup(x => x.ScheduleAsync(It.Is<JobRawModel>(m => m.ClusterId == clusterId)))
+            .Setup(x => x.ScheduleAsync(It.Is<JobRecord>(m => m.ClusterId == clusterId)))
             .ReturnsAsync((BucketModel?)null)
             .Verifiable();
 
@@ -118,7 +119,7 @@ public class JobMasterSchedulerTests
             repositoryTypeId: "repo",
             connectionString: "cnn",
             isDefault: true);
-        clusterCfg.SetDisabledPriorities(new HashSet<JobMasterPriority> { JobMasterPriority.VeryLow });
+        clusterCfg.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.VeryLow });
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
         configServiceMock
@@ -139,7 +140,7 @@ public class JobMasterSchedulerTests
         JobMasterClusterAwareComponentFactories.AddFactory(clusterId, factoryMock.Object);
 
         JobMasterScheduler.Instance
-            .Invoking(s => s.OnceNow<TestJobMasterHandler>(priority: JobMasterPriority.VeryLow))
+            .Invoking(s => s.OnceNow<TestJobMasterHandler>(priority: JobPriority.VeryLow))
             .Should().Throw<InvalidOperationException>()
             .WithMessage("*VeryLow*disabled*");
     }
@@ -156,7 +157,7 @@ public class JobMasterSchedulerTests
             repositoryTypeId: "repo",
             connectionString: "cnn",
             isDefault: true);
-        clusterCfg.SetDisabledPriorities(new HashSet<JobMasterPriority> { JobMasterPriority.Critical });
+        clusterCfg.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.Critical });
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
         configServiceMock
@@ -195,7 +196,7 @@ public class JobMasterSchedulerTests
             repositoryTypeId: "repo",
             connectionString: "cnn",
             isDefault: true);
-        clusterCfg.SetDisabledPriorities(new HashSet<JobMasterPriority> { JobMasterPriority.VeryLow });
+        clusterCfg.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.VeryLow });
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
         configServiceMock
@@ -204,7 +205,7 @@ public class JobMasterSchedulerTests
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         schedulerMock
-            .Setup(x => x.Schedule(It.IsAny<JobRawModel>()))
+            .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -244,10 +245,10 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        JobRawModel? scheduled = null;
+        JobRecord? scheduled = null;
         schedulerMock
-            .Setup(x => x.Schedule(It.IsAny<JobRawModel>()))
-            .Callback<JobRawModel>(m => scheduled = m)
+            .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
+            .Callback<JobRecord>(m => scheduled = m)
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -263,7 +264,7 @@ public class JobMasterSchedulerTests
         ctx.ClusterId.Should().Be(clusterId);
         scheduled.Should().NotBeNull();
         scheduled!.JobDefinitionId.Should().Be("advanced-defid");
-        scheduled.Priority.Should().Be(JobMasterPriority.High);
+        scheduled.Priority.Should().Be(JobRecordPriority.High);
         scheduled.Timeout.Should().Be(TimeSpan.FromSeconds(42));
         scheduled.WorkerLane.Should().Be("advanced-lane");
         schedulerMock.Verify();
@@ -286,10 +287,10 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        JobRawModel? scheduled = null;
+        JobRecord? scheduled = null;
         schedulerMock
-            .Setup(x => x.Schedule(It.IsAny<JobRawModel>()))
-            .Callback<JobRawModel>(m => scheduled = m)
+            .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
+            .Callback<JobRecord>(m => scheduled = m)
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -302,7 +303,7 @@ public class JobMasterSchedulerTests
 
         var config = new JobDefinitionConfig(
             "orders.process",
-            priority: JobMasterPriority.Low,
+            priority: JobPriority.Low,
             timeout: TimeSpan.FromSeconds(10),
             workerLane: "orders");
 
@@ -311,7 +312,7 @@ public class JobMasterSchedulerTests
         ctx.ClusterId.Should().Be(clusterId);
         scheduled.Should().NotBeNull();
         scheduled!.JobDefinitionId.Should().Be("orders.process");
-        scheduled.Priority.Should().Be(JobMasterPriority.Low);
+        scheduled.Priority.Should().Be(JobRecordPriority.Low);
         scheduled.Timeout.Should().Be(TimeSpan.FromSeconds(10));
         scheduled.WorkerLane.Should().Be("orders");
         schedulerMock.Verify();
@@ -336,10 +337,10 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        JobRawModel? scheduled = null;
+        JobRecord? scheduled = null;
         schedulerMock
-            .Setup(x => x.Schedule(It.IsAny<JobRawModel>()))
-            .Callback<JobRawModel>(m => scheduled = m)
+            .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
+            .Callback<JobRecord>(m => scheduled = m)
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -352,13 +353,13 @@ public class JobMasterSchedulerTests
 
         // TestDefinitionAttribute.Config declares Priority = High, Timeout = 42s.
         JobMasterScheduler.Instance.Advanced.OnceNow<TestDefinitionAttribute>(
-            priority: JobMasterPriority.Critical,
+            priority: JobPriority.Critical,
             timeout: TimeSpan.FromSeconds(99),
             clusterId: clusterId);
 
         scheduled.Should().NotBeNull();
         scheduled!.JobDefinitionId.Should().Be("advanced-defid");
-        scheduled.Priority.Should().Be(JobMasterPriority.Critical);
+        scheduled.Priority.Should().Be(JobRecordPriority.Critical);
         scheduled.Timeout.Should().Be(TimeSpan.FromSeconds(99));
     }
 
@@ -379,10 +380,10 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        RecurringScheduleRawModel? scheduled = null;
+        RecurringScheduleRecord? scheduled = null;
         schedulerMock
-            .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRawModel>()))
-            .Callback<RecurringScheduleRawModel>(m => scheduled = m)
+            .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
+            .Callback<RecurringScheduleRecord>(m => scheduled = m)
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -400,7 +401,7 @@ public class JobMasterSchedulerTests
         ctx.ClusterId.Should().Be(clusterId);
         scheduled.Should().NotBeNull();
         scheduled!.JobDefinitionId.Should().Be("advanced-defid");
-        scheduled.Priority.Should().Be(JobMasterPriority.High);
+        scheduled.Priority.Should().Be(JobRecordPriority.High);
         scheduled.Timeout.Should().Be(TimeSpan.FromSeconds(42));
         scheduled.WorkerLane.Should().Be("advanced-lane");
         schedulerMock.Verify();
@@ -423,10 +424,10 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        RecurringScheduleRawModel? scheduled = null;
+        RecurringScheduleRecord? scheduled = null;
         schedulerMock
-            .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRawModel>()))
-            .Callback<RecurringScheduleRawModel>(m => scheduled = m)
+            .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
+            .Callback<RecurringScheduleRecord>(m => scheduled = m)
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -439,7 +440,7 @@ public class JobMasterSchedulerTests
 
         var config = new JobDefinitionConfig(
             "orders.recur",
-            priority: JobMasterPriority.Low,
+            priority: JobPriority.Low,
             timeout: TimeSpan.FromSeconds(15),
             workerLane: "orders");
 
@@ -448,7 +449,7 @@ public class JobMasterSchedulerTests
         ctx.ClusterId.Should().Be(clusterId);
         scheduled.Should().NotBeNull();
         scheduled!.JobDefinitionId.Should().Be("orders.recur");
-        scheduled.Priority.Should().Be(JobMasterPriority.Low);
+        scheduled.Priority.Should().Be(JobRecordPriority.Low);
         scheduled.Timeout.Should().Be(TimeSpan.FromSeconds(15));
         scheduled.WorkerLane.Should().Be("orders");
         schedulerMock.Verify();
@@ -475,10 +476,10 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        RecurringScheduleRawModel? scheduled = null;
+        RecurringScheduleRecord? scheduled = null;
         schedulerMock
-            .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRawModel>()))
-            .Callback<RecurringScheduleRawModel>(m => scheduled = m)
+            .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
+            .Callback<RecurringScheduleRecord>(m => scheduled = m)
             .Returns((BucketModel?)null)
             .Verifiable();
 
@@ -566,7 +567,7 @@ public class JobMasterSchedulerTests
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         RegisterCluster("c-default", isDefault: true);
         var attrCluster = RegisterCluster(ClusterIdAttrHandler.ClusterId, isDefault: false,
-            disabledPriorities: new HashSet<JobMasterPriority> { JobMasterPriority.Medium });
+            disabledPriorities: new HashSet<JobPriority> { JobPriority.Medium });
 
         JobMasterScheduler.Instance
             .Invoking(s => s.OnceNow<ClusterIdAttrHandler>())
@@ -593,7 +594,7 @@ public class JobMasterSchedulerTests
     public void Recurring_WhenHandlerPriorityIsDisabled_Throws_WithoutSaving()
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
-        var cluster = RegisterCluster("c-a", isDefault: true, new HashSet<JobMasterPriority> { JobMasterPriority.Critical });
+        var cluster = RegisterCluster("c-a", isDefault: true, new HashSet<JobPriority> { JobPriority.Critical });
 
         // No explicit priority: each run would resolve the handler's [JobMasterPriority(Critical)].
         JobMasterScheduler.Instance
@@ -608,7 +609,7 @@ public class JobMasterSchedulerTests
     public async Task RecurringAsync_WhenHandlerPriorityIsDisabled_Throws()
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
-        RegisterCluster("c-a", isDefault: true, new HashSet<JobMasterPriority> { JobMasterPriority.Critical });
+        RegisterCluster("c-a", isDefault: true, new HashSet<JobPriority> { JobPriority.Critical });
 
         var act = () => JobMasterScheduler.Instance.RecurringAsync<CriticalPriorityHandler>(new NeverRecursCompiledExpr());
 
@@ -619,18 +620,18 @@ public class JobMasterSchedulerTests
     public void Recurring_WhenHandlerPriorityIsDisabled_ButExplicitPriorityAllowed_Schedules()
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
-        var cluster = RegisterCluster("c-a", isDefault: true, new HashSet<JobMasterPriority> { JobMasterPriority.Critical });
+        var cluster = RegisterCluster("c-a", isDefault: true, new HashSet<JobPriority> { JobPriority.Critical });
 
-        JobMasterScheduler.Instance.Recurring<CriticalPriorityHandler>(new NeverRecursCompiledExpr(), priority: JobMasterPriority.High);
+        JobMasterScheduler.Instance.Recurring<CriticalPriorityHandler>(new NeverRecursCompiledExpr(), priority: JobPriority.High);
 
-        cluster.Recurring.Should().ContainSingle().Which.Priority.Should().Be(JobMasterPriority.High);
+        cluster.Recurring.Should().ContainSingle().Which.Priority.Should().Be(JobRecordPriority.High);
     }
 
     [Fact]
     public void Recurring_WhenHandlerPriorityAllowed_DoesNotStoreIt()
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
-        var cluster = RegisterCluster("c-a", isDefault: true, new HashSet<JobMasterPriority> { JobMasterPriority.VeryLow });
+        var cluster = RegisterCluster("c-a", isDefault: true, new HashSet<JobPriority> { JobPriority.VeryLow });
 
         JobMasterScheduler.Instance.Recurring<CriticalPriorityHandler>(new NeverRecursCompiledExpr());
 
@@ -674,9 +675,9 @@ public class JobMasterSchedulerTests
         RegisterCluster("c-default", isDefault: true);
         var configCluster = RegisterCluster(ClusterIdDefinitionAttribute.ClusterId, isDefault: false);
 
-        JobMasterScheduler.Instance.Advanced.OnceNow<ClusterIdDefinitionAttribute>(priority: JobMasterPriority.Critical);
+        JobMasterScheduler.Instance.Advanced.OnceNow<ClusterIdDefinitionAttribute>(priority: JobPriority.Critical);
 
-        configCluster.Jobs.Should().ContainSingle().Which.Priority.Should().Be(JobMasterPriority.Critical);
+        configCluster.Jobs.Should().ContainSingle().Which.Priority.Should().Be(JobRecordPriority.Critical);
     }
 
     [Fact]
@@ -829,7 +830,7 @@ public class JobMasterSchedulerTests
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var schedulerMock = RegisterMockCluster("c-receipt", isDefault: true);
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRawModel>())).Returns((BucketModel?)null);
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRecord>())).Returns((BucketModel?)null);
 
         var receipt = JobMasterScheduler.Instance.OnceNow<TestJobMasterHandler>();
 
@@ -847,8 +848,8 @@ public class JobMasterSchedulerTests
         var schedulerMock = RegisterMockCluster("c-receipt", isDefault: true);
         var bucket = NewBucket("c-receipt");
         Guid? scheduledId = null;
-        schedulerMock.Setup(x => x.ScheduleAsync(It.IsAny<JobRawModel>()))
-            .Callback<JobRawModel>(m =>
+        schedulerMock.Setup(x => x.ScheduleAsync(It.IsAny<JobRecord>()))
+            .Callback<JobRecord>(m =>
             {
                 m.AssignSavePendingJobToBucket(bucket);
                 scheduledId = m.Id;
@@ -869,7 +870,7 @@ public class JobMasterSchedulerTests
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var schedulerMock = RegisterMockCluster("c-receipt", isDefault: true);
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRawModel>())).Returns((BucketModel?)null);
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>())).Returns((BucketModel?)null);
 
         var receipt = JobMasterScheduler.Instance.Recurring<TestJobMasterHandler>(new NeverRecursCompiledExpr());
 
@@ -883,8 +884,8 @@ public class JobMasterSchedulerTests
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var schedulerMock = RegisterMockCluster("c-receipt", isDefault: true);
         var bucket = NewBucket("c-receipt");
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRawModel>()))
-            .Callback<RecurringScheduleRawModel>(m => m.AssignPendingRecurringScheduleToBucket(bucket))
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
+            .Callback<RecurringScheduleRecord>(m => m.AssignPendingRecurringScheduleToBucket(bucket))
             .Returns(bucket);
 
         var receipt = JobMasterScheduler.Instance.Recurring<TestJobMasterHandler>(new NeverRecursCompiledExpr());
@@ -900,13 +901,13 @@ public class JobMasterSchedulerTests
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var clusterA = RegisterMockCluster("c-a", isDefault: true);
         var clusterB = RegisterMockCluster("c-b", isDefault: false);
-        var sentToA = new List<IList<JobRawModel>>();
-        var sentToB = new List<IList<JobRawModel>>();
-        clusterA.Setup(x => x.ConfirmJobsOnMasterAsync(It.IsAny<IList<JobRawModel>>()))
-            .Callback<IList<JobRawModel>>(sentToA.Add)
+        var sentToA = new List<IList<JobRecord>>();
+        var sentToB = new List<IList<JobRecord>>();
+        clusterA.Setup(x => x.ConfirmJobsOnMasterAsync(It.IsAny<IList<JobRecord>>()))
+            .Callback<IList<JobRecord>>(sentToA.Add)
             .Returns(Task.CompletedTask);
-        clusterB.Setup(x => x.ConfirmJobsOnMasterAsync(It.IsAny<IList<JobRawModel>>()))
-            .Callback<IList<JobRawModel>>(sentToB.Add)
+        clusterB.Setup(x => x.ConfirmJobsOnMasterAsync(It.IsAny<IList<JobRecord>>()))
+            .Callback<IList<JobRecord>>(sentToB.Add)
             .Returns(Task.CompletedTask);
 
         var a1 = NewJobModel("c-a");
@@ -931,9 +932,9 @@ public class JobMasterSchedulerTests
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var cluster = RegisterMockCluster("c-a", isDefault: true);
-        var sent = new List<IList<RecurringScheduleRawModel>>();
-        cluster.Setup(x => x.ConfirmRecurringSchedulesOnMasterAsync(It.IsAny<IList<RecurringScheduleRawModel>>()))
-            .Callback<IList<RecurringScheduleRawModel>>(sent.Add)
+        var sent = new List<IList<RecurringScheduleRecord>>();
+        cluster.Setup(x => x.ConfirmRecurringSchedulesOnMasterAsync(It.IsAny<IList<RecurringScheduleRecord>>()))
+            .Callback<IList<RecurringScheduleRecord>>(sent.Add)
             .Returns(Task.CompletedTask);
 
         var accepted = NewRecurringModel("c-a");
@@ -968,7 +969,7 @@ public class JobMasterSchedulerTests
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var cluster = RegisterMockCluster("c-a", isDefault: true);
         var job = NewJobModel("c-a");
-        cluster.Setup(x => x.ConfirmJobsOnMasterAsync(It.Is<IList<JobRawModel>>(l => l.Count == 1 && l[0] == job)))
+        cluster.Setup(x => x.ConfirmJobsOnMasterAsync(It.Is<IList<JobRecord>>(l => l.Count == 1 && l[0] == job)))
             .Returns(Task.CompletedTask)
             .Verifiable();
 
@@ -1074,30 +1075,30 @@ public class JobMasterSchedulerTests
         AgentConnectionId = new AgentConnectionId(clusterId, "a"),
         AgentWorkerId = "w",
         Status = BucketStatus.Active,
-        Priority = JobMasterPriority.Medium,
+        Priority = JobPriority.Medium,
     };
 
-    private static JobRawModel NewJobModel(string clusterId) => new(clusterId)
+    private static JobRecord NewJobModel(string clusterId) => new(clusterId)
     {
         Id = Guid.NewGuid(),
         JobDefinitionId = "def",
-        TriggerSourceType = JobMasterTriggerSourceType.Once,
-        Priority = JobMasterPriority.Medium,
+        TriggerSourceType = JobRecordTriggerSourceType.Once,
+        Priority = JobRecordPriority.Medium,
         ScheduledAt = DateTime.UtcNow,
         NextPlanExecutionAt = DateTime.UtcNow,
-        Status = JobMasterJobStatus.PendingSave,
+        Status = JobRecordStatus.PendingSave,
         Timeout = TimeSpan.FromSeconds(5),
         MsgData = "{}",
         CreatedAt = DateTime.UtcNow,
     };
 
-    private static RecurringScheduleRawModel NewRecurringModel(string clusterId) => new(clusterId)
+    private static RecurringScheduleRecord NewRecurringModel(string clusterId) => new(clusterId)
     {
         Id = Guid.NewGuid(),
         JobDefinitionId = "def",
         MsgData = "{}",
         CreatedAt = DateTime.UtcNow,
-        Priority = JobMasterPriority.Medium,
+        Priority = JobRecordPriority.Medium,
     };
 
     [JobMasterClusterId("C-ATTR")]
@@ -1108,11 +1109,11 @@ public class JobMasterSchedulerTests
 
     private sealed class ScheduledCapture
     {
-        public List<JobRawModel> Jobs { get; } = new();
-        public List<RecurringScheduleRawModel> Recurring { get; } = new();
+        public List<JobRecord> Jobs { get; } = new();
+        public List<RecurringScheduleRecord> Recurring { get; } = new();
     }
 
-    private static ScheduledCapture RegisterCluster(string clusterId, bool isDefault, ISet<JobMasterPriority>? disabledPriorities = null)
+    private static ScheduledCapture RegisterCluster(string clusterId, bool isDefault, ISet<JobPriority>? disabledPriorities = null)
     {
         var clusterCfg = JobMasterClusterConnectionConfig.Create(clusterId, "repo", "cnn", isDefault);
         if (disabledPriorities != null)
@@ -1126,12 +1127,12 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRawModel>())).Callback<JobRawModel>(capture.Jobs.Add).Returns((BucketModel?)null);
-        schedulerMock.Setup(x => x.ScheduleAsync(It.IsAny<JobRawModel>()))
-            .Callback<JobRawModel>(capture.Jobs.Add)
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRecord>())).Callback<JobRecord>(capture.Jobs.Add).Returns((BucketModel?)null);
+        schedulerMock.Setup(x => x.ScheduleAsync(It.IsAny<JobRecord>()))
+            .Callback<JobRecord>(capture.Jobs.Add)
             .ReturnsAsync((BucketModel?)null);
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRawModel>()))
-            .Callback<RecurringScheduleRawModel>(capture.Recurring.Add).Returns((BucketModel?)null);
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
+            .Callback<RecurringScheduleRecord>(capture.Recurring.Add).Returns((BucketModel?)null);
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
         factoryMock.SetupGet(x => x.ClusterId).Returns(clusterId);
@@ -1165,7 +1166,7 @@ public class JobMasterSchedulerTests
     {
         public static JobDefinitionConfig Config { get; } = new JobDefinitionConfig(
             "advanced-defid",
-            priority: JobMasterPriority.High,
+            priority: JobPriority.High,
             timeout: TimeSpan.FromSeconds(42),
             workerLane: "advanced-lane");
     }
@@ -1175,7 +1176,7 @@ public class JobMasterSchedulerTests
         public Task HandleAsync(JobContext job) => Task.CompletedTask;
     }
 
-    [JobMasterPriority(JobMasterPriority.Critical)]
+    [JobMasterPriority(JobPriority.Critical)]
     private sealed class CriticalPriorityHandler : IJobMasterHandler
     {
         public Task HandleAsync(JobContext job) => Task.CompletedTask;

@@ -133,7 +133,7 @@ export interface paths {
             parameters: {
                 query?: {
                     AgentConnectionId?: string;
-                    Priority?: components["schemas"]["JobMasterPriority"];
+                    Priority?: components["schemas"]["JobPriority"];
                     Status?: components["schemas"]["BucketStatus"];
                     AgentWorkerId?: string;
                     WorkerLane?: string;
@@ -180,7 +180,7 @@ export interface paths {
             parameters: {
                 query?: {
                     AgentConnectionId?: string;
-                    Priority?: components["schemas"]["JobMasterPriority"];
+                    Priority?: components["schemas"]["JobPriority"];
                     Status?: components["schemas"]["BucketStatus"];
                     AgentWorkerId?: string;
                     WorkerLane?: string;
@@ -485,15 +485,15 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    Status?: components["schemas"]["JobMasterJobStatus"];
-                    Statuses?: components["schemas"]["JobMasterJobStatus"][];
-                    Priority?: components["schemas"]["JobMasterPriority"];
+                    Status?: components["schemas"]["JobStatus"];
+                    Statuses?: components["schemas"]["JobStatus"][];
+                    Priority?: components["schemas"]["JobPriority"];
                     NextPlanExecutionAtTo?: string;
                     NextPlanExecutionAtFrom?: string;
                     ScheduledFrom?: string;
                     ScheduledTo?: string;
                     ProcessDeadlineTo?: string;
-                    TriggerSourceTypes?: components["schemas"]["JobMasterTriggerSourceType"][];
+                    TriggerSourceTypes?: components["schemas"]["JobTriggerSourceType"][];
                     SourceIds?: string[];
                     SourceId?: string;
                     JobDefinitionId?: string;
@@ -543,15 +543,15 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    Status?: components["schemas"]["JobMasterJobStatus"];
-                    Statuses?: components["schemas"]["JobMasterJobStatus"][];
-                    Priority?: components["schemas"]["JobMasterPriority"];
+                    Status?: components["schemas"]["JobStatus"];
+                    Statuses?: components["schemas"]["JobStatus"][];
+                    Priority?: components["schemas"]["JobPriority"];
                     NextPlanExecutionAtTo?: string;
                     NextPlanExecutionAtFrom?: string;
                     ScheduledFrom?: string;
                     ScheduledTo?: string;
                     ProcessDeadlineTo?: string;
-                    TriggerSourceTypes?: components["schemas"]["JobMasterTriggerSourceType"][];
+                    TriggerSourceTypes?: components["schemas"]["JobTriggerSourceType"][];
                     SourceIds?: string[];
                     SourceId?: string;
                     JobDefinitionId?: string;
@@ -1153,7 +1153,7 @@ export interface components {
             hostId?: string | null;
             hostDisplayName?: string | null;
             repositoryTypeId?: string | null;
-            priority?: components["schemas"]["JobMasterPriority"];
+            priority?: components["schemas"]["JobPriority"];
             status?: components["schemas"]["BucketStatus"];
             /** Format: date-time */
             createdAt?: string;
@@ -1216,14 +1216,14 @@ export interface components {
             clusterId?: string | null;
             id?: string | null;
             jobDefinitionId?: string | null;
-            triggerSourceType?: components["schemas"]["JobMasterTriggerSourceType"];
+            triggerSourceType?: components["schemas"]["JobTriggerSourceType"];
             bucketId?: string | null;
             agentConnectionId?: string | null;
             agentConnectionName?: string | null;
             agentWorkerId?: string | null;
             hostId?: string | null;
             hostDisplayName?: string | null;
-            priority?: components["schemas"]["JobMasterPriority"];
+            priority?: components["schemas"]["JobPriority"];
             /** Format: date-time */
             scheduledAt?: string;
             /** Format: date-time */
@@ -1234,7 +1234,7 @@ export interface components {
             metadata?: {
                 [key: string]: unknown;
             } | null;
-            status?: components["schemas"]["JobMasterJobStatus"];
+            status?: components["schemas"]["JobStatus"];
             /** Format: int32 */
             numberOfFailures?: number;
             /** Format: date-span */
@@ -1285,7 +1285,7 @@ export interface components {
             metadata?: {
                 [key: string]: unknown;
             } | null;
-            priority?: components["schemas"]["JobMasterPriority"];
+            priority?: components["schemas"]["JobPriority"];
             /** Format: int32 */
             maxNumberOfRetries?: number | null;
             /** Format: date-span */
@@ -1330,17 +1330,17 @@ export interface components {
          * Format: int32
          * @enum {integer}
          */
-        JobMasterJobStatus: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+        JobStatus: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
         /**
          * Format: int32
          * @enum {integer}
          */
-        JobMasterPriority: 1 | 2 | 3 | 4 | 5;
+        JobPriority: 1 | 2 | 3 | 4 | 5;
         /**
          * Format: int32
          * @enum {integer}
          */
-        JobMasterTriggerSourceType: 1 | 2 | 3;
+        JobTriggerSourceType: 1 | 2 | 3;
         /**
          * Format: int32
          * @enum {integer}

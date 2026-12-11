@@ -1,4 +1,5 @@
 using JobMaster.Engine.Abstractions.Models.Jobs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Background;
 
@@ -12,12 +13,12 @@ internal interface IJobsExecutionEngine
     /// Holds jobs that have been admitted for onboarding and are waiting for their
     /// departure time before moving to the task queue.
     /// </summary>
-    IOnBoardingControl<JobRawModel> OnBoardingControl { get; }
+    IOnBoardingControl<JobRecord> OnBoardingControl { get; }
 
     /// <summary>
     /// Manages the pool of concurrently running and waiting-to-run job tasks for this bucket.
     /// </summary>
-    ITaskQueueControl<JobRawModel> TaskQueueControl { get; }
+    ITaskQueueControl<JobRecord> TaskQueueControl { get; }
 
     /// <summary>The identifier of the bucket this engine is bound to.</summary>
     string BucketId { get; }
@@ -44,12 +45,12 @@ internal interface IJobsExecutionEngine
     /// When <see langword="true"/>, bypasses the capacity check and stages the job regardless
     /// of current buffer fullness. Used during rebalancing to avoid dropping jobs.
     /// </param>
-    Task<OnBoardingResult> TryOnBoardingJobAsync(JobRawModel payload, bool forceIfNoCapacity = false);
+    Task<OnBoardingResult> TryOnBoardingJobAsync(JobRecord payload, bool forceIfNoCapacity = false);
 
     /// <summary>
     /// Stop entry point. Collects all jobs still held in the onboarding buffer,
     /// the task waiting queue, and the staging list, marks them as
-    /// <see cref="JobMasterJobStatus.OnMaster"/>, and bulk-updates the master so they can be
+    /// <see cref="JobStatus.OnMaster"/>, and bulk-updates the master so they can be
     /// recovered by the next available bucket. Errors during bulk update are logged but not
     /// rethrown so the caller's shutdown sequence is never blocked.
     /// </summary>

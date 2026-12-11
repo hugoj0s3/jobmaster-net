@@ -1,6 +1,8 @@
 using JobMaster.Api.Endpoints;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Sdk.Models;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Api.Models;
 
@@ -50,7 +52,7 @@ public class ApiRecurringScheduleQueryCriteria
 
         return new RecurringScheduleQueryCriteria
         {
-            Status = Status,
+            Status = Status?.ToRecord(),
             StartAfterTo = StartAfterTo,
             StartAfterFrom = StartAfterFrom,
             EndBeforeTo = EndBeforeTo,
@@ -58,7 +60,7 @@ public class ApiRecurringScheduleQueryCriteria
             CoverageUntil = CoverageUntil,
             IsJobCancellationPending = IsJobCancellationPending,
             CanceledOrInactive = CanceledOrInactive,
-            RecurringScheduleType = RecurringScheduleType,
+            RecurringScheduleType = RecurringScheduleType?.ToRecord(),
             JobDefinitionId = JobDefinitionId,
             ProfileId = ProfileId,
             WorkerLane = WorkerLane,

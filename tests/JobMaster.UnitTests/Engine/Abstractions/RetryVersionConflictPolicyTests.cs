@@ -1,5 +1,6 @@
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Exceptions;
+using JobMaster.Sdk;
 
 namespace JobMaster.UnitTests.Engine.Abstractions;
 
@@ -33,7 +34,7 @@ public sealed class RetryVersionConflictPolicyTests
             throw Conflict();
         });
 
-        await act.Should().ThrowAsync<JobMasterVersionConflictException>();
+        await act.Should().ThrowAsync<StorageVersionConflictException>();
         runs.Should().Be(4, "the first run plus 3 retries");
     }
 
@@ -66,5 +67,5 @@ public sealed class RetryVersionConflictPolicyTests
         result.Should().Be(2);
     }
 
-    private static JobMasterVersionConflictException Conflict() => new(Guid.NewGuid(), "Job", "v1");
+    private static StorageVersionConflictException Conflict() => new(Guid.NewGuid(), "Job", "v1");
 }

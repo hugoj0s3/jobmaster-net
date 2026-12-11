@@ -4,6 +4,7 @@ using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Utils;
 using Xunit;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.IntegrationTests.RepoConformance.GenericRecords;
 
@@ -60,7 +61,7 @@ public abstract class RepositoryGenericRecordsConformanceTests<TFixture>
             RetryInterceptor = "MyApp.Billing.BillingRetryInterceptor",
         };
         var entryId = "retry-settings-" + JobMasterRandomUtil.NewGuid4().ToString("N");
-        var entry = GenericRecordEntry.Create(Fixture.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, entryId, model);
+        var entry = GenericRecordEntries.Create(Fixture.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, entryId, model);
 
         await Fixture.MasterGenericRecords.UpsertAsync(entry);
 
@@ -538,7 +539,7 @@ public abstract class RepositoryGenericRecordsConformanceTests<TFixture>
 
     internal GenericRecordEntry NewEntry(string groupId, string entryId)
     {
-        return GenericRecordEntry.FromWritableMetadata(
+        return GenericRecordEntries.FromWritableMetadata(
             Fixture.ClusterId,
             groupId,
             entryId,

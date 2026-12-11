@@ -43,4 +43,10 @@
         <PackageReference Include="JobMaster.SqlBase" Version="$(JobMasterPackageVersion)" />
     </ItemGroup>
 
+    <ItemGroup Condition="'$(UseProjectRefs)' == 'true'">
+        <ProjectReference Include="..\..\JobMaster.Sdk\JobMaster.Sdk.csproj" PrivateAssets="compile" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(UseProjectRefs)' != 'true'">
+        <PackageReference Include="JobMaster.Sdk" Version="$(JobMasterPackageVersion)" PrivateAssets="compile" />
+    </ItemGroup>
 </Project>

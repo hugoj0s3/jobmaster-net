@@ -40,10 +40,10 @@ public class JobUtilTests
     }
 
     [Fact]
-    public void GetJobMasterPriority_WhenJobDefinitionConfigAttributePresent_UsesConfigOverIndividualAttribute()
+    public void GetJobPriority_WhenJobDefinitionConfigAttributePresent_UsesConfigOverIndividualAttribute()
     {
-        JobUtil.GetJobMasterPriority(typeof(MasterHandlerWithConfigAndIndividualAttributes), priority: null)
-            .Should().Be(JobMasterPriority.Critical);
+        JobUtil.GetJobPriority(typeof(MasterHandlerWithConfigAndIndividualAttributes), priority: null)
+            .Should().Be(JobPriority.Critical);
     }
 
     [Fact]
@@ -155,24 +155,24 @@ public class JobUtilTests
     }
 
     [Fact]
-    public void GetJobMasterPriority_WhenExplicitProvided_UsesProvided()
+    public void GetJobPriority_WhenExplicitProvided_UsesProvided()
     {
-        JobUtil.GetJobMasterPriority(typeof(MasterHandlerWithPriority), JobMasterPriority.High)
-            .Should().Be(JobMasterPriority.High);
+        JobUtil.GetJobPriority(typeof(MasterHandlerWithPriority), JobPriority.High)
+            .Should().Be(JobPriority.High);
     }
 
     [Fact]
-    public void GetJobMasterPriority_WhenAttributePresent_UsesAttribute()
+    public void GetJobPriority_WhenAttributePresent_UsesAttribute()
     {
-        JobUtil.GetJobMasterPriority(typeof(MasterHandlerWithPriority), priority: null)
-            .Should().Be(JobMasterPriority.Low);
+        JobUtil.GetJobPriority(typeof(MasterHandlerWithPriority), priority: null)
+            .Should().Be(JobPriority.Low);
     }
 
     [Fact]
-    public void GetJobMasterPriority_WhenNoAttributeAndNoOverride_UsesMedium()
+    public void GetJobPriority_WhenNoAttributeAndNoOverride_UsesMedium()
     {
-        JobUtil.GetJobMasterPriority(typeof(MasterHandlerNoAttributes), priority: null)
-            .Should().Be(JobMasterPriority.Medium);
+        JobUtil.GetJobPriority(typeof(MasterHandlerNoAttributes), priority: null)
+            .Should().Be(JobPriority.Medium);
     }
 
     // Classic attributes are inherited from a base class (like JobDefinitionConfigAttribute); a derived class's own
@@ -184,7 +184,7 @@ public class JobUtilTests
         var t = typeof(DerivedHandlerInheritingAll);
 
         JobUtil.GetClusterId(t, clusterId: null).Should().Be("base-cluster");
-        JobUtil.GetJobMasterPriority(t, priority: null).Should().Be(JobMasterPriority.High);
+        JobUtil.GetJobPriority(t, priority: null).Should().Be(JobPriority.High);
         JobUtil.GetWorkerLane(t, workerLane: null).Should().Be("base-lane");
         JobUtil.GetTimeout(t, timeout: null, masterConfig: null).Should().Be(TimeSpan.FromSeconds(17));
         JobUtil.GetMaxNumberOfRetries(t, maxNumberOfRetries: null, masterConfig: null).Should().Be(4);
@@ -196,7 +196,7 @@ public class JobUtilTests
         var t = typeof(DerivedHandlerOverriding);
 
         JobUtil.GetClusterId(t, clusterId: null).Should().Be("derived-cluster");
-        JobUtil.GetJobMasterPriority(t, priority: null).Should().Be(JobMasterPriority.Low);
+        JobUtil.GetJobPriority(t, priority: null).Should().Be(JobPriority.Low);
         JobUtil.GetWorkerLane(t, workerLane: null).Should().Be("base-lane");
     }
 
@@ -238,7 +238,7 @@ public class JobUtilTests
     }
 
     [JobMasterClusterId("base-cluster")]
-    [JobMasterPriority(JobMasterPriority.High)]
+    [JobMasterPriority(JobPriority.High)]
     [JobMasterWorkerLane("base-lane")]
     [JobMasterTimeout(17)]
     [JobMasterMaxNumberOfRetries(4)]
@@ -252,7 +252,7 @@ public class JobUtilTests
     private sealed class DerivedHandlerInheritingAll : BaseHandlerWithAttributes;
 
     [JobMasterClusterId("derived-cluster")]
-    [JobMasterPriority(JobMasterPriority.Low)]
+    [JobMasterPriority(JobPriority.Low)]
     [JobMasterMetadata("base-key", "derived-value")]
     [JobMasterMetadata("derived-only", "x")]
     private sealed class DerivedHandlerOverriding : BaseHandlerWithAttributes;
@@ -296,7 +296,7 @@ public class JobUtilTests
         public Task HandleAsync(JobContext job) => Task.CompletedTask;
     }
 
-    [JobMasterPriority(JobMasterPriority.Low)]
+    [JobMasterPriority(JobPriority.Low)]
     private class MasterHandlerWithPriority : IJobMasterHandler
     {
         public Task HandleAsync(JobContext job) => Task.CompletedTask;
@@ -311,7 +311,7 @@ public class JobUtilTests
     {
         public static JobDefinitionConfig Config { get; } = new JobDefinitionConfig(
             "config-defid",
-            priority: JobMasterPriority.Critical,
+            priority: JobPriority.Critical,
             timeout: TimeSpan.FromSeconds(21),
             maxNumberOfRetries: 6,
             workerLane: "config-lane",
@@ -323,7 +323,7 @@ public class JobUtilTests
     [JobMasterWorkerLane("individual-lane")]
     [JobMasterClusterId("individual-cluster")]
     [JobMasterMaxNumberOfRetries(9)]
-    [JobMasterPriority(JobMasterPriority.Low)]
+    [JobMasterPriority(JobPriority.Low)]
     private class MasterHandlerWithConfigAndIndividualAttributes : IJobMasterHandler
     {
         public Task HandleAsync(JobContext job) => Task.CompletedTask;

@@ -2,6 +2,7 @@ using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Services.Agent;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 
@@ -21,6 +22,6 @@ internal sealed class StandardBucketJobsOnboardingSource : IJobsOnboardingSource
         this.bucketId = bucketId;
     }
 
-    public Task<IList<JobRawModel>> PullAsync(int count, DateTime? scheduledAt)
+    public Task<IList<JobRecord>> PullAsync(int count, DateTime? scheduledAt)
         => dispatcher.PullForProcessingAsync(agentConnectionId, bucketId, count, scheduledAt);
 }

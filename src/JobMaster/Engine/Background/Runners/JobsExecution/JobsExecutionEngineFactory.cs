@@ -11,7 +11,7 @@ internal class JobsExecutionEngineFactory : IJobsExecutionEngineFactory
     public IJobsExecutionEngine GetOrCreate(
         IJobMasterBackgroundAgentWorker backgroundAgentWorker,
         StopControl runnerStopControl,
-        JobMasterPriority priority, 
+        JobPriority priority, 
         string bucketId)
     {
         var key = GetKey(priority, bucketId);
@@ -24,7 +24,7 @@ internal class JobsExecutionEngineFactory : IJobsExecutionEngineFactory
         return engines.TryGetValue(bucketId, out var engine) ? engine : null;
     }
     
-    private static string GetKey(JobMasterPriority priority, string bucketId)
+    private static string GetKey(JobPriority priority, string bucketId)
     {
         return $"{bucketId}";
     }

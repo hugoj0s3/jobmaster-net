@@ -2,23 +2,24 @@ using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Background;
 
 internal interface IWorkerClusterOperations : IJobMasterClusterAwareService
 {
-    Task BulkDispatchJobsToBucketAsync(IJobMasterBackgroundAgentWorker backgroundAgentWorker, BucketModel bucket, IList<JobRawModel> jobs);
+    Task BulkDispatchJobsToBucketAsync(IJobMasterBackgroundAgentWorker backgroundAgentWorker, BucketModel bucket, IList<JobRecord> jobs);
     void MarkAsHeldOnMaster(Guid jobId);
     void CancelJob(Guid jobId);
-    void Upsert(JobRawModel jobRawModel);
-    Task UpsertAsync(JobRawModel jobRawModel);
+    void Upsert(JobRecord jobRawModel);
+    Task UpsertAsync(JobRecord jobRawModel);
     
-    void Update(JobRawModel jobRawModel, JobExecution? jobExecution = null, OperationThrottler? throttler = null);
-    Task UpdateAsync(JobRawModel jobRawModel, JobExecution? jobExecution = null, OperationThrottler? throttler = null);
+    void Update(JobRecord jobRawModel, JobExecutionRecord? jobExecution = null, OperationThrottler? throttler = null);
+    Task UpdateAsync(JobRecord jobRawModel, JobExecutionRecord? jobExecution = null, OperationThrottler? throttler = null);
     
-    Task AddJobExecutionAsync(JobExecution jobExecution);
+    Task AddJobExecutionAsync(JobExecutionRecord jobExecution);
     
-    void Upsert(RecurringScheduleRawModel recurringScheduleRawModel);
+    void Upsert(RecurringScheduleRecord recurringScheduleRawModel);
     Task MarkBucketAsLostAsync(BucketModel bucket);
     Task MarkBucketAsLostAsync(string bucketId);
     Task MarkBucketAsLostIfNotDrainingAsync(string bucketId);
@@ -32,7 +33,7 @@ internal interface IWorkerClusterOperations : IJobMasterClusterAwareService
     Task<T> ExecWithRetryAsync<T>(Func<IWorkerClusterOperations, Task<T>> func, int maxRetries = 5, int millisecondsToDelay = 200);
 
     Task BulkUpdateAsync(BulkJobUpdateRequest request);
-    Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs);
+    Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs);
 
-    Task AddAsync(JobRawModel job);
+    Task AddAsync(JobRecord job);
 }

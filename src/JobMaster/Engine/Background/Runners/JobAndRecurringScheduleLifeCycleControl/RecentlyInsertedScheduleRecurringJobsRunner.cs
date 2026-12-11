@@ -2,12 +2,12 @@
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.ScanPlans;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 
@@ -66,7 +66,7 @@ internal class RecentlyInsertedScheduleRecurringJobsRunner : JobMasterRunner
             return OnTickResult.Locked(TimeSpan.FromSeconds(1));
         }
 
-        IList<RecurringScheduleRawModel> recurringSchedules;
+        IList<RecurringScheduleRecord> recurringSchedules;
         try
         {
             recurringSchedules = await masterRecurringSchedulesService.AcquireAndFetchByIdsAsync(

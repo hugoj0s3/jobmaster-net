@@ -1,4 +1,4 @@
-using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.RavenDB.Master;
 

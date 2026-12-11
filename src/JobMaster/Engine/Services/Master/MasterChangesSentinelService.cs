@@ -4,9 +4,10 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -81,7 +82,7 @@ internal class MasterChangesSentinelService : JobMasterClusterAwareComponent, IM
             LastUpdate = lastUpdate,
         };
         
-        repository.Upsert(GenericRecordEntry.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Sentinel, sentinelKey, entity, expiresAt: DateTime.UtcNow.AddDays(5)));
+        repository.Upsert(GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Sentinel, sentinelKey, entity, expiresAt: DateTime.UtcNow.AddDays(5)));
     }
     
     private class SentinelRecord : JobMasterBaseModel {

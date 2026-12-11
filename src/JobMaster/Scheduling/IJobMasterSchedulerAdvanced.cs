@@ -28,7 +28,7 @@ public interface IJobMasterSchedulerAdvanced
     /// </typeparam>
     /// <param name="msgData">Optional payload passed to the handler.</param>
     /// <param name="clusterId">Target cluster ID. Falls back to <c>TDefinition</c>'s config, then the default cluster.</param>
-    /// <param name="priority">Execution priority. Falls back to <c>TDefinition</c>'s config, then <see cref="JobMasterPriority.Medium"/>.</param>
+    /// <param name="priority">Execution priority. Falls back to <c>TDefinition</c>'s config, then <see cref="JobPriority.Medium"/>.</param>
     /// <param name="workerLane">Routes the job to a dedicated worker lane. Falls back to <c>TDefinition</c>'s config, then null (default lane).</param>
     /// <param name="timeout">Maximum execution time. Falls back to <c>TDefinition</c>'s config, then the cluster default.</param>
     /// <param name="maxNumberOfRetries">Max retries on failure. Falls back to <c>TDefinition</c>'s config, then the cluster default.</param>
@@ -36,7 +36,7 @@ public interface IJobMasterSchedulerAdvanced
     JobScheduleReceipt OnceNow<TDefinition>(
         IWritableMessageData? msgData = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -55,7 +55,7 @@ public interface IJobMasterSchedulerAdvanced
     Task<JobScheduleReceipt> OnceNowAsync<TDefinition>(
         IWritableMessageData? msgData = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -76,7 +76,7 @@ public interface IJobMasterSchedulerAdvanced
         DateTime dateTime,
         IWritableMessageData? msgData = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -96,7 +96,7 @@ public interface IJobMasterSchedulerAdvanced
         DateTime dateTime,
         IWritableMessageData? msgData = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -118,7 +118,7 @@ public interface IJobMasterSchedulerAdvanced
         TimeSpan after,
         IWritableMessageData? msgData = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -138,7 +138,7 @@ public interface IJobMasterSchedulerAdvanced
         TimeSpan after,
         IWritableMessageData? msgData = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -164,7 +164,7 @@ public interface IJobMasterSchedulerAdvanced
     /// <param name="expression">Compiled recurrence expression controlling the firing cadence.</param>
     /// <param name="data">Optional payload passed to the handler on each firing.</param>
     /// <param name="clusterId">Target cluster ID. Falls back to <c>TDefinition</c>'s config, then the default cluster.</param>
-    /// <param name="priority">Execution priority for each fired job. Falls back to <c>TDefinition</c>'s config, then <see cref="JobMasterPriority.Medium"/>.</param>
+    /// <param name="priority">Execution priority for each fired job. Falls back to <c>TDefinition</c>'s config, then <see cref="JobPriority.Medium"/>.</param>
     /// <param name="workerLane">Routes fired jobs to a dedicated worker lane. Falls back to <c>TDefinition</c>'s config, then null (default lane).</param>
     /// <param name="timeout">Maximum execution time per fired job. Falls back to <c>TDefinition</c>'s config, then the cluster default.</param>
     /// <param name="maxNumberOfRetries">Max retries per fired job. Falls back to <c>TDefinition</c>'s config, then the cluster default.</param>
@@ -175,7 +175,7 @@ public interface IJobMasterSchedulerAdvanced
         IRecurrenceCompiledExpr expression,
         IWritableMessageData? data = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -202,12 +202,12 @@ public interface IJobMasterSchedulerAdvanced
         DateTime? startAfter = null,
         DateTime? endBefore = null);
 
-    /// <summary>Async version of <see cref="Recurring{TDefinition}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobMasterPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.</summary>
+    /// <summary>Async version of <see cref="Recurring{TDefinition}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.</summary>
     Task<RecurringScheduleReceipt> RecurringAsync<TDefinition>(
         IRecurrenceCompiledExpr expression,
         IWritableMessageData? data = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -232,13 +232,13 @@ public interface IJobMasterSchedulerAdvanced
     /// </summary>
     /// <param name="expressionTypeId">The ID of the recurrence expression compiler to use.</param>
     /// <param name="expression">The raw recurrence expression string interpreted by the compiler.</param>
-    /// <inheritdoc cref="Recurring{TDefinition}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobMasterPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)" select="param[@name!='expressionTypeId' and @name!='expression']"/>
+    /// <inheritdoc cref="Recurring{TDefinition}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)" select="param[@name!='expressionTypeId' and @name!='expression']"/>
     RecurringScheduleReceipt Recurring<TDefinition>(
         string expressionTypeId,
         string expression,
         IWritableMessageData? data = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -263,13 +263,13 @@ public interface IJobMasterSchedulerAdvanced
         DateTime? startAfter = null,
         DateTime? endBefore = null);
 
-    /// <summary>Async version of <see cref="Recurring{TDefinition}(string, string, IWritableMessageData, string, JobMasterPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.</summary>
+    /// <summary>Async version of <see cref="Recurring{TDefinition}(string, string, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.</summary>
     Task<RecurringScheduleReceipt> RecurringAsync<TDefinition>(
         string expressionTypeId,
         string expression,
         IWritableMessageData? data = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,

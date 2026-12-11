@@ -13,12 +13,12 @@ using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -103,7 +103,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
     public async Task<BucketModel> CreateAsync(
         AgentConnectionId agentConnectionId,
         string workerId,
-        JobMasterPriority priority,
+        JobPriority priority,
         BucketType type = BucketType.Standard)
     {
         var worker = await this.masterAgentWorkersService.GetWorkerAsync(workerId);
@@ -124,7 +124,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(bucketModel.Id));
 
-        var genericRecord = GenericRecordEntry.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Bucket, bucketModel.Id, bucketModel);
+        var genericRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Bucket, bucketModel.Id, bucketModel);
         await masterGenericRecordRepository.InsertAsync(genericRecord);
         await this.masterAgentsDispatcherService.CreateBucketAsync(agentConnectionId, bucketModel.Id);
 
@@ -140,7 +140,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(model.Id));
 
-        var genericRecord = GenericRecordEntry.Create(
+        var genericRecord = GenericRecordEntries.Create(
             ClusterConnConfig.ClusterId,
             MasterGenericRecordGroupIds.Bucket,
             model.Id,
@@ -158,7 +158,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(model.Id));
 
-        var genericRecord = GenericRecordEntry.Create(
+        var genericRecord = GenericRecordEntries.Create(
             ClusterConnConfig.ClusterId,
             MasterGenericRecordGroupIds.Bucket,
             model.Id,
@@ -166,12 +166,12 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         await masterGenericRecordRepository.UpsertAsync(genericRecord);
     }
 
-    public BucketModel? SelectBucket(TimeSpan? allowedDiscrepancy, JobMasterPriority? jobPriority = null, string? workerLane = null)
+    public BucketModel? SelectBucket(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
     {
         return SelectBucketForJob(allowedDiscrepancy, jobPriority, workerLane);
     }
 
-    public Task<BucketModel?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobMasterPriority? jobPriority = null, string? workerLane = null)
+    public Task<BucketModel?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
     {
         return Task.FromResult(SelectBucketForJob(allowedDiscrepancy, jobPriority, workerLane));
     }
@@ -244,7 +244,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         return masterGenericRecordRepository.Count(MasterGenericRecordGroupIds.Bucket, ToGenericRecordQueryCriteria(criteria));
     }
 
-    private BucketModel? SelectBucketForJob(TimeSpan? allowedDiscrepancy, JobMasterPriority? jobPriority = null, string? workerLane = null)
+    private BucketModel? SelectBucketForJob(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
     {
         var allBuckets = GetAllBucketsFromCache(allowedDiscrepancy ?? JobMasterConstants.BucketFastAllowDiscrepancy);
 
@@ -307,7 +307,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
 
     private IList<BucketModel> FilterApplicableBuckets(
         IList<BucketModel> availableBuckets,
-        JobMasterPriority? jobPriority,
+        JobPriority? jobPriority,
         string? workerLane)
     {
         return availableBuckets
@@ -323,7 +323,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         AgentConnectionId agentConnectionId,
         HostId hostId,
         string workerId,
-        JobMasterPriority priority,
+        JobPriority priority,
         string workerName,
         string? workerLane,
         string repositoryTypeId,

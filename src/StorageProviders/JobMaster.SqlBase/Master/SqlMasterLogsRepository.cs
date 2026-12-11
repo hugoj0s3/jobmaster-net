@@ -2,14 +2,15 @@ using System.Data;
 using System.Text;
 using Dapper;
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk;
 
 namespace JobMaster.SqlBase.Master;
 
@@ -36,7 +37,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         return $"{prefix}log";
     }
 
-    public async Task BulkInsertAsync(IList<LogItem> items)
+    public async Task BulkInsertAsync(IList<LogRecord> items)
     {
         if (items.Count == 0) return;
 
@@ -62,7 +63,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    public async Task<List<LogItem>> QueryAsync(LogItemQueryCriteria criteria)
+    public async Task<List<LogRecord>> QueryAsync(LogQueryCriteria criteria)
     {
         var t = TableName();
         var (whereSql, args) = BuildWhere(criteria);
@@ -73,7 +74,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         return rows.Select(ToLogItem).ToList();
     }
 
-    public async Task<int> CountAsync(LogItemQueryCriteria criteria)
+    public async Task<int> CountAsync(LogQueryCriteria criteria)
     {
         var t = TableName();
         var (whereSql, args) = BuildWhere(criteria);
@@ -83,7 +84,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         return await conn.ExecuteScalarAsync<int>(sqlText, args);
     }
 
-    public async Task<LogItem?> GetAsync(Guid id)
+    public async Task<LogRecord?> GetAsync(Guid id)
     {
         var t = TableName();
         var sqlText = $"SELECT * FROM {t} WHERE cluster_id = @ClusterId AND id = @Id";
@@ -138,13 +139,13 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    public async Task<IList<LogItem>> QueryForReferenceIdsAsync(JobMasterLogCategory category, IList<string> referenceIds)
+    public async Task<IList<LogRecord>> QueryForReferenceIdsAsync(JobMasterLogCategory category, IList<string> referenceIds)
     {
-        if (referenceIds.Count == 0) return new List<LogItem>();
+        if (referenceIds.Count == 0) return new List<LogRecord>();
 
         var t = TableName();
         var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
-        var results = new List<LogItem>();
+        var results = new List<LogRecord>();
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         foreach (var idsPartition in referenceIds.Partition(maxBatch).ToList())
@@ -192,7 +193,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         }
     }
 
-    private (StringBuilder sb, DynamicParameters dynParams) BuildBulkInsertSql(string t, IList<LogItem> items, int offset, int count)
+    private (StringBuilder sb, DynamicParameters dynParams) BuildBulkInsertSql(string t, IList<LogRecord> items, int offset, int count)
     {
         const string cols = "cluster_id, id, level, message, category, reference_id, timestamp_utc, host, source_member, source_file, source_line";
         var sb = new StringBuilder($"INSERT INTO {t} ({cols}) VALUES \n");
@@ -220,7 +221,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         return (sb, dynParams);
     }
 
-    private (string whereSql, Dictionary<string, object?> args) BuildWhere(LogItemQueryCriteria criteria)
+    private (string whereSql, Dictionary<string, object?> args) BuildWhere(LogQueryCriteria criteria)
     {
         var where = new List<string> { "cluster_id = @ClusterId" };
         var args = new Dictionary<string, object?> { ["ClusterId"] = ClusterConnConfig.ClusterId };
@@ -266,7 +267,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
 
     private string BuildKeywordFilter() => sql.LikeClauseFor("message", "@Keyword");
 
-    private static LogItem ToLogItem(LogPersistenceRecord r)
+    private static LogRecord ToLogItem(LogPersistenceRecord r)
     {
         JobMasterLogCategory? category = null;
         if (!string.IsNullOrEmpty(r.Category) &&
@@ -275,7 +276,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
             category = parsed;
         }
 
-        return new LogItem
+        return new LogRecord
         {
             ClusterId = r.ClusterId,
             Id = r.Id,

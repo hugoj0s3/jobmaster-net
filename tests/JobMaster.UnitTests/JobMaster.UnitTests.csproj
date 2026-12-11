@@ -31,6 +31,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\src\JobMaster\JobMaster.csproj" />
+      <ProjectReference Include="..\..\src\JobMaster.Sdk\JobMaster.Sdk.csproj" />
       <ProjectReference Include="..\..\src\JobMaster.Api\JobMaster.Api.csproj" />
       <ProjectReference Include="..\..\src\JobMaster.Dashboard\JobMaster.Dashboard.csproj" />
       <ProjectReference Include="..\..\src\StorageProviders\JobMaster.NatsJetStream\JobMaster.NatsJetStream.csproj" />

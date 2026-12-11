@@ -2,12 +2,13 @@ using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Repositories;
 
@@ -51,61 +52,61 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
         }
     }
     
-    public string PushSavePendingRecur(RecurringScheduleRawModel recurringScheduleRaw)
+    public string PushSavePendingRecur(RecurringScheduleRecord recurringScheduleRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetRecurringScheduleSavePendingBucketAddress(recurringScheduleRaw.BucketId);
-        var json = InternalJobMasterSerializer.Serialize(recurringScheduleRaw);
+        var json = AgentMessagePayloadMapper.SerializeRecurringSchedule(recurringScheduleRaw);
         var correlationId = GetCorrelationId(recurringScheduleRaw);
 
         return savePendingRepository.PushMessage(fullBucketAddressId, json, recurringScheduleRaw.CreatedAt, correlationId);
     }
 
-    public async Task<string> PushSavePendingRecurAsync(RecurringScheduleRawModel recurringScheduleRaw)
+    public async Task<string> PushSavePendingRecurAsync(RecurringScheduleRecord recurringScheduleRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetRecurringScheduleSavePendingBucketAddress(recurringScheduleRaw.BucketId);
-        var json = InternalJobMasterSerializer.Serialize(recurringScheduleRaw);
+        var json = AgentMessagePayloadMapper.SerializeRecurringSchedule(recurringScheduleRaw);
         var correlationId = GetCorrelationId(recurringScheduleRaw);
 
         return await savePendingRepository.PushMessageAsync(fullBucketAddressId, json, recurringScheduleRaw.CreatedAt, correlationId);
     }
 
-    public string PushSavePendingJob(JobRawModel jobRaw)
+    public string PushSavePendingJob(JobRecord jobRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobSavePendingBucketAddress(jobRaw.BucketId);
-        var json = InternalJobMasterSerializer.Serialize(jobRaw);
+        var json = AgentMessagePayloadMapper.SerializeJob(jobRaw);
         var correlationId = GetCorrelationId(jobRaw);
 
         return savePendingRepository.PushMessage(fullBucketAddressId, json, jobRaw.CreatedAt, correlationId);
     }
 
-    public async Task<string> PushSavePendingJobAsync(JobRawModel jobRaw)
+    public async Task<string> PushSavePendingJobAsync(JobRecord jobRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobSavePendingBucketAddress(jobRaw.BucketId);
-        var json = InternalJobMasterSerializer.Serialize(jobRaw);
+        var json = AgentMessagePayloadMapper.SerializeJob(jobRaw);
         var correlationId = GetCorrelationId(jobRaw);
 
         return await savePendingRepository.PushMessageAsync(fullBucketAddressId, json, jobRaw.CreatedAt, correlationId);
     }
 
-    public string PushForProcessing(JobRawModel jobRaw)
+    public string PushForProcessing(JobRecord jobRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobProcessingBucketAddress(jobRaw.BucketId);
-        var json = InternalJobMasterSerializer.Serialize(jobRaw);
+        var json = AgentMessagePayloadMapper.SerializeJob(jobRaw);
         var correlationId = GetCorrelationId(jobRaw);
 
         return processingRepository.PushMessage(fullBucketAddressId, json, jobRaw.GetSafeNextPlanExecutionAt(), correlationId);
     }
 
-    public async Task<string> PushForProcessingAsync(JobRawModel jobRaw)
+    public async Task<string> PushForProcessingAsync(JobRecord jobRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobProcessingBucketAddress(jobRaw.BucketId);
-        var json = InternalJobMasterSerializer.Serialize(jobRaw);
+        var json = AgentMessagePayloadMapper.SerializeJob(jobRaw);
         var correlationId = GetCorrelationId(jobRaw);
 
         return await processingRepository.PushMessageAsync(fullBucketAddressId, json, jobRaw.GetSafeNextPlanExecutionAt(), correlationId);
     }
 
-    public async Task<IList<string>> BulkPushForProcessingAsync(string bucketId, IList<JobRawModel> jobRaw)
+    public async Task<IList<string>> BulkPushForProcessingAsync(string bucketId, IList<JobRecord> jobRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobProcessingBucketAddress(bucketId);
         IList<(string payload, DateTime referenceTime, string correlationId)> messages = new List<(string payload, DateTime referenceTime, string correlationId)>();
@@ -116,7 +117,7 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
                 throw new ArgumentException("All jobs must be in the same bucket");
             }
 
-            var json = InternalJobMasterSerializer.Serialize(job);
+            var json = AgentMessagePayloadMapper.SerializeJob(job);
             var correlationId = GetCorrelationId(job);
 
             messages.Add((json, job.GetSafeNextPlanExecutionAt(), correlationId));
@@ -125,7 +126,7 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
         return await processingRepository.BulkPushMessageAsync(fullBucketAddressId, messages);
     }
 
-    public async Task<IList<string>> BulkPushSavePendingJobAsync(string bucketId, IList<JobRawModel> jobRaw)
+    public async Task<IList<string>> BulkPushSavePendingJobAsync(string bucketId, IList<JobRecord> jobRaw)
     {
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobSavePendingBucketAddress(bucketId);
         IList<(string payload, DateTime referenceTime, string correlationId)> messages = new List<(string payload, DateTime referenceTime, string correlationId)>();
@@ -136,7 +137,7 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
                 throw new ArgumentException("All jobs must be in the same bucket");
             }
 
-            var json = InternalJobMasterSerializer.Serialize(job);
+            var json = AgentMessagePayloadMapper.SerializeJob(job);
             var correlationId = GetCorrelationId(job);
 
             messages.Add((json, job.CreatedAt, correlationId));
@@ -144,11 +145,11 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
 
         return await savePendingRepository.BulkPushMessageAsync(fullBucketAddressId, messages);
     }
-    public async Task<IList<(RecurringScheduleRawModel Schedule, string AckKey)>> LeaseSavePendingRecurAsync(string bucketId, int numberOfSchedules, TimeSpan lease)
+    public async Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(string bucketId, int numberOfSchedules, TimeSpan lease)
     {
         if (!IsPollingBasedForSaving)
         {
-            return new List<(RecurringScheduleRawModel Schedule, string AckKey)>();
+            return new List<(RecurringScheduleRecord Schedule, string AckKey)>();
         }
 
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetRecurringScheduleSavePendingBucketAddress(bucketId);
@@ -168,14 +169,14 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
             await savePendingRepository.UpdateBucketAsync(fullBucketAddressId, exhausted.Select(x => x.MessageId).ToList(), terminatedAddress);
         }
 
-        var results = new List<(RecurringScheduleRawModel Schedule, string AckKey)>();
+        var results = new List<(RecurringScheduleRecord Schedule, string AckKey)>();
         messages = messages.Except(exhausted).ToList();
         
         foreach (var message in messages)
         {
             try
             {
-                var schedule = InternalJobMasterSerializer.Deserialize<RecurringScheduleRawModel>(message.Payload);
+                var schedule = AgentMessagePayloadMapper.DeserializeRecurringSchedule(message.Payload);
                 results.Add((schedule, message.MessageId));
             }
             catch (Exception e)
@@ -198,11 +199,11 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
         await savePendingRepository.AckAsync(fullBucketAddressId, ackKeys);
     }
 
-    public async Task<IList<(JobRawModel Job, string AckKey)>> LeaseSavePendingJobsAsync(string bucketId, int numberOfJobs, TimeSpan lease)
+    public async Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(string bucketId, int numberOfJobs, TimeSpan lease)
     {
         if (!IsPollingBasedForSaving)
         {
-            return new List<(JobRawModel Job, string AckKey)>();
+            return new List<(JobRecord Job, string AckKey)>();
         }
 
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobSavePendingBucketAddress(bucketId);
@@ -222,14 +223,14 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
             await savePendingRepository.UpdateBucketAsync(fullBucketAddressId, exhausted.Select(x => x.MessageId).ToList(), terminatedAddress);
         }
 
-        var results = new List<(JobRawModel Job, string AckKey)>();
+        var results = new List<(JobRecord Job, string AckKey)>();
         messages = messages.Except(exhausted).ToList();
 
         foreach (var message in messages)
         {
             try
             {
-                var job = InternalJobMasterSerializer.Deserialize<JobRawModel>(message.Payload);
+                var job = AgentMessagePayloadMapper.DeserializeJob(message.Payload);
                 if (job != null)
                 {
                     results.Add((job, message.MessageId));
@@ -257,22 +258,22 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
 
     public bool IsPollingBasedForSaving => savePendingRepository.IsPollingBased;
     
-    public async Task<IList<JobRawModel>> PullForProcessingAsync(string bucketId, int numberOfJobs, DateTime? scheduleTo)
+    public async Task<IList<JobRecord>> PullForProcessingAsync(string bucketId, int numberOfJobs, DateTime? scheduleTo)
     {
         if (!IsPollingBasedForProcessing)
         {
-            return new List<JobRawModel>();
+            return new List<JobRecord>();
         }
 
         var fullBucketAddressId = FullBucketAddressIdsUtil.GetJobProcessingBucketAddress(bucketId);
         var messages = await processingRepository.PullMessagesAsync(fullBucketAddressId, numberOfJobs, scheduleTo);
 
-        var results = new List<JobRawModel>();
+        var results = new List<JobRecord>();
         foreach (var message in messages)
         {
             try
             {
-                var job = InternalJobMasterSerializer.Deserialize<JobRawModel>(message.Payload);
+                var job = AgentMessagePayloadMapper.DeserializeJob(message.Payload);
                 results.Add(job);
             }
             catch (Exception e)
@@ -320,13 +321,13 @@ internal abstract class AgentJobsDispatcherRepository : JobMasterClusterAwareCom
         await processingRepository.DestroyBucketAsync(processingAddress);
     }
 
-    private static string GetCorrelationId(JobRawModel job)
+    private static string GetCorrelationId(JobRecord job)
     {
         // CorrelationId: JobId in 'N' format (32 digits, no hyphens)
         return job.Id.ToString("N");
     }
 
-    private static string GetCorrelationId(RecurringScheduleRawModel recur)
+    private static string GetCorrelationId(RecurringScheduleRecord recur)
     {
         // CorrelationId: RecurringSchedule Id in 'N' format (32 digits, no hyphens)
         return recur.Id.ToString("N");

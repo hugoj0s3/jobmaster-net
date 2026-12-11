@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Scheduling;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster;
 
@@ -10,19 +11,19 @@ namespace JobMaster;
 /// </summary>
 public sealed class JobScheduleReceipt
 {
-    internal readonly JobRawModel model;
+    internal readonly JobRecord model;
     private JobContext? context;
 
     internal JobScheduleReceipt(
         ScheduleReceiptStatus status, 
-        JobRawModel model)
+        JobRecord model)
     {
         JobId = model.Id;
         Status = status;
         BucketId = model.BucketId;
         AgentWorkerId = model.AgentWorkerId;
         ClusterId = model.ClusterId;
-        AgentConnectionId = model.AgentConnectionId?.IdValue;
+        AgentConnectionId = model.AgentConnectionId;
         this.model = model;
     }
 
@@ -48,7 +49,7 @@ public sealed class JobScheduleReceipt
     public string? AgentConnectionId { get; }
 
     /// <summary>The scheduled job.</summary>
-    public JobContext Context => context ??= JobConvertUtil.ToJobContext(model);
+    public JobContext Context => context ??= JobMapper.ToJobContext(model);
 
     /// <summary>
     /// Makes sure the job is saved on master, saving it now if it isn't there yet. When it returns, the job is on

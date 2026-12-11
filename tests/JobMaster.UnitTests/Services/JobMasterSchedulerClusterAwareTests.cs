@@ -13,6 +13,8 @@ using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Services;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Services;
 
@@ -32,7 +34,7 @@ public class JobMasterSchedulerClusterAwareTests
             AgentConnectionId = agentConnId,
             AgentWorkerId = "w",
             Status = BucketStatus.Active,
-            Priority = JobMasterPriority.Medium,
+            Priority = JobPriority.Medium,
         };
 
         var dispatcher = new Mock<IAgentJobsDispatcherService>(MockBehavior.Strict);
@@ -49,16 +51,16 @@ public class JobMasterSchedulerClusterAwareTests
         });
         
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .Returns(bucket);
 
         dispatcher
-            .Setup(x => x.PushSavePendingJob(It.Is<JobRawModel>(m =>
+            .Setup(x => x.PushSavePendingJob(It.Is<JobRecord>(m =>
                 m.ClusterId == clusterId &&
                 m.BucketId == bucket.Id &&
                 m.AgentWorkerId == bucket.AgentWorkerId &&
                 m.AgentConnectionId != null &&
-                m.AgentConnectionId.IdValue == agentConnId.IdValue), It.IsAny<OperationThrottler>()))
+                m.AgentConnectionId == agentConnId.IdValue), It.IsAny<OperationThrottler>()))
             .Returns("job-id-1")
             .Verifiable();
 
@@ -79,7 +81,7 @@ public class JobMasterSchedulerClusterAwareTests
         result.Should().BeSameAs(bucket);
         dispatcher.Verify();
         buckets.Verify();
-        jobs.Verify(x => x.Add(It.IsAny<JobRawModel>()), Times.Never);
+        jobs.Verify(x => x.Add(It.IsAny<JobRecord>()), Times.Never);
     }
 
     [Fact]
@@ -102,11 +104,11 @@ public class JobMasterSchedulerClusterAwareTests
         });
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .Returns(() => null);
 
         jobs
-            .Setup(x => x.Add(It.Is<JobRawModel>(m => m.Status == JobMasterJobStatus.OnMaster)))
+            .Setup(x => x.Add(It.Is<JobRecord>(m => m.Status == JobRecordStatus.OnMaster)))
             .Verifiable();
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -125,7 +127,7 @@ public class JobMasterSchedulerClusterAwareTests
 
         result.Should().BeNull();
         jobs.Verify();
-        dispatcher.Verify(x => x.PushSavePendingJob(It.IsAny<JobRawModel>(), It.IsAny<OperationThrottler>()), Times.Never);
+        dispatcher.Verify(x => x.PushSavePendingJob(It.IsAny<JobRecord>(), It.IsAny<OperationThrottler>()), Times.Never);
     }
 
     [Fact]
@@ -182,7 +184,7 @@ public class JobMasterSchedulerClusterAwareTests
         });
 
         buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .ReturnsAsync(new BucketModel(clusterId)
             {
                 Id = $"{clusterId}.bucket",
@@ -190,11 +192,11 @@ public class JobMasterSchedulerClusterAwareTests
                 AgentConnectionId = new AgentConnectionId(clusterId, "a"),
                 AgentWorkerId = "w",
                 Status = BucketStatus.Active,
-                Priority = JobMasterPriority.Medium,
+                Priority = JobPriority.Medium,
             });
 
         jobs
-            .Setup(x => x.AddAsync(It.Is<JobRawModel>(m => m.Status == JobMasterJobStatus.OnMaster)))
+            .Setup(x => x.AddAsync(It.Is<JobRecord>(m => m.Status == JobRecordStatus.OnMaster)))
             .Returns(Task.CompletedTask)
             .Verifiable();
 
@@ -212,7 +214,7 @@ public class JobMasterSchedulerClusterAwareTests
 
         result.Should().BeNull();
         jobs.Verify();
-        dispatcher.Verify(x => x.PushSavePendingJobAsync(It.IsAny<JobRawModel>(), It.IsAny<OperationThrottler>()), Times.Never);
+        dispatcher.Verify(x => x.PushSavePendingJobAsync(It.IsAny<JobRecord>(), It.IsAny<OperationThrottler>()), Times.Never);
     }
 
     [Fact]
@@ -235,7 +237,7 @@ public class JobMasterSchedulerClusterAwareTests
         });
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .Returns(() => null);
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -273,7 +275,7 @@ public class JobMasterSchedulerClusterAwareTests
         });
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .Returns(() => null);
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -286,13 +288,13 @@ public class JobMasterSchedulerClusterAwareTests
             masterConfig.Object,
             new Mock<IJobMasterLogger>().Object);
 
-        var raw = new RecurringScheduleRawModel(clusterId)
+        var raw = new RecurringScheduleRecord(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = "def",
             MsgData = "{}",
             CreatedAt = DateTime.UtcNow,
-            Priority = JobMasterPriority.Medium
+            Priority = JobRecordPriority.Medium
         };
 
         var act = () => sut.Schedule(raw);
@@ -354,7 +356,7 @@ public class JobMasterSchedulerClusterAwareTests
         });
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .Returns(new BucketModel(clusterId)
             {
                 Id = $"{clusterId}.bucket",
@@ -362,11 +364,11 @@ public class JobMasterSchedulerClusterAwareTests
                 AgentConnectionId = new AgentConnectionId(clusterId, "a"),
                 AgentWorkerId = "w",
                 Status = BucketStatus.Active,
-                Priority = JobMasterPriority.Medium,
+                Priority = JobPriority.Medium,
             });
 
         jobs
-            .Setup(x => x.Add(It.Is<JobRawModel>(m => m.Status == JobMasterJobStatus.OnMaster)))
+            .Setup(x => x.Add(It.Is<JobRecord>(m => m.Status == JobRecordStatus.OnMaster)))
             .Verifiable();
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -383,7 +385,7 @@ public class JobMasterSchedulerClusterAwareTests
 
         result.Should().BeNull();
         jobs.Verify();
-        dispatcher.Verify(x => x.PushSavePendingJob(It.IsAny<JobRawModel>(), It.IsAny<OperationThrottler>()), Times.Never);
+        dispatcher.Verify(x => x.PushSavePendingJob(It.IsAny<JobRecord>(), It.IsAny<OperationThrottler>()), Times.Never);
     }
 
     [Fact]
@@ -393,10 +395,10 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var bucket = NewBucket(clusterId);
         mocks.Buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .ReturnsAsync(bucket);
         mocks.Dispatcher
-            .Setup(x => x.PushSavePendingRecurAsync(It.IsAny<RecurringScheduleRawModel>(), It.IsAny<OperationThrottler>()))
+            .Setup(x => x.PushSavePendingRecurAsync(It.IsAny<RecurringScheduleRecord>(), It.IsAny<OperationThrottler>()))
             .ReturnsAsync("recur-id");
 
         var result = await mocks.CreateSut().ScheduleAsync(NewRecurring(clusterId));
@@ -410,10 +412,10 @@ public class JobMasterSchedulerClusterAwareTests
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         mocks.Buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobMasterPriority.Medium, null))
+            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
             .ReturnsAsync((BucketModel?)null);
         mocks.Recurs
-            .Setup(x => x.AddAsync(It.Is<RecurringScheduleRawModel>(m => m.Status == RecurringScheduleStatus.Active)))
+            .Setup(x => x.AddAsync(It.Is<RecurringScheduleRecord>(m => m.Status == RecurringScheduleRecordStatus.Active)))
             .Returns(Task.CompletedTask)
             .Verifiable();
 
@@ -428,14 +430,14 @@ public class JobMasterSchedulerClusterAwareTests
     {
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
-        var jobList = new List<JobRawModel> { NewJob(clusterId), NewJob(clusterId) };
+        var jobList = new List<JobRecord> { NewJob(clusterId), NewJob(clusterId) };
         mocks.Jobs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRawModel>>()))
-            .ReturnsAsync((IList<JobRawModel> batch) => Statuses(inserted: batch.Select(j => j.Id)));
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRecord>>()))
+            .ReturnsAsync((IList<JobRecord> batch) => Statuses(inserted: batch.Select(j => j.Id)));
 
         await mocks.CreateSut().ConfirmJobsOnMasterAsync(jobList);
 
-        jobList.Should().OnlyContain(j => j.Status == JobMasterJobStatus.OnMaster);
+        jobList.Should().OnlyContain(j => j.Status == JobRecordStatus.OnMaster);
     }
 
     [Fact]
@@ -446,10 +448,10 @@ public class JobMasterSchedulerClusterAwareTests
         var inserted = NewJob(clusterId);
         var alreadyThere = NewJob(clusterId);
         mocks.Jobs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRawModel>>()))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRecord>>()))
             .ReturnsAsync(Statuses(inserted: new[] { inserted.Id }, alreadyInserted: new[] { alreadyThere.Id }));
 
-        var act = () => mocks.CreateSut().ConfirmJobsOnMasterAsync(new List<JobRawModel> { inserted, alreadyThere });
+        var act = () => mocks.CreateSut().ConfirmJobsOnMasterAsync(new List<JobRecord> { inserted, alreadyThere });
 
         await act.Should().NotThrowAsync();
     }
@@ -461,10 +463,10 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var missing = NewJob(clusterId);
         mocks.Jobs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRawModel>>()))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRecord>>()))
             .ReturnsAsync(Statuses(unknown: new[] { missing.Id }));
 
-        var act = () => mocks.CreateSut().ConfirmJobsOnMasterAsync(new List<JobRawModel> { missing });
+        var act = () => mocks.CreateSut().ConfirmJobsOnMasterAsync(new List<JobRecord> { missing });
 
         (await act.Should().ThrowAsync<InvalidOperationException>())
             .Which.Message.Should().Contain(missing.Id.ToBase64());
@@ -477,11 +479,11 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(clusterId);
         var jobList = Enumerable.Range(0, maxBatchSize * 2 + 1).Select(_ => NewJob(clusterId)).ToList();
-        var batches = new List<IList<JobRawModel>>();
+        var batches = new List<IList<JobRecord>>();
         mocks.Jobs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRawModel>>()))
-            .Callback<IList<JobRawModel>>(batches.Add)
-            .ReturnsAsync((IList<JobRawModel> batch) => Statuses(inserted: batch.Select(j => j.Id)));
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRecord>>()))
+            .Callback<IList<JobRecord>>(batches.Add)
+            .ReturnsAsync((IList<JobRecord> batch) => Statuses(inserted: batch.Select(j => j.Id)));
 
         await mocks.CreateSut().ConfirmJobsOnMasterAsync(jobList);
 
@@ -496,7 +498,7 @@ public class JobMasterSchedulerClusterAwareTests
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Archived); // strict mocks: any write fails the test
 
-        var act = () => mocks.CreateSut().ConfirmJobsOnMasterAsync(new List<JobRawModel> { NewJob(clusterId) });
+        var act = () => mocks.CreateSut().ConfirmJobsOnMasterAsync(new List<JobRecord> { NewJob(clusterId) });
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Cluster mode is archived");
     }
@@ -506,14 +508,14 @@ public class JobMasterSchedulerClusterAwareTests
     {
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
-        var schedules = new List<RecurringScheduleRawModel> { NewRecurring(clusterId), NewRecurring(clusterId) };
+        var schedules = new List<RecurringScheduleRecord> { NewRecurring(clusterId), NewRecurring(clusterId) };
         mocks.Recurs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRawModel>>()))
-            .ReturnsAsync((IList<RecurringScheduleRawModel> batch) => Statuses(inserted: batch.Select(s => s.Id)));
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRecord>>()))
+            .ReturnsAsync((IList<RecurringScheduleRecord> batch) => Statuses(inserted: batch.Select(s => s.Id)));
 
         await mocks.CreateSut().ConfirmRecurringSchedulesOnMasterAsync(schedules);
 
-        schedules.Should().OnlyContain(s => s.Status == RecurringScheduleStatus.Active);
+        schedules.Should().OnlyContain(s => s.Status == RecurringScheduleRecordStatus.Active);
     }
 
     [Fact]
@@ -524,11 +526,11 @@ public class JobMasterSchedulerClusterAwareTests
         var alreadyThere = NewRecurring(clusterId);
         var missing = NewRecurring(clusterId);
         mocks.Recurs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRawModel>>()))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRecord>>()))
             .ReturnsAsync(Statuses(alreadyInserted: new[] { alreadyThere.Id }, unknown: new[] { missing.Id }));
 
         var act = () => mocks.CreateSut().ConfirmRecurringSchedulesOnMasterAsync(
-            new List<RecurringScheduleRawModel> { alreadyThere, missing });
+            new List<RecurringScheduleRecord> { alreadyThere, missing });
 
         var thrown = await act.Should().ThrowAsync<InvalidOperationException>();
         thrown.Which.Message.Should().Contain(missing.Id.ToBase64()).And.NotContain(alreadyThere.Id.ToBase64());
@@ -541,7 +543,7 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Archived);
 
         var act = () => mocks.CreateSut().ConfirmRecurringSchedulesOnMasterAsync(
-            new List<RecurringScheduleRawModel> { NewRecurring(clusterId) });
+            new List<RecurringScheduleRecord> { NewRecurring(clusterId) });
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Cluster mode is archived");
     }
@@ -552,18 +554,18 @@ public class JobMasterSchedulerClusterAwareTests
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var job = NewJob(clusterId);
-        job.Status = JobMasterJobStatus.OnMaster;
+        job.Status = JobRecordStatus.OnMaster;
         job.ScheduledAt = DateTime.UtcNow.AddHours(1); // outside the onboarding window
         job.NextPlanExecutionAt = job.ScheduledAt;
         mocks.Jobs.Setup(x => x.Get(job.Id)).Returns(job);
         mocks.Jobs
-            .Setup(x => x.Update(It.Is<JobRawModel>(m => m.Id == job.Id && m.Status == JobMasterJobStatus.Cancelled), null, null))
+            .Setup(x => x.Update(It.Is<JobRecord>(m => m.Id == job.Id && m.Status == JobRecordStatus.Cancelled), null, null))
             .Verifiable();
 
         mocks.CreateSut().CancelJob(job.Id).Should().BeTrue();
 
         mocks.Jobs.Verify();
-        mocks.Jobs.Verify(x => x.UpdateAsync(It.IsAny<JobRawModel>(), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler?>()), Times.Never);
+        mocks.Jobs.Verify(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()), Times.Never);
     }
 
     [Fact]
@@ -573,16 +575,16 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var job = NewJob(clusterId);
         job.AssignSavePendingJobToBucket(NewBucket(clusterId));
-        IList<JobRawModel>? sent = null;
+        IList<JobRecord>? sent = null;
         mocks.Jobs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRawModel>>()))
-            .Callback<IList<JobRawModel>>(batch => sent = batch)
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRecord>>()))
+            .Callback<IList<JobRecord>>(batch => sent = batch)
             .ReturnsAsync(Statuses(inserted: new[] { job.Id }));
 
         (await mocks.CreateSut().InsertCancelledJobAsync(job)).Should().BeTrue();
 
         var row = sent.Should().ContainSingle().Subject;
-        row.Status.Should().Be(JobMasterJobStatus.Cancelled);
+        row.Status.Should().Be(JobRecordStatus.Cancelled);
         row.BucketId.Should().BeNull();
         row.AgentConnectionId.Should().BeNull();
         row.AgentWorkerId.Should().BeNull();
@@ -597,7 +599,7 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var job = NewJob(clusterId);
         mocks.Jobs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRawModel>>()))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRecord>>()))
             .ReturnsAsync(Statuses(alreadyInserted: new[] { job.Id }));
 
         (await mocks.CreateSut().InsertCancelledJobAsync(job)).Should().BeFalse();
@@ -610,7 +612,7 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Archived);
         var job = NewJob(clusterId);
         mocks.Jobs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.Is<IList<JobRawModel>>(l => l.Single().Status == JobMasterJobStatus.Cancelled)))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.Is<IList<JobRecord>>(l => l.Single().Status == JobRecordStatus.Cancelled)))
             .ReturnsAsync(Statuses(inserted: new[] { job.Id }));
 
         (await mocks.CreateSut().InsertCancelledJobAsync(job)).Should().BeTrue();
@@ -623,16 +625,16 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var schedule = NewRecurring(clusterId);
         schedule.AssignPendingRecurringScheduleToBucket(NewBucket(clusterId));
-        IList<RecurringScheduleRawModel>? sent = null;
+        IList<RecurringScheduleRecord>? sent = null;
         mocks.Recurs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRawModel>>()))
-            .Callback<IList<RecurringScheduleRawModel>>(batch => sent = batch)
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRecord>>()))
+            .Callback<IList<RecurringScheduleRecord>>(batch => sent = batch)
             .ReturnsAsync(Statuses(inserted: new[] { schedule.Id }));
 
         (await mocks.CreateSut().InsertCancelledRecurringScheduleAsync(schedule)).Should().BeTrue();
 
         var row = sent.Should().ContainSingle().Subject;
-        row.Status.Should().Be(RecurringScheduleStatus.Canceled);
+        row.Status.Should().Be(RecurringScheduleRecordStatus.Canceled);
         row.BucketId.Should().BeNull();
         row.TerminatedAt.Should().NotBeNull();
     }
@@ -644,7 +646,7 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var schedule = NewRecurring(clusterId);
         mocks.Recurs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRawModel>>()))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRecord>>()))
             .ReturnsAsync(Statuses(alreadyInserted: new[] { schedule.Id }));
 
         (await mocks.CreateSut().InsertCancelledRecurringScheduleAsync(schedule)).Should().BeFalse();
@@ -657,14 +659,14 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Archived);
         var schedule = NewRecurring(clusterId);
         mocks.Recurs
-            .Setup(x => x.BulkInsertIfNotExistsAsync(It.Is<IList<RecurringScheduleRawModel>>(l => l.Single().Status == RecurringScheduleStatus.Canceled)))
+            .Setup(x => x.BulkInsertIfNotExistsAsync(It.Is<IList<RecurringScheduleRecord>>(l => l.Single().Status == RecurringScheduleRecordStatus.Canceled)))
             .ReturnsAsync(Statuses(inserted: new[] { schedule.Id }));
 
         (await mocks.CreateSut().InsertCancelledRecurringScheduleAsync(schedule)).Should().BeTrue();
     }
 
     // Cancel and reschedule are a read, a rule check, then a versioned write; another writer in between (the planner
-    // planning a brand-new schedule) made the cancel throw JobMasterVersionConflictException out of the public API (seen
+    // planning a brand-new schedule) made the cancel throw StorageVersionConflictException out of the public API (seen
     // in the matrix scenarios on NATS). The whole read-check-write now runs again through RetryVersionConflictPolicy.
 
     [Fact]
@@ -674,14 +676,14 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         mocks.Recurs.Setup(x => x.GetAsync(id)).ReturnsAsync(() => ActiveRecurring(clusterId, id));
-        mocks.Recurs.SetupSequence(x => x.UpdateAsync(It.IsAny<RecurringScheduleRawModel>()))
-            .ThrowsAsync(new JobMasterVersionConflictException(id, "RecurringSchedule", "v1"))
+        mocks.Recurs.SetupSequence(x => x.UpdateAsync(It.IsAny<RecurringScheduleRecord>()))
+            .ThrowsAsync(new StorageVersionConflictException(id, "RecurringSchedule", "v1"))
             .Returns(Task.CompletedTask);
 
         (await mocks.CreateSut().CancelRecurringAsync(id)).Should().BeTrue();
 
         mocks.Recurs.Verify(x => x.GetAsync(id), Times.Exactly(2));
-        mocks.Recurs.Verify(x => x.UpdateAsync(It.Is<RecurringScheduleRawModel>(s => s.Status == RecurringScheduleStatus.Canceled)), Times.Exactly(2));
+        mocks.Recurs.Verify(x => x.UpdateAsync(It.Is<RecurringScheduleRecord>(s => s.Status == RecurringScheduleRecordStatus.Canceled)), Times.Exactly(2));
     }
 
     [Fact]
@@ -692,16 +694,16 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         var ended = ActiveRecurring(clusterId, id);
-        ended.Status = RecurringScheduleStatus.Canceled;
+        ended.Status = RecurringScheduleRecordStatus.Canceled;
         mocks.Recurs.SetupSequence(x => x.GetAsync(id))
             .ReturnsAsync(ActiveRecurring(clusterId, id))
             .ReturnsAsync(ended);
-        mocks.Recurs.Setup(x => x.UpdateAsync(It.IsAny<RecurringScheduleRawModel>()))
-            .ThrowsAsync(new JobMasterVersionConflictException(id, "RecurringSchedule", "v1"));
+        mocks.Recurs.Setup(x => x.UpdateAsync(It.IsAny<RecurringScheduleRecord>()))
+            .ThrowsAsync(new StorageVersionConflictException(id, "RecurringSchedule", "v1"));
 
         (await mocks.CreateSut().CancelRecurringAsync(id)).Should().BeFalse();
 
-        mocks.Recurs.Verify(x => x.UpdateAsync(It.IsAny<RecurringScheduleRawModel>()), Times.Once);
+        mocks.Recurs.Verify(x => x.UpdateAsync(It.IsAny<RecurringScheduleRecord>()), Times.Once);
     }
 
     [Fact]
@@ -711,13 +713,13 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         mocks.Recurs.Setup(x => x.GetAsync(id)).ReturnsAsync(() => ActiveRecurring(clusterId, id));
-        mocks.Recurs.Setup(x => x.UpdateAsync(It.IsAny<RecurringScheduleRawModel>()))
-            .ThrowsAsync(new JobMasterVersionConflictException(id, "RecurringSchedule", "v1"));
+        mocks.Recurs.Setup(x => x.UpdateAsync(It.IsAny<RecurringScheduleRecord>()))
+            .ThrowsAsync(new StorageVersionConflictException(id, "RecurringSchedule", "v1"));
 
         var act = () => mocks.CreateSut().CancelRecurringAsync(id);
 
-        await act.Should().ThrowAsync<JobMasterVersionConflictException>();
-        mocks.Recurs.Verify(x => x.UpdateAsync(It.IsAny<RecurringScheduleRawModel>()), Times.Exactly(4), "the first attempt plus 3 retries");
+        await act.Should().ThrowAsync<StorageVersionConflictException>();
+        mocks.Recurs.Verify(x => x.UpdateAsync(It.IsAny<RecurringScheduleRecord>()), Times.Exactly(4), "the first attempt plus 3 retries");
     }
 
     [Fact]
@@ -727,8 +729,8 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         mocks.Jobs.Setup(x => x.GetAsync(id)).ReturnsAsync(() => SucceededJob(clusterId, id));
-        mocks.Jobs.SetupSequence(x => x.UpdateAsync(It.IsAny<JobRawModel>(), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler?>()))
-            .ThrowsAsync(new JobMasterVersionConflictException(id, "Job", "v1"))
+        mocks.Jobs.SetupSequence(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()))
+            .ThrowsAsync(new StorageVersionConflictException(id, "Job", "v1"))
             .Returns(Task.CompletedTask);
 
         (await mocks.CreateSut().RescheduleAsync(id, DateTime.UtcNow.AddHours(2))).Should().BeTrue();
@@ -743,8 +745,8 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         mocks.Jobs.Setup(x => x.Get(id)).Returns(() => SucceededJob(clusterId, id));
-        mocks.Jobs.SetupSequence(x => x.Update(It.IsAny<JobRawModel>(), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler?>()))
-            .Throws(new JobMasterVersionConflictException(id, "Job", "v1"))
+        mocks.Jobs.SetupSequence(x => x.Update(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()))
+            .Throws(new StorageVersionConflictException(id, "Job", "v1"))
             .Pass();
 
         mocks.CreateSut().Reschedule(id, DateTime.UtcNow.AddHours(2)).Should().BeTrue();
@@ -759,8 +761,8 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         mocks.Jobs.Setup(x => x.GetAsync(id)).ReturnsAsync(() => HeldJob(clusterId, id));
-        mocks.Jobs.SetupSequence(x => x.UpdateAsync(It.IsAny<JobRawModel>(), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler?>()))
-            .ThrowsAsync(new JobMasterVersionConflictException(id, "Job", "v1"))
+        mocks.Jobs.SetupSequence(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()))
+            .ThrowsAsync(new StorageVersionConflictException(id, "Job", "v1"))
             .Returns(Task.CompletedTask);
 
         (await mocks.CreateSut().CancelJobAsync(id)).Should().BeTrue();
@@ -775,8 +777,8 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         mocks.Recurs.Setup(x => x.Get(id)).Returns(() => ActiveRecurring(clusterId, id));
-        mocks.Recurs.SetupSequence(x => x.Update(It.IsAny<RecurringScheduleRawModel>()))
-            .Throws(new JobMasterVersionConflictException(id, "RecurringSchedule", "v1"))
+        mocks.Recurs.SetupSequence(x => x.Update(It.IsAny<RecurringScheduleRecord>()))
+            .Throws(new StorageVersionConflictException(id, "RecurringSchedule", "v1"))
             .Pass();
 
         mocks.CreateSut().CancelRecurring(id).Should().BeTrue();
@@ -791,8 +793,8 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var id = JobMasterRandomUtil.NewGuid4();
         mocks.Jobs.Setup(x => x.Get(id)).Returns(() => HeldJob(clusterId, id));
-        mocks.Jobs.SetupSequence(x => x.Update(It.IsAny<JobRawModel>(), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler?>()))
-            .Throws(new JobMasterVersionConflictException(id, "Job", "v1"))
+        mocks.Jobs.SetupSequence(x => x.Update(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()))
+            .Throws(new StorageVersionConflictException(id, "Job", "v1"))
             .Pass();
 
         mocks.CreateSut().CancelJob(id).Should().BeTrue();
@@ -800,7 +802,7 @@ public class JobMasterSchedulerClusterAwareTests
         mocks.Jobs.Verify(x => x.Get(id), Times.Exactly(2));
     }
 
-    private static RecurringScheduleRawModel ActiveRecurring(string clusterId, Guid id)
+    private static RecurringScheduleRecord ActiveRecurring(string clusterId, Guid id)
     {
         var schedule = NewRecurring(clusterId);
         schedule.Id = id;
@@ -809,17 +811,17 @@ public class JobMasterSchedulerClusterAwareTests
     }
 
     // Reschedule runs a finished job again; like cancel, not inside the onboarding window.
-    private static JobRawModel SucceededJob(string clusterId, Guid id)
+    private static JobRecord SucceededJob(string clusterId, Guid id)
     {
         var job = NewJob(clusterId);
         job.Id = id;
-        job.Status = JobMasterJobStatus.Succeeded;
+        job.Status = JobRecordStatus.Succeeded;
         job.ScheduledAt = DateTime.UtcNow.AddHours(1);
         job.NextPlanExecutionAt = job.ScheduledAt;
         return job;
     }
 
-    private static JobRawModel HeldJob(string clusterId, Guid id)
+    private static JobRecord HeldJob(string clusterId, Guid id)
     {
         // Due in an hour: a job inside the onboarding window can't be cancelled.
         var job = NewJob(clusterId);
@@ -876,29 +878,29 @@ public class JobMasterSchedulerClusterAwareTests
         AgentConnectionId = new AgentConnectionId(clusterId, "a"),
         AgentWorkerId = "w",
         Status = BucketStatus.Active,
-        Priority = JobMasterPriority.Medium,
+        Priority = JobPriority.Medium,
     };
 
-    private static RecurringScheduleRawModel NewRecurring(string clusterId) => new(clusterId)
+    private static RecurringScheduleRecord NewRecurring(string clusterId) => new(clusterId)
     {
         Id = JobMasterRandomUtil.NewGuid4(),
         JobDefinitionId = "def",
         MsgData = "{}",
         CreatedAt = DateTime.UtcNow,
-        Priority = JobMasterPriority.Medium,
+        Priority = JobRecordPriority.Medium,
     };
 
-    private static JobRawModel NewJob(string clusterId)
+    private static JobRecord NewJob(string clusterId)
     {
-        return new JobRawModel(clusterId)
+        return new JobRecord(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = "def",
-            TriggerSourceType = JobMasterTriggerSourceType.Once,
-            Priority = JobMasterPriority.Medium,
+            TriggerSourceType = JobRecordTriggerSourceType.Once,
+            Priority = JobRecordPriority.Medium,
             ScheduledAt = DateTime.UtcNow,
             NextPlanExecutionAt = DateTime.UtcNow,
-            Status = JobMasterJobStatus.PendingSave,
+            Status = JobRecordStatus.PendingSave,
             Timeout = TimeSpan.FromSeconds(5),
             MaxNumberOfRetries = 0,
             MsgData = "{}",

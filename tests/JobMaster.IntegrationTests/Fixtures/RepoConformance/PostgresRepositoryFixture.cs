@@ -4,8 +4,8 @@ using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.IntegrationTests.Fixtures.RepoConformance;
 

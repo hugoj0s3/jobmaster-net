@@ -4,10 +4,11 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using Moq;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -84,7 +85,7 @@ public class MasterChangesSentinelServiceTests
         cache.Setup(x => x.Get<DateTime?>(sentinelKey)).Returns((JobMasterInMemoryCacheItem<DateTime?>?)null);
 
         var dbUpdate = DateTime.UtcNow.AddMinutes(-1);
-        var entry = GenericRecordEntry.Create(
+        var entry = GenericRecordEntries.Create(
             clusterId,
             MasterGenericRecordGroupIds.Sentinel,
             sentinelKey,

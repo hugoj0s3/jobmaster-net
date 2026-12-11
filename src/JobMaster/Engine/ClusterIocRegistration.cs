@@ -11,6 +11,7 @@ using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using JobMaster.Engine.Scheduling;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine;
 
@@ -48,20 +49,20 @@ internal class ClusterIocRegistration : IClusterIocRegistration
     }
     
     public void AddJobMasterComponent<TService, TImplementation>() 
-        where TService : class, IJobMasterClusterAwareComponent
+        where TService : class
         where TImplementation : class, TService
     {
         ClusterServices.AddSingleton<TService, TImplementation>();
     }
     
     public void AddJobMasterComponent<TService>(TService instance) 
-        where TService : class, IJobMasterClusterAwareComponent
+        where TService : class
     {
         ClusterServices.AddSingleton(instance);
     }
     
     public void AddJobMasterComponent<TService>(Func<IServiceProvider, TService> factory) 
-        where TService : class, IJobMasterClusterAwareComponent
+        where TService : class
     {
         ClusterServices.AddSingleton(factory);
     }

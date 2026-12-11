@@ -107,13 +107,13 @@ internal static class JobUtil
         return ValidateMaxNumberOfRetries(result);
     }
 
-    public static JobMasterPriority GetJobMasterPriority(Type jobHandlerType, JobMasterPriority? priority)
+    public static JobPriority GetJobPriority(Type jobHandlerType, JobPriority? priority)
     {
         if (priority is null)
         {
             priority = JobDefinitionConfigAttribute.TryGetAppliedConfig(jobHandlerType)?.Priority
                         ?? jobHandlerType.GetCachedAttributes<JobMasterPriorityAttribute>(inherit: true).FirstOrDefault()?.Priority
-                        ?? JobMasterPriority.Medium;
+                        ?? JobPriority.Medium;
         }
 
         return priority.Value;
@@ -121,10 +121,10 @@ internal static class JobUtil
 
     // The priority a recurring schedule with no priority of its own resolves to on each run; null when no handler
     // for the definition id is in this process (e.g. a publisher-only app), since the worker resolves it then.
-    public static JobMasterPriority? GetHandlerPriority(string jobDefinitionId)
+    public static JobPriority? GetHandlerPriority(string jobDefinitionId)
     {
         var jobHandlerType = JobDefinitionIdResolver.GetJobHandlerTypeFromId(jobDefinitionId);
-        return jobHandlerType is null ? null : GetJobMasterPriority(jobHandlerType, priority: null);
+        return jobHandlerType is null ? null : GetJobPriority(jobHandlerType, priority: null);
     }
 
     public static int ValidateMaxNumberOfRetries(int maxNumberOfRetries)

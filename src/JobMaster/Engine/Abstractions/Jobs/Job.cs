@@ -4,6 +4,7 @@ using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Jobs;
 
@@ -13,26 +14,26 @@ internal class Job : JobMasterBaseModel
     internal Job(string clusterId) : base(clusterId)
     {
         Id = JobMasterRandomUtil.NewGuid7();
-        Status = JobMasterJobStatus.PendingSave;
+        Status = JobStatus.PendingSave;
         CreatedAt = DateTime.UtcNow;
     }
 
-    public static Job FromModel(JobRawModel rawModel)  => JobConvertUtil.ToJob(rawModel);
+    public static Job FromModel(JobRecord rawModel)  => JobMapper.ToJob(rawModel);
     
-    public static JobRawModel ToModel(Job job) => JobConvertUtil.ToJobRawModel(job);
+    public static JobRecord ToModel(Job job) => JobMapper.ToRecord(job);
     
-    public JobRawModel ToModel() => ToModel(this);
+    public JobRecord ToModel() => ToModel(this);
     
     public static Job New(
         string clusterId,
         Type jobHandlerType,
         IWritableMessageData? data = null,
         DateTime? scheduledAt = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         IWritableMetadata? writableMetadata = null,
-        JobMasterTriggerSourceType triggerSourceType = JobMasterTriggerSourceType.Once,
+        JobTriggerSourceType triggerSourceType = JobTriggerSourceType.Once,
         ClusterConfigurationModel? masterConfig = null,
         Guid? sourceId = null,
         string? workerLane = null)
@@ -44,7 +45,7 @@ internal class Job : JobMasterBaseModel
 
         var job = NewBase(clusterId, data, scheduledAt, triggerSourceType, sourceId);
         job.JobDefinitionId = JobUtil.GetJobDefinitionId(jobHandlerType);
-        job.Priority = JobUtil.GetJobMasterPriority(jobHandlerType, priority);
+        job.Priority = JobUtil.GetJobPriority(jobHandlerType, priority);
         job.Timeout = JobUtil.GetTimeout(jobHandlerType, timeout, masterConfig);
         job.MaxNumberOfRetries = JobUtil.GetMaxNumberOfRetries(jobHandlerType, maxNumberOfRetries, masterConfig);
         job.Metadata = new Metadata(finalMetadataAttribute);
@@ -66,8 +67,8 @@ internal class Job : JobMasterBaseModel
             data: recurringSchedule.MsgData,
             scheduledAt: scheduleAt,
             triggerSourceType: recurringSchedule.RecurringScheduleType == RecurringScheduleType.Static
-                ? JobMasterTriggerSourceType.StaticRecurring
-                : JobMasterTriggerSourceType.DynamicRecurring,
+                ? JobTriggerSourceType.StaticRecurring
+                : JobTriggerSourceType.DynamicRecurring,
             priority: recurringSchedule.Priority,
             timeout: recurringSchedule.Timeout,
             maxNumberOfRetries: recurringSchedule.MaxNumberOfRetries,
@@ -87,11 +88,11 @@ internal class Job : JobMasterBaseModel
         string clusterId,
         IWritableMessageData? data = null,
         DateTime? scheduledAt = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         IWritableMetadata? writableMetadata = null,
-        JobMasterTriggerSourceType triggerSourceType = JobMasterTriggerSourceType.Once,
+        JobTriggerSourceType triggerSourceType = JobTriggerSourceType.Once,
         ClusterConfigurationModel? masterConfig = null,
         string? workerLane = null)
         where T : IJobMasterHandler
@@ -115,13 +116,13 @@ internal class Job : JobMasterBaseModel
         JobDefinitionConfig config,
         IWritableMessageData? data = null,
         DateTime? scheduledAt = null,
-        JobMasterTriggerSourceType triggerSourceType = JobMasterTriggerSourceType.Once,
+        JobTriggerSourceType triggerSourceType = JobTriggerSourceType.Once,
         ClusterConfigurationModel? masterConfig = null,
         Guid? sourceId = null)
     {
         var job = NewBase(clusterId, data, scheduledAt, triggerSourceType, sourceId);
         job.JobDefinitionId = config.JobDefinitionId;
-        job.Priority = config.Priority ?? JobMasterPriority.Medium;
+        job.Priority = config.Priority ?? JobPriority.Medium;
         job.Timeout = config.Timeout ?? masterConfig?.DefaultJobTimeout ?? JobMasterDefaults.DefaultJobTimeout;
         job.MaxNumberOfRetries = JobUtil.ValidateMaxNumberOfRetries(config.MaxNumberOfRetries ?? masterConfig?.DefaultMaxOfRetryCount ?? JobMasterDefaults.MaxRetryCount);
         job.Metadata = config.Metadata ?? new Metadata();
@@ -134,14 +135,14 @@ internal class Job : JobMasterBaseModel
     public DateTime CreatedAt { get; internal set; }
     public DateTime ScheduledAt { get; internal set; }
     public  DateTime? NextPlanExecutionAt { get; internal set; }
-    public  JobMasterJobStatus Status { get; internal set;}
+    public  JobStatus Status { get; internal set;}
     public  string? BucketId { get; internal set; }
     public  AgentConnectionId? AgentConnectionId { get; internal set; }
     public  HostId? HostId { get; internal set; }
-    public  JobMasterPriority Priority { get; internal set;}
+    public  JobPriority Priority { get; internal set;}
     public  string? AgentWorkerId { get; internal set; }
     public  string JobDefinitionId { get; internal set; } = string.Empty;
-    public  JobMasterTriggerSourceType TriggerSourceType { get; internal set; }
+    public  JobTriggerSourceType TriggerSourceType { get; internal set; }
     public  int NumberOfFailures { get; internal set; } 
     
     public Guid? PartitionLockId { get; internal set; }
@@ -165,7 +166,7 @@ internal class Job : JobMasterBaseModel
         string clusterId,
         IWritableMessageData? data,
         DateTime? scheduledAt,
-        JobMasterTriggerSourceType triggerSourceType,
+        JobTriggerSourceType triggerSourceType,
         Guid? sourceId)
     {
         return new Job(clusterId)

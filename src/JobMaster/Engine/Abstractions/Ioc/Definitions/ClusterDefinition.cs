@@ -1,5 +1,6 @@
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Ioc.Definitions;
 
@@ -7,7 +8,7 @@ internal sealed class ClusterDefinition
 {
     public string? ClusterId { get; set; }
 
-    public ISet<JobMasterPriority> DisabledPriorities { get; } = new HashSet<JobMasterPriority>();
+    public ISet<JobPriority> DisabledPriorities { get; } = new HashSet<JobPriority>();
     
     public string? RepoType { get; set; }
     public string? ConnString { get; set; }
@@ -29,7 +30,7 @@ internal sealed class ClusterDefinition
     
     public IList<AgentConnectionDefinition> AgentConnections { get; set; } = new List<AgentConnectionDefinition>();
     public IList<WorkerDefinition> Workers { get; set; } = new List<WorkerDefinition>();
-    public Action<LogItem>? MirrorLog { get; set; }
+    public Action<LogRecord>? MirrorLog { get; set; }
     public string? MirrorLogFilePath { get; set; }
     public int? MirrorLogMaxBufferItems { get; set; }
     public TimeSpan? MirrorLogFlushInterval { get; set; }
@@ -118,9 +119,9 @@ internal sealed class ClusterDefinition
     }
 
     // Shared by IClusterConfigSelector.DisablePriority and IClusterStandaloneConfigSelector.DisablePriority.
-    public void DisablePriority(JobMasterPriority priority)
+    public void DisablePriority(JobPriority priority)
     {
-        if (priority == JobMasterPriority.Medium)
+        if (priority == JobPriority.Medium)
             throw new ArgumentException("Medium priority cannot be disabled.", nameof(priority));
         DisabledPriorities.Add(priority);
     }

@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
@@ -30,7 +31,7 @@ public class ApiRecurringScheduleModel : ApiClusterBaseModel
     /// <summary>Key-value metadata passed to the handler on each occurrence.</summary>
     public IDictionary<string, object?> Metadata { get; set; } = new Dictionary<string, object?>();
     /// <summary>Execution priority per occurrence, or <c>null</c> to use the handler default.</summary>
-    public JobMasterPriority? Priority { get; set; }
+    public JobPriority? Priority { get; set; }
     /// <summary>Max retries per occurrence, or <c>null</c> to use the handler default.</summary>
     public int? MaxNumberOfRetries { get; set; }
     /// <summary>Max execution time per occurrence, or <c>null</c> to use the handler default.</summary>
@@ -102,8 +103,8 @@ public class ApiRecurringScheduleModel : ApiClusterBaseModel
         };
     }
 
-    internal static ApiRecurringScheduleModel FromDomain(RecurringScheduleRawModel scheduleRawModel)
+    internal static ApiRecurringScheduleModel FromDomain(RecurringScheduleRecord scheduleRawModel)
     {
-        return FromDomain(RecurringScheduleConvertUtil.ToRecurringSchedule(scheduleRawModel));
+        return FromDomain(RecurringScheduleMapper.ToRecurringSchedule(scheduleRawModel));
     }
 }

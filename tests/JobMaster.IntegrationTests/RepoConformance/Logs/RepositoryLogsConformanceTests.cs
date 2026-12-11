@@ -1,7 +1,7 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Utils;
 using Xunit;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.IntegrationTests.RepoConformance.Logs;
 
@@ -24,9 +24,9 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
 
     protected virtual Task SettleAsync() => Task.CompletedTask;
 
-    private LogItem NewItem(JobMasterLogLevel level, JobMasterLogCategory? category, string message, string? referenceId = null, DateTime? timestamp = null)
+    private LogRecord NewItem(JobMasterLogLevel level, JobMasterLogCategory? category, string message, string? referenceId = null, DateTime? timestamp = null)
     {
-        return new LogItem
+        return new LogRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             ClusterId = Fixture.ClusterId,
@@ -47,7 +47,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
     {
         var item = NewItem(JobMasterLogLevel.Warning, JobMasterLogCategory.Cluster, "hello world", referenceId: "ref-1");
 
-        await Fixture.MasterLogs.BulkInsertAsync(new List<LogItem> { item });
+        await Fixture.MasterLogs.BulkInsertAsync(new List<LogRecord> { item });
 
         // GetAsync is a point lookup by id -- reads the document store directly, not an index, so no
         // settle delay needed here (unlike the Query/Count-based tests below).
@@ -82,29 +82,29 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         var error = NewItem(JobMasterLogLevel.Error, JobMasterLogCategory.Job, "job failed unexpectedly", referenceId: refId);
         var info = NewItem(JobMasterLogLevel.Info, JobMasterLogCategory.Bucket, "unrelated info message");
 
-        await Fixture.MasterLogs.BulkInsertAsync(new List<LogItem> { warn, error, info });
+        await Fixture.MasterLogs.BulkInsertAsync(new List<LogRecord> { warn, error, info });
         await SettleAsync();
 
-        var byLevel = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria { Level = JobMasterLogLevel.Warning, CountLimit = 100 });
+        var byLevel = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria { Level = JobMasterLogLevel.Warning, CountLimit = 100 });
         Assert.Contains(byLevel, x => x.Id == warn.Id);
         Assert.DoesNotContain(byLevel, x => x.Id == error.Id);
 
-        var byCategory = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria { Category = JobMasterLogCategory.Bucket, CountLimit = 100 });
+        var byCategory = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria { Category = JobMasterLogCategory.Bucket, CountLimit = 100 });
         Assert.Contains(byCategory, x => x.Id == warn.Id);
         Assert.Contains(byCategory, x => x.Id == info.Id);
         Assert.DoesNotContain(byCategory, x => x.Id == error.Id);
 
-        var byReferenceId = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria { ReferenceIds = new List<string> { refId }, CountLimit = 100 });
+        var byReferenceId = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria { ReferenceIds = new List<string> { refId }, CountLimit = 100 });
         Assert.Contains(byReferenceId, x => x.Id == warn.Id);
         Assert.Contains(byReferenceId, x => x.Id == error.Id);
         Assert.DoesNotContain(byReferenceId, x => x.Id == info.Id);
 
         // Several references match any of them.
-        var byAnyReferenceId = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria { ReferenceIds = new List<string> { "no-such-ref", refId }, CountLimit = 100 });
+        var byAnyReferenceId = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria { ReferenceIds = new List<string> { "no-such-ref", refId }, CountLimit = 100 });
         Assert.Contains(byAnyReferenceId, x => x.Id == warn.Id);
         Assert.DoesNotContain(byAnyReferenceId, x => x.Id == info.Id);
 
-        var byKeyword = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria { Keyword = "rebalanced", CountLimit = 100 });
+        var byKeyword = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria { Keyword = "rebalanced", CountLimit = 100 });
         Assert.Contains(byKeyword, x => x.Id == warn.Id);
         Assert.DoesNotContain(byKeyword, x => x.Id == error.Id);
         Assert.DoesNotContain(byKeyword, x => x.Id == info.Id);
@@ -116,7 +116,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         var groupReferenceId = "range-" + JobMasterRandomUtil.NewGuid4().ToString("N");
         var baseTime = DateTime.UtcNow.AddHours(-1);
 
-        var items = new List<LogItem>();
+        var items = new List<LogRecord>();
         for (var i = 0; i < 5; i++)
         {
             items.Add(NewItem(JobMasterLogLevel.Info, JobMasterLogCategory.Api, $"msg-{i}", referenceId: groupReferenceId, timestamp: baseTime.AddMinutes(i)));
@@ -124,7 +124,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         await Fixture.MasterLogs.BulkInsertAsync(items);
         await SettleAsync();
 
-        var inRange = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria
+        var inRange = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria
         {
             ReferenceIds = new List<string> { groupReferenceId },
             FromTimestamp = baseTime.AddMinutes(1).AddSeconds(-1),
@@ -133,7 +133,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         });
         Assert.Equal(3, inRange.Count); // i = 1,2,3
 
-        var paged = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria
+        var paged = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria
         {
             ReferenceIds = new List<string> { groupReferenceId },
             CountLimit = 2,
@@ -153,7 +153,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         await Fixture.MasterLogs.BulkInsertAsync(items);
         await SettleAsync();
 
-        var count = await Fixture.MasterLogs.CountAsync(new LogItemQueryCriteria { ReferenceIds = new List<string> { groupReferenceId }, CountLimit = 2 });
+        var count = await Fixture.MasterLogs.CountAsync(new LogQueryCriteria { ReferenceIds = new List<string> { groupReferenceId }, CountLimit = 2 });
         Assert.Equal(7, count);
     }
 
@@ -170,7 +170,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         var newer = NewItem(JobMasterLogLevel.Info, null, "new", referenceId: groupReferenceId, timestamp: baseTime.AddMinutes(30));
 
         await Fixture.MasterLogs.BulkInsertAsync(older);
-        await Fixture.MasterLogs.BulkInsertAsync(new List<LogItem> { newer });
+        await Fixture.MasterLogs.BulkInsertAsync(new List<LogRecord> { newer });
         // Let the writes settle before the one-shot delete -- DeleteByTimestampAsync isn't safe to retry
         // (a retry would delete additional records beyond `limit`, not just re-check the same outcome),
         // so the writes need to be visible before calling it once.
@@ -180,7 +180,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         Assert.Equal(2, deleted);
 
         await SettleAsync();
-        var remaining = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria { ReferenceIds = new List<string> { groupReferenceId }, CountLimit = 100 });
+        var remaining = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria { ReferenceIds = new List<string> { groupReferenceId }, CountLimit = 100 });
         Assert.Equal(3, remaining.Count); // 4 older - 2 deleted + 1 newer
         Assert.Contains(remaining, x => x.Id == newer.Id);
 
@@ -203,14 +203,14 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         var oldJobExecutionLog = NewItem(JobMasterLogLevel.Error, JobMasterLogCategory.JobExecution, "old exec log", referenceId: groupReferenceId, timestamp: baseTime);
         var oldOtherLog = NewItem(JobMasterLogLevel.Info, JobMasterLogCategory.Job, "old other log", referenceId: groupReferenceId, timestamp: baseTime);
 
-        await Fixture.MasterLogs.BulkInsertAsync(new List<LogItem> { oldJobExecutionLog, oldOtherLog });
+        await Fixture.MasterLogs.BulkInsertAsync(new List<LogRecord> { oldJobExecutionLog, oldOtherLog });
         await SettleAsync();
 
         var deleted = await Fixture.MasterLogs.DeleteByTimestampAsync(cutoff, limit: 100, excludeCategory: JobMasterLogCategory.JobExecution);
         Assert.Equal(1, deleted);
 
         await SettleAsync();
-        var remaining = await Fixture.MasterLogs.QueryAsync(new LogItemQueryCriteria { ReferenceIds = new List<string> { groupReferenceId }, CountLimit = 100 });
+        var remaining = await Fixture.MasterLogs.QueryAsync(new LogQueryCriteria { ReferenceIds = new List<string> { groupReferenceId }, CountLimit = 100 });
         Assert.Equal(oldJobExecutionLog.Id, Assert.Single(remaining).Id);
 
         // DeleteByTimestampAsync is an unscoped, cluster-wide blanket delete with no lower bound -- the
@@ -236,7 +236,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         var wrongCategory = NewItem(JobMasterLogLevel.Error, JobMasterLogCategory.Job, "wrong category", referenceId: ref1);
         var unrequestedRef = NewItem(JobMasterLogLevel.Error, JobMasterLogCategory.JobExecution, "for ref3", referenceId: ref3);
 
-        await Fixture.MasterLogs.BulkInsertAsync(new List<LogItem> { log1, log2, wrongCategory, unrequestedRef });
+        await Fixture.MasterLogs.BulkInsertAsync(new List<LogRecord> { log1, log2, wrongCategory, unrequestedRef });
         await SettleAsync();
 
         var results = await Fixture.MasterLogs.QueryForReferenceIdsAsync(JobMasterLogCategory.JobExecution, new List<string> { ref1, ref2 });
@@ -255,7 +255,7 @@ public abstract class RepositoryLogsConformanceTests<TFixture>
         var item2 = NewItem(JobMasterLogLevel.Info, JobMasterLogCategory.JobExecution, "del-by-id-2");
         var untouched = NewItem(JobMasterLogLevel.Info, JobMasterLogCategory.JobExecution, "del-by-id-untouched");
 
-        await Fixture.MasterLogs.BulkInsertAsync(new List<LogItem> { item1, item2, untouched });
+        await Fixture.MasterLogs.BulkInsertAsync(new List<LogRecord> { item1, item2, untouched });
 
         var deleted = await Fixture.MasterLogs.DeleteByIdsAsync(new List<Guid> { item1.Id, item2.Id });
         Assert.Equal(2, deleted);

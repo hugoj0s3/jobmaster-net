@@ -1,9 +1,10 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -21,7 +22,7 @@ internal class MasterRecurringScheduleIntakeService : JobMasterClusterAwareCompo
         this.masterClusterConfigurationService = masterClusterConfigurationService;
     }
 
-    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
     {
         var clusterMode = masterClusterConfigurationService.Get()?.ClusterMode;
 
@@ -41,7 +42,7 @@ internal class MasterRecurringScheduleIntakeService : JobMasterClusterAwareCompo
             }
             case ClusterMode.Active:
             {
-                var notActive = schedules.Where(s => s.Status != RecurringScheduleStatus.Active).ToList();
+                var notActive = schedules.Where(s => s.Status != RecurringScheduleRecordStatus.Active).ToList();
                 if (notActive.Count > 0)
                 {
                     throw new InvalidOperationException(

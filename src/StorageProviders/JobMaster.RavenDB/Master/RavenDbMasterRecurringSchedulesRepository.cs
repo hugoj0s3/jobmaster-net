@@ -7,10 +7,8 @@ using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background;
 using JobMaster.Engine.Ioc.Markups;
@@ -20,6 +18,10 @@ using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
 using Raven.Client.Documents.Queries;
 using Raven.Client.Exceptions;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.RavenDB.Master;
 
@@ -33,9 +35,9 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
     // Used by GetByStaticId -- the one read here that needs to see a very recent write.
     private static readonly TimeSpan NonStaleResultsTimeout = TimeSpan.FromSeconds(2);
 
-    private static readonly RecurringScheduleStatus[] TerminatedStatuses =
+    private static readonly RecurringScheduleRecordStatus[] TerminatedStatuses =
     {
-        RecurringScheduleStatus.Inactive, RecurringScheduleStatus.Canceled, RecurringScheduleStatus.Completed,
+        RecurringScheduleRecordStatus.Inactive, RecurringScheduleRecordStatus.Canceled, RecurringScheduleRecordStatus.Completed,
     };
 
     private readonly IDocumentStore store;
@@ -57,7 +59,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
 
     // ==================== Add ====================
 
-    public void Add(RecurringScheduleRawModel scheduleRaw)
+    public void Add(RecurringScheduleRecord scheduleRaw)
     {
         using var session = store.OpenSession();
         var doc = ToDocument(scheduleRaw);
@@ -69,13 +71,13 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         }
         catch (ConcurrencyException ex)
         {
-            throw new JobMasterDuplicationException(scheduleRaw.Id, "RecurringSchedule", ex);
+            throw new StorageDuplicateException(scheduleRaw.Id, "RecurringSchedule", ex);
         }
 
         scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
     }
 
-    public async Task AddAsync(RecurringScheduleRawModel scheduleRaw)
+    public async Task AddAsync(RecurringScheduleRecord scheduleRaw)
     {
         using var session = store.OpenAsyncSession();
         var doc = ToDocument(scheduleRaw);
@@ -87,7 +89,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         }
         catch (ConcurrencyException ex)
         {
-            throw new JobMasterDuplicationException(scheduleRaw.Id, "RecurringSchedule", ex);
+            throw new StorageDuplicateException(scheduleRaw.Id, "RecurringSchedule", ex);
         }
 
         scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
@@ -95,7 +97,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
 
     // ==================== Update ====================
 
-    public void Update(RecurringScheduleRawModel scheduleRaw)
+    public void Update(RecurringScheduleRecord scheduleRaw)
     {
         using var session = store.OpenSession();
         var existing = session.Load<RavenDbRecurringScheduleDocument>(DocumentId(scheduleRaw.Id));
@@ -114,13 +116,13 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         }
         catch (ConcurrencyException)
         {
-            throw new JobMasterVersionConflictException(scheduleRaw.Id, "RecurringSchedule", scheduleRaw.Version);
+            throw new StorageVersionConflictException(scheduleRaw.Id, "RecurringSchedule", scheduleRaw.Version);
         }
 
         scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
     }
 
-    public async Task UpdateAsync(RecurringScheduleRawModel scheduleRaw)
+    public async Task UpdateAsync(RecurringScheduleRecord scheduleRaw)
     {
         using var session = store.OpenAsyncSession();
         var existing = await session.LoadAsync<RavenDbRecurringScheduleDocument>(DocumentId(scheduleRaw.Id));
@@ -139,7 +141,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         }
         catch (ConcurrencyException)
         {
-            throw new JobMasterVersionConflictException(scheduleRaw.Id, "RecurringSchedule", scheduleRaw.Version);
+            throw new StorageVersionConflictException(scheduleRaw.Id, "RecurringSchedule", scheduleRaw.Version);
         }
 
         scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
@@ -170,21 +172,21 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         return await session.Advanced.ExistsAsync(DocumentId(recurringScheduleId));
     }
 
-    public RecurringScheduleRawModel? Get(Guid recurringScheduleId)
+    public RecurringScheduleRecord? Get(Guid recurringScheduleId)
     {
         using var session = store.OpenSession();
         var doc = session.Load<RavenDbRecurringScheduleDocument>(DocumentId(recurringScheduleId));
         return doc == null ? null : ToDomain(doc, session.Advanced.GetChangeVectorFor(doc));
     }
 
-    public async Task<RecurringScheduleRawModel?> GetAsync(Guid recurringScheduleId)
+    public async Task<RecurringScheduleRecord?> GetAsync(Guid recurringScheduleId)
     {
         using var session = store.OpenAsyncSession();
         var doc = await session.LoadAsync<RavenDbRecurringScheduleDocument>(DocumentId(recurringScheduleId));
         return doc == null ? null : ToDomain(doc, session.Advanced.GetChangeVectorFor(doc));
     }
 
-    public RecurringScheduleRawModel? GetByStaticId(string staticId)
+    public RecurringScheduleRecord? GetByStaticId(string staticId)
     {
         using var session = store.OpenSession();
         var rql = $"from '{CollectionName}' as e where e.ClusterId = $clusterId and e.StaticDefinitionId = $staticId and e.RecurringScheduleType = $staticType limit 0, 1";
@@ -192,7 +194,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
             .WaitForNonStaleResults(NonStaleResultsTimeout)
             .AddParameter("clusterId", ClusterConnConfig.ClusterId)
             .AddParameter("staticId", staticId)
-            .AddParameter("staticType", RecurringScheduleType.Static)
+            .AddParameter("staticType", RecurringScheduleRecordType.Static)
             .ToList()
             .FirstOrDefault();
 
@@ -201,7 +203,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
 
     // ==================== Query / Count ====================
 
-    public IList<RecurringScheduleRawModel> Query(RecurringScheduleQueryCriteria queryCriteria)
+    public IList<RecurringScheduleRecord> Query(RecurringScheduleQueryCriteria queryCriteria)
     {
         using var session = store.OpenSession();
         var (rql, parameters) = BuildQueryRql(queryCriteria);
@@ -212,7 +214,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         return docs.Select(doc => ToDomain(doc, session.Advanced.GetChangeVectorFor(doc))).ToList();
     }
 
-    public async Task<IList<RecurringScheduleRawModel>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria)
+    public async Task<IList<RecurringScheduleRecord>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria)
     {
         using var session = store.OpenAsyncSession();
         var (rql, parameters) = BuildQueryRql(queryCriteria);
@@ -246,7 +248,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         return (rql, parameters);
     }
 
-    private static string MapSortProperty(string property) => property == nameof(RecurringScheduleRawModel.Id) ? "ScheduleId" : property;
+    private static string MapSortProperty(string property) => property == nameof(RecurringScheduleRecord.Id) ? "ScheduleId" : property;
 
     // ==================== ProbeCountForAcquireAsync ====================
 
@@ -280,7 +282,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
 
     // ==================== AcquireAndFetchAsync ====================
 
-    public async Task<IList<RecurringScheduleRawModel>> AcquireAndFetchAsync(RecurringScheduleQueryCriteria queryCriteria, Guid partitionLockId, DateTime expiresAtUtc)
+    public async Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(RecurringScheduleQueryCriteria queryCriteria, Guid partitionLockId, DateTime expiresAtUtc)
     {
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must not be empty", nameof(partitionLockId));
 
@@ -301,7 +303,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
         foreach (var kv in parameters) candidateQuery = candidateQuery.AddParameter(kv.Key, kv.Value);
         var candidateIds = (await candidateQuery.ToListAsync()).Select(p => p.Id).ToArray();
 
-        if (candidateIds.Length == 0) return new List<RecurringScheduleRawModel>();
+        if (candidateIds.Length == 0) return new List<RecurringScheduleRecord>();
 
         // Step 2: server-side patch, one round trip covering every candidate, live-state re-check inside
         // the update script -- same mechanism as Jobs.
@@ -359,7 +361,7 @@ update {{
             QueryParameters = new Parameters
             {
                 ["clusterId"] = ClusterConnConfig.ClusterId,
-                ["staticType"] = RecurringScheduleType.Static,
+                ["staticType"] = RecurringScheduleRecordType.Static,
                 ["staticDefinitionIds"] = staticDefinitionIds.ToArray(),
                 ["ensuredAt"] = ensuredAtUtc,
             },
@@ -387,12 +389,12 @@ update {{
             QueryParameters = new Parameters
             {
                 ["clusterId"] = ClusterConnConfig.ClusterId,
-                ["staticType"] = RecurringScheduleType.Static,
+                ["staticType"] = RecurringScheduleRecordType.Static,
                 ["cutoff"] = cutoffUtc,
                 ["now"] = now,
-                ["inactive"] = RecurringScheduleStatus.Inactive,
-                ["canceled"] = RecurringScheduleStatus.Canceled,
-                ["completed"] = RecurringScheduleStatus.Completed,
+                ["inactive"] = RecurringScheduleRecordStatus.Inactive,
+                ["canceled"] = RecurringScheduleRecordStatus.Canceled,
+                ["completed"] = RecurringScheduleRecordStatus.Completed,
             },
         }, new QueryOperationOptions { AllowStale = true }));
         var result = await operation.WaitForCompletionAsync<BulkOperationResult>();
@@ -408,7 +410,7 @@ update {{
         return await DeleteByIdsAsync(ids);
     }
 
-    public async Task<IList<RecurringScheduleRawModel>> QueryTerminatedToPurgeAsync(DateTime cutoffUtc, int limit)
+    public async Task<IList<RecurringScheduleRecord>> QueryTerminatedToPurgeAsync(DateTime cutoffUtc, int limit)
     {
         var cutoff = DateTime.SpecifyKind(cutoffUtc, DateTimeKind.Utc);
         using var session = store.OpenAsyncSession();
@@ -461,7 +463,7 @@ update {{
         return totalDeleted;
     }
 
-    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
     {
         if (schedules.Count == 0) return new List<Guid>();
 
@@ -498,13 +500,13 @@ update {{
     }
 
     // Pure "insert if not present" unit, no exception handling -- reused at every fallback granularity.
-    private async Task<IList<RecurringScheduleRawModel>> InternalBulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+    private async Task<IList<RecurringScheduleRecord>> InternalBulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
     {
         using var session = store.OpenAsyncSession();
         var ids = schedules.Select(s => DocumentId(s.Id)).ToArray();
         var existingDocs = await session.LoadAsync<RavenDbRecurringScheduleDocument>(ids);
 
-        var pendingInserts = new List<(RecurringScheduleRawModel Model, RavenDbRecurringScheduleDocument Document)>();
+        var pendingInserts = new List<(RecurringScheduleRecord Model, RavenDbRecurringScheduleDocument Document)>();
         foreach (var schedule in schedules)
         {
             if (existingDocs[DocumentId(schedule.Id)] != null) continue; // Already exists -- leave untouched.
@@ -515,7 +517,7 @@ update {{
             pendingInserts.Add((schedule, doc));
         }
 
-        if (pendingInserts.Count == 0) return new List<RecurringScheduleRawModel>();
+        if (pendingInserts.Count == 0) return new List<RecurringScheduleRecord>();
 
         await session.SaveChangesAsync();
 
@@ -527,11 +529,11 @@ update {{
         return pendingInserts.Select(x => x.Model).ToList();
     }
 
-    private async Task<(IList<RecurringScheduleRawModel> SucceededSchedules, IList<RecurringScheduleRawModel> FailedSchedules)> BulkInsertFallbackPerPartitionAsync(
-        IList<RecurringScheduleRawModel> schedules)
+    private async Task<(IList<RecurringScheduleRecord> SucceededSchedules, IList<RecurringScheduleRecord> FailedSchedules)> BulkInsertFallbackPerPartitionAsync(
+        IList<RecurringScheduleRecord> schedules)
     {
-        var failedSchedules = new List<RecurringScheduleRawModel>();
-        var succeededSchedules = new List<RecurringScheduleRawModel>();
+        var failedSchedules = new List<RecurringScheduleRecord>();
+        var succeededSchedules = new List<RecurringScheduleRecord>();
 
         foreach (var partition in schedules.Partition(FallbackPartitionSize))
         {
@@ -553,7 +555,7 @@ update {{
         return (succeededSchedules, failedSchedules);
     }
 
-    private async Task<IList<Guid>> BulkInsertFallbackPerRowAsync(IList<RecurringScheduleRawModel> schedules)
+    private async Task<IList<Guid>> BulkInsertFallbackPerRowAsync(IList<RecurringScheduleRecord> schedules)
     {
         var insertedIds = new ConcurrentBag<Guid>();
 
@@ -564,7 +566,7 @@ update {{
             {
                 try
                 {
-                    var saved = await InternalBulkInsertIfNotExistsAsync(new List<RecurringScheduleRawModel> { schedule });
+                    var saved = await InternalBulkInsertIfNotExistsAsync(new List<RecurringScheduleRecord> { schedule });
                     foreach (var s in saved) insertedIds.Add(s.Id);
                 }
                 catch (ConcurrencyException)
@@ -628,7 +630,7 @@ update {{
         if (criteria.CanceledOrInactive == true)
         {
             where.Add("e.Status in ($canceledOrInactiveStatuses)");
-            parameters["canceledOrInactiveStatuses"] = new[] { RecurringScheduleStatus.Canceled, RecurringScheduleStatus.Inactive };
+            parameters["canceledOrInactiveStatuses"] = new[] { RecurringScheduleRecordStatus.Canceled, RecurringScheduleRecordStatus.Inactive };
         }
 
         if (criteria.RecurringScheduleType.HasValue)
@@ -679,7 +681,7 @@ update {{
 
     // ==================== Mapping ====================
 
-    private RavenDbRecurringScheduleDocument ToDocument(RecurringScheduleRawModel model)
+    private RavenDbRecurringScheduleDocument ToDocument(RecurringScheduleRecord model)
     {
         var doc = new RavenDbRecurringScheduleDocument
         {
@@ -699,11 +701,11 @@ update {{
             MaxNumberOfRetries = model.MaxNumberOfRetries,
             TimeoutTicks = model.Timeout?.Ticks,
             BucketId = model.BucketId,
-            AgentConnectionId = model.AgentConnectionId?.IdValue,
+            AgentConnectionId = model.AgentConnectionId,
             AgentWorkerId = model.AgentWorkerId,
             PartitionLockId = model.PartitionLockId,
-            HostId = model.HostId?.IdValue,
-            HostDisplayName = model.HostId?.HostDisplayName,
+            HostId = model.HostId,
+            HostDisplayName = model.HostDisplayName,
             PartitionLockExpiresAt = model.PartitionLockExpiresAt.HasValue ? DateTime.SpecifyKind(model.PartitionLockExpiresAt.Value, DateTimeKind.Utc) : null,
             CreatedAt = DateTime.SpecifyKind(model.CreatedAt, DateTimeKind.Utc),
             StartAfter = model.StartAfter.HasValue ? DateTime.SpecifyKind(model.StartAfter.Value, DateTimeKind.Utc) : null,
@@ -730,7 +732,7 @@ update {{
 
         if (string.IsNullOrEmpty(metadataJson)) return;
 
-        var dict = KeyValueBagUtil.DeserializeMetadata(metadataJson).ToDictionary();
+        var dict = StorageJson.ReadValues(metadataJson);
         foreach (var kv in dict)
         {
             var key = kv.Key.ToLowerInvariant();
@@ -752,9 +754,9 @@ update {{
         }
     }
 
-    private static RecurringScheduleRawModel ToDomain(RavenDbRecurringScheduleDocument doc, string? version)
+    private static RecurringScheduleRecord ToDomain(RavenDbRecurringScheduleDocument doc, string? version)
     {
-        var model = new RecurringScheduleRawModel(doc.ClusterId)
+        var model = new RecurringScheduleRecord(doc.ClusterId)
         {
             Id = doc.ScheduleId,
             Expression = doc.Expression,
@@ -772,7 +774,7 @@ update {{
             MaxNumberOfRetries = doc.MaxNumberOfRetries,
             Timeout = doc.TimeoutTicks.HasValue ? TimeSpan.FromTicks(doc.TimeoutTicks.Value) : null,
             BucketId = doc.BucketId,
-            AgentConnectionId = !string.IsNullOrEmpty(doc.AgentConnectionId) ? new AgentConnectionId(doc.AgentConnectionId!) : null,
+            AgentConnectionId = doc.AgentConnectionId,
             AgentWorkerId = doc.AgentWorkerId,
             PartitionLockId = doc.PartitionLockId,
             PartitionLockExpiresAt = doc.PartitionLockExpiresAt,
@@ -784,9 +786,8 @@ update {{
             HasFailedOnLastPlanExecution = doc.HasFailedOnLastPlanExecution,
             IsJobCancellationPending = doc.IsJobCancellationPending,
             WorkerLane = doc.WorkerLane,
-            HostId = !string.IsNullOrEmpty(doc.HostId) && !string.IsNullOrEmpty(doc.HostDisplayName)
-                ? HostId.Recover(doc.HostDisplayName!, doc.HostId!)
-                : null,
+            HostId = doc.HostId,
+            HostDisplayName = doc.HostDisplayName,
         };
 
         model.SetVersion(version ?? string.Empty);

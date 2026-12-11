@@ -1,5 +1,6 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Models;
 

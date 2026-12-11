@@ -2,25 +2,26 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Repositories.Agent;
 
 internal interface IAgentJobsDispatcherRepository : IJobMasterClusterAwareComponent
 {
-    string PushSavePendingRecur(RecurringScheduleRawModel recurringScheduleRaw);
-    Task<string> PushSavePendingRecurAsync(RecurringScheduleRawModel recurringScheduleRaw);
+    string PushSavePendingRecur(RecurringScheduleRecord recurringScheduleRaw);
+    Task<string> PushSavePendingRecurAsync(RecurringScheduleRecord recurringScheduleRaw);
     
-    string PushSavePendingJob(JobRawModel jobRaw);
-    Task<string> PushSavePendingJobAsync(JobRawModel jobRaw);
+    string PushSavePendingJob(JobRecord jobRaw);
+    Task<string> PushSavePendingJobAsync(JobRecord jobRaw);
     
-    Task<IList<string>> BulkPushSavePendingJobAsync(string bucketId, IList<JobRawModel> jobRaw);
+    Task<IList<string>> BulkPushSavePendingJobAsync(string bucketId, IList<JobRecord> jobRaw);
     
-    string PushForProcessing(JobRawModel jobRaw);
-    Task<string> PushForProcessingAsync(JobRawModel jobRaw);
+    string PushForProcessing(JobRecord jobRaw);
+    Task<string> PushForProcessingAsync(JobRecord jobRaw);
 
-    Task<IList<string>> BulkPushForProcessingAsync(string bucketId, IList<JobRawModel> jobRaw);
+    Task<IList<string>> BulkPushForProcessingAsync(string bucketId, IList<JobRecord> jobRaw);
 
-    Task<IList<JobRawModel>> PullForProcessingAsync(string bucketId, int numberOfJobs, DateTime? scheduleTo);
+    Task<IList<JobRecord>> PullForProcessingAsync(string bucketId, int numberOfJobs, DateTime? scheduleTo);
     
     /// <summary>
     /// Lease + ack, the usual at-least-once read of a queue (an SQS visibility timeout, a Service Bus peek-lock): a
@@ -31,7 +32,7 @@ internal interface IAgentJobsDispatcherRepository : IJobMasterClusterAwareCompon
     /// A message leased <see cref="JobMasterConstants.MaxSavePendingLeaseCount"/> times is not returned: it is moved
     /// to the bucket's terminated address and logged. Same for <see cref="LeaseSavePendingRecurAsync"/>.
     /// </summary>
-    Task<IList<(JobRawModel Job, string AckKey)>> LeaseSavePendingJobsAsync(string bucketId, int numberOfJobs, TimeSpan lease);
+    Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(string bucketId, int numberOfJobs, TimeSpan lease);
 
     /// <summary>
     /// Confirms leased messages are done, removing them: call it only once their job is on master. The second half of
@@ -43,7 +44,7 @@ internal interface IAgentJobsDispatcherRepository : IJobMasterClusterAwareCompon
     /// Lease + ack for recurring schedules: same as <see cref="LeaseSavePendingJobsAsync"/>, acked with
     /// <see cref="AckSavePendingRecurAsync"/> once the schedule is on master.
     /// </summary>
-    Task<IList<(RecurringScheduleRawModel Schedule, string AckKey)>> LeaseSavePendingRecurAsync(string bucketId, int numberOfSchedules, TimeSpan lease);
+    Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(string bucketId, int numberOfSchedules, TimeSpan lease);
 
     /// <summary>
     /// Confirms leased recurring schedule messages are done, removing them: call it only once their schedule is on

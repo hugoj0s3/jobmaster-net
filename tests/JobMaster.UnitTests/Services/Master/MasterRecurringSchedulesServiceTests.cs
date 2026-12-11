@@ -2,11 +2,12 @@ using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -22,7 +23,7 @@ public class MasterRecurringSchedulesServiceTests
         var repo = new Mock<IMasterRecurringSchedulesRepository>(MockBehavior.Strict);
 
         var id = JobMasterRandomUtil.NewGuid4();
-        var raw = new RecurringScheduleRawModel(clusterId)
+        var raw = new RecurringScheduleRecord(clusterId)
         {
             Id = id,
             JobDefinitionId = "job-def",
@@ -51,7 +52,7 @@ public class MasterRecurringSchedulesServiceTests
         var repo = new Mock<IMasterRecurringSchedulesRepository>(MockBehavior.Strict);
 
         var id = JobMasterRandomUtil.NewGuid4();
-        var raw = new RecurringScheduleRawModel(clusterId)
+        var raw = new RecurringScheduleRecord(clusterId)
         {
             Id = id,
             JobDefinitionId = "job-def",
@@ -92,7 +93,7 @@ public class MasterRecurringSchedulesServiceTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
         var repo = new Mock<IMasterRecurringSchedulesRepository>(MockBehavior.Strict);
-        var raw = new RecurringScheduleRawModel(clusterId)
+        var raw = new RecurringScheduleRecord(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = "job-def",
@@ -100,14 +101,14 @@ public class MasterRecurringSchedulesServiceTests
             ExpressionTypeId = "cron",
             CreatedAt = DateTime.UtcNow,
         };
-        IList<RecurringScheduleRawModel>? sent = null;
-        repo.Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRawModel>>()))
-            .Callback<IList<RecurringScheduleRawModel>>(schedules => sent = schedules)
+        IList<RecurringScheduleRecord>? sent = null;
+        repo.Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<RecurringScheduleRecord>>()))
+            .Callback<IList<RecurringScheduleRecord>>(schedules => sent = schedules)
             .ReturnsAsync(new List<Guid> { raw.Id });
 
         var sut = new MasterRecurringSchedulesService(new Mock<IMasterDistributedLockerService>().Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IKnownExceptionIdentifier>().Object);
 
-        await sut.BulkInsertIfNotExistsAsync(new List<RecurringScheduleRawModel> { raw, raw });
+        await sut.BulkInsertIfNotExistsAsync(new List<RecurringScheduleRecord> { raw, raw });
 
         sent!.Select(s => s.Id).Should().Equal(raw.Id);
     }

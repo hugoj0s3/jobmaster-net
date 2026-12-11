@@ -3,11 +3,13 @@ using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Repositories;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Repositories;
 
@@ -21,7 +23,7 @@ public class AgentJobsDispatcherRepositoryLeaseTests
         var raw = new Mock<IAgentRawMessagesDispatcherRepository>();
         raw.SetupGet(r => r.IsPollingBased).Returns(true);
         raw.Setup(r => r.LeaseMessagesAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<TimeSpan>()))
-            .ReturnsAsync(new List<JobMasterRawMessage>
+            .ReturnsAsync(new List<RawMessageRecord>
             {
                 Message("exhausted", JobMasterConstants.MaxSavePendingLeaseCount),
                 Message("fine", JobMasterConstants.MaxSavePendingLeaseCount - 1),
@@ -37,15 +39,15 @@ public class AgentJobsDispatcherRepositoryLeaseTests
         raw.Verify(r => r.UpdateBucketAsync(address, It.Is<IList<string>>(ids => ids.SequenceEqual(new[] { "exhausted" })), terminated), Times.Once);
     }
 
-    private static JobMasterRawMessage Message(string messageId, int leaseCount)
+    private static RawMessageRecord Message(string messageId, int leaseCount)
     {
-        var job = new JobRawModel { Id = JobMasterRandomUtil.NewGuid4(), BucketId = BucketId };
-        return JobMasterRawMessage.RecoverFromDb(new JobMasterRawMessagePersistenceRecord
+        var job = new JobRecord { Id = JobMasterRandomUtil.NewGuid4(), BucketId = BucketId };
+        return new RawMessageRecord
         {
             MessageId = messageId,
-            Payload = InternalJobMasterSerializer.Serialize(job),
+            Payload = AgentMessagePayloadMapper.SerializeJob(job),
             CorrelationId = job.Id.ToString("N"),
             LeaseCount = leaseCount,
-        });
+        };
     }
 }

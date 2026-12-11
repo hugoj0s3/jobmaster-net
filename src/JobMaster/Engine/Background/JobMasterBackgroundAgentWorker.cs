@@ -10,7 +10,6 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Cancellation;
 using JobMaster.Engine.Background.Runners;
@@ -23,6 +22,7 @@ using JobMaster.Engine.Background.Runners.Migration;
 using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background;
 
@@ -37,7 +37,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
 
     public bool SkipWarmUpTime { get; private set; }
 
-    public IReadOnlyDictionary<JobMasterPriority, int> BucketQty { get; private set; } = null!;
+    public IReadOnlyDictionary<JobPriority, int> BucketQty { get; private set; } = null!;
 
     public JobMasterClusterConnectionConfig ClusterConnConfig { get; private set; } = null!;
 
@@ -386,7 +386,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
         }
     }
 
-    private async Task<IList<BucketModel>> CreateBucketsAsync(JobMasterPriority priority, int qty, AgentConnectionId agentConnectionId)
+    private async Task<IList<BucketModel>> CreateBucketsAsync(JobPriority priority, int qty, AgentConnectionId agentConnectionId)
     {
         var buckets = new List<BucketModel>();
         for (int i = 0; i < qty; i++)
@@ -405,7 +405,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
         return JobMasterClusterAwareAwareFactory.GetService<T>();
     }
 
-    public T GetClusterAwareRepository<T>() where T : class, IJobMasterClusterAwareMasterRepository
+    public T GetClusterAwareRepository<T>() where T : class
     {
         return JobMasterClusterAwareAwareFactory.GetMasterRepository<T>();
     }
@@ -460,7 +460,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
         {
             ClusterConnConfig = clusterConfig,
             MainServiceProvider = serviceProvider,
-            BucketQty = new ReadOnlyDictionary<JobMasterPriority, int>(workerDefinition.BucketQty),
+            BucketQty = new ReadOnlyDictionary<JobPriority, int>(workerDefinition.BucketQty),
             TransferBatchSize = workerDefinition.TransferBatchSize,
             BucketBufferSize = workerDefinition.BucketBufferSize,
             BucketBufferLeadTime = workerDefinition.BucketBufferLeadTime,
@@ -579,7 +579,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
        return jobsExecutionEngineFactory.Get(bucketId);
     }
 
-    public IJobsExecutionEngine GetOrCreateEngine(StopControl runnerStopControl, JobMasterPriority priority, string bucketId)
+    public IJobsExecutionEngine GetOrCreateEngine(StopControl runnerStopControl, JobPriority priority, string bucketId)
     {
         var bucket = BucketsCreatedOnRuntime.FirstOrDefault(b => b.Id == bucketId);
         if (bucket is null)

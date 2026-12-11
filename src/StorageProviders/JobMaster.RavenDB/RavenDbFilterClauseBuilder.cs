@@ -1,4 +1,5 @@
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.RavenDB;
 

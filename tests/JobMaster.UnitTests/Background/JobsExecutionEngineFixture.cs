@@ -1,3 +1,4 @@
+using JobMaster.Engine.Models;
 using System.Text.Json;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -11,6 +12,7 @@ using JobMaster.Engine.Background.Runners.JobsExecution;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background;
 
@@ -25,15 +27,15 @@ internal sealed record EngineFixture(
     string BucketId,
     string ClusterId,
     int BufferSize,
-    IList<JobRawModel> BulkUpdateWatcher,
-    IList<JobRawModel> SingleUpdateWatcher,
+    IList<JobRecord> BulkUpdateWatcher,
+    IList<JobRecord> SingleUpdateWatcher,
     Mock<IJobMasterBackgroundAgentWorker> Worker,
     Mock<IServiceProvider> ScopeServices);
 
 internal static class JobsExecutionEngineFixture
 {
     public static EngineFixture Create(
-        JobMasterPriority priority = JobMasterPriority.High,
+        JobPriority priority = JobPriority.High,
         int bufferSize = 10)
     {
         var clusterId = $"c{JobMasterRandomUtil.NewGuid4():N}";
@@ -78,25 +80,25 @@ internal static class JobsExecutionEngineFixture
         worker.Setup(x => x.GetClusterAwareService<IMasterClusterConfigurationService>()).Returns(clusterCfg.Object);
 
         // ── watchers ──────────────────────────────────────────────────────────
-        var bulkUpdateWatcher = new List<JobRawModel>();
-        var singleUpdateWatcher = new List<JobRawModel>();
+        var bulkUpdateWatcher = new List<JobRecord>();
+        var singleUpdateWatcher = new List<JobRecord>();
 
         jobs.Setup(x => x.QueryAsync(It.IsAny<JobQueryCriteria>()))
-            .ReturnsAsync(new List<JobRawModel>());
+            .ReturnsAsync(new List<JobRecord>());
 
-        jobs.Setup(x => x.BulkUpdateAsync(It.IsAny<IList<JobRawModel>>(), It.IsAny<OperationThrottler>()))
-            .Callback<IList<JobRawModel>, OperationThrottler>((list, _) =>
+        jobs.Setup(x => x.BulkUpdateAsync(It.IsAny<IList<JobRecord>>(), It.IsAny<OperationThrottler>()))
+            .Callback<IList<JobRecord>, OperationThrottler>((list, _) =>
             {
                 foreach (var job in list)
                     bulkUpdateWatcher.Add(Clone(job));
             })
-            .ReturnsAsync((IList<JobRawModel> list, OperationThrottler _) => list.ToList());
+            .ReturnsAsync((IList<JobRecord> list, OperationThrottler _) => list.ToList());
 
-        ops.Setup(x => x.UpdateAsync(It.IsAny<JobRawModel>(), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler>()))
-            .Callback<JobRawModel, JobExecution?, OperationThrottler>((job, _, __) => singleUpdateWatcher.Add(Clone(job)));
+        ops.Setup(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler>()))
+            .Callback<JobRecord, JobExecutionRecord?, OperationThrottler>((job, _, __) => singleUpdateWatcher.Add(Clone(job)));
 
-        ops.Setup(x => x.Update(It.IsAny<JobRawModel>(), It.IsAny<JobExecution?>(), It.IsAny<OperationThrottler>()))
-            .Callback<JobRawModel, JobExecution?, OperationThrottler>((job, _, __) => singleUpdateWatcher.Add(Clone(job)));
+        ops.Setup(x => x.Update(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler>()))
+            .Callback<JobRecord, JobExecutionRecord?, OperationThrottler>((job, _, __) => singleUpdateWatcher.Add(Clone(job)));
 
         ops.Setup(x => x.ExecWithRetryAsync(
                 It.IsAny<Action<IWorkerClusterOperations>>(),
@@ -112,17 +114,17 @@ internal static class JobsExecutionEngineFixture
             .Returns<Func<IWorkerClusterOperations, Task>, int, int>(
                 (func, _, __) => func(ops.Object));
 
-        ops.Setup(x => x.BulkUpdateAsync(It.IsAny<IList<JobRawModel>>()))
-            .Returns<IList<JobRawModel>>(list => jobs.Object.BulkUpdateAsync(list));
+        ops.Setup(x => x.BulkUpdateAsync(It.IsAny<IList<JobRecord>>()))
+            .Returns<IList<JobRecord>>(list => jobs.Object.BulkUpdateAsync(list));
 
         ops.Setup(x => x.BulkUpdateAsync(It.IsAny<BulkJobUpdateRequest>()))
             .Returns(Task.CompletedTask);
 
         ops.Setup(x => x.ExecWithRetryAsync(
-                It.IsAny<Func<IWorkerClusterOperations, Task<IList<JobRawModel>>>>(),
+                It.IsAny<Func<IWorkerClusterOperations, Task<IList<JobRecord>>>>(),
                 It.IsAny<int>(),
                 It.IsAny<int>()))
-            .Returns<Func<IWorkerClusterOperations, Task<IList<JobRawModel>>>, int, int>(
+            .Returns<Func<IWorkerClusterOperations, Task<IList<JobRecord>>>, int, int>(
                 (func, _, __) => func(ops.Object));
 
         var engine = new JobsExecutionEngine(worker.Object, StopControl.CreateLinked(worker.Object.StopControl), bucketId, priority);
@@ -155,14 +157,14 @@ internal static class JobsExecutionEngineFixture
     /// Creates an InBucket job with a past NextPlanExecutionAt so it passes the onboarding
     /// window check, and a far-future ProcessDeadline so it is not deadline-exceeded on arrival.
     /// </summary>
-    public static JobRawModel CreateInBucketJob(
+    public static JobRecord CreateInBucketJob(
         DateTime? nextPlanExecutionAt = null,
         string jobDefinitionId = FakeJobMasterHandler.DefinitionId)
     {
-        return new JobRawModel
+        return new JobRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.InBucket,
+            Status = JobRecordStatus.InBucket,
             JobDefinitionId = jobDefinitionId,
             NextPlanExecutionAt = nextPlanExecutionAt ?? DateTime.UtcNow.AddMinutes(-1),
             ProcessDeadline = DateTime.UtcNow.AddMinutes(10),
@@ -175,7 +177,7 @@ internal static class JobsExecutionEngineFixture
     /// repository-type MaxBatchSize (50, see <c>OperationThrottlerSettingsTemplateFactory</c>)
     /// partition boundary.
     /// </summary>
-    public static IList<JobRawModel> CreateInBucketJobMany(
+    public static IList<JobRecord> CreateInBucketJobMany(
         DateTime? nextPlanExecutionAt = null,
         int count = 50,
         string jobDefinitionId = FakeJobMasterHandler.DefinitionId)
@@ -186,17 +188,17 @@ internal static class JobsExecutionEngineFixture
     /// <summary>
     /// Creates an InBucket job tied to a recurring schedule.
     /// </summary>
-    public static JobRawModel CreateRecurringJob(
+    public static JobRecord CreateRecurringJob(
         Guid sourceId,
-        JobMasterTriggerSourceType triggerType = JobMasterTriggerSourceType.StaticRecurring)
+        JobTriggerSourceType triggerType = JobTriggerSourceType.StaticRecurring)
     {
-        return new JobRawModel
+        return new JobRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.InBucket,
+            Status = JobRecordStatus.InBucket,
             JobDefinitionId = FakeJobMasterHandler.DefinitionId,
             SourceId = sourceId,
-            TriggerSourceType = triggerType,
+            TriggerSourceType = triggerType.ToRecord(),
             NextPlanExecutionAt = DateTime.UtcNow.AddMinutes(-1),
             ProcessDeadline = DateTime.UtcNow.AddMinutes(10),
             Timeout = TimeSpan.FromMinutes(5),
@@ -204,16 +206,16 @@ internal static class JobsExecutionEngineFixture
     }
 
     /// <summary>
-    /// Creates an InBucket job whose <see cref="JobRawModel.ProcessDeadline"/> is already in the
+    /// Creates an InBucket job whose <see cref="JobRecord.ProcessDeadline"/> is already in the
     /// past so it will be returned by a deadline query and picked up by
     /// <c>CheckDeadlineJobsAsync</c>.
     /// </summary>
-    public static JobRawModel CreateDeadlineExceededJob()
+    public static JobRecord CreateDeadlineExceededJob()
     {
-        return new JobRawModel
+        return new JobRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.InBucket,
+            Status = JobRecordStatus.InBucket,
             JobDefinitionId = FakeJobMasterHandler.DefinitionId,
             NextPlanExecutionAt = DateTime.UtcNow.AddMinutes(-5),
             ProcessDeadline = DateTime.UtcNow.AddMinutes(-1),
@@ -231,6 +233,6 @@ internal static class JobsExecutionEngineFixture
     /// Returns a deep clone of <paramref name="job"/> by round-tripping through JSON,
     /// capturing the exact field values at the moment of the call.
     /// </summary>
-    private static JobRawModel Clone(JobRawModel job)
-        => JsonSerializer.Deserialize<JobRawModel>(JsonSerializer.Serialize(job))!;
+    private static JobRecord Clone(JobRecord job)
+        => JsonSerializer.Deserialize<JobRecord>(JsonSerializer.Serialize(job))!;
 }

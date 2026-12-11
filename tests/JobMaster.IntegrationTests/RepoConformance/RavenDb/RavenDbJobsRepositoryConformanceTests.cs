@@ -22,7 +22,7 @@ public sealed class RavenDbJobsRepositoryConformanceTests
     protected override Task SettleAsync() => Task.Delay(TimeSpan.FromMilliseconds(250));
 
     // Not a test of RavenDbMasterJobsRepository -- a direct test of RavenDB's own SaveChangesAsync
-    // contract, since RavenDbMasterJobsRepository.BulkUpdateAsync(IList<JobRawModel>)'s design (single
+    // contract, since RavenDbMasterJobsRepository.BulkUpdateAsync(IList<JobRecord>)'s design (single
     // shared session + fallback to per-row retry only when the batch itself throws ConcurrencyException)
     // depends entirely on SaveChangesAsync being genuinely all-or-nothing per session. If RavenDB instead applied some
     // writes before hitting the conflicting one, the fallback's "retry every pending item from its

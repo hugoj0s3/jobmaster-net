@@ -2,6 +2,7 @@ using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Models.RecurringSchedules;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.SqlBase.Scripts;
 

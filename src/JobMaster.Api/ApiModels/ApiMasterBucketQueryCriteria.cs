@@ -11,7 +11,7 @@ public class ApiMasterBucketQueryCriteria
     /// <summary>Filter by agent connection ID.</summary>
     public string? AgentConnectionId { get; set; }
     /// <summary>Filter by bucket priority.</summary>
-    public JobMasterPriority? Priority { get; set; }
+    public JobPriority? Priority { get; set; }
     /// <summary>Filter by bucket lifecycle status.</summary>
     public BucketStatus? Status { get; set; }
     /// <summary>Filter by assigned worker ID.</summary>

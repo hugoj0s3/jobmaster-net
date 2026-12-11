@@ -75,7 +75,7 @@ internal class TaskQueueControl<T> : ITaskQueueControl<T>, IDisposable
     /// Return <see langword="false"/> to reject the item. Not called for duplicate IDs.
     /// </param>
     public static TaskQueueControl<T> Create(
-        JobMasterPriority priority,
+        JobPriority priority,
         double factor = 1,
         Func<T, bool>? preEnqueueAction = null)
     {
@@ -85,11 +85,11 @@ internal class TaskQueueControl<T> : ITaskQueueControl<T>, IDisposable
         // VeryLow's base capacity, vs 3x before).
         var runCapacity = priority switch
         {
-            JobMasterPriority.VeryLow => 2,
-            JobMasterPriority.Low => 3,
-            JobMasterPriority.Medium => 5,
-            JobMasterPriority.High => 8,
-            JobMasterPriority.Critical => 13,
+            JobPriority.VeryLow => 2,
+            JobPriority.Low => 3,
+            JobPriority.Medium => 5,
+            JobPriority.High => 8,
+            JobPriority.Critical => 13,
             _ => 1
         };
         

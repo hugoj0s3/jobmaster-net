@@ -1,6 +1,6 @@
 using JobMaster.Engine.Abstractions.Ioc.Markups;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Services.Master;
 
@@ -24,5 +24,5 @@ internal interface IMasterJobIntakeService : IJobMasterClusterAwareService
     /// Returns the ids confirmed in this cluster (inserted now or already there). Callers must only delete
     /// these from the source: a job missing from the result may not have been saved.
     /// </summary>
-    Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs, IList<JobExecution> jobExecutions, IList<LogItem> jobExecutionLogs);
+    Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs, IList<JobExecutionRecord> jobExecutions, IList<LogRecord> jobExecutionLogs);
 }

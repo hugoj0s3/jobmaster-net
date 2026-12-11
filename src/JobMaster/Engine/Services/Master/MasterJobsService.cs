@@ -1,17 +1,18 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -41,7 +42,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         this.operationThrottler = OperationThrottlerSettingsFactory.GetMasterThrottler(clusterConnectionConfig.ClusterId);
     }
 
-    public async Task AddAsync(JobRawModel jobRaw)
+    public async Task AddAsync(JobRecord jobRaw)
     {
         await operationThrottler.ExecAsync(async () =>
         {
@@ -49,7 +50,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
             {
                 await masterJobsRepository.AddAsync(jobRaw);
             }
-            catch (JobMasterDuplicationException) 
+            catch (StorageDuplicateException) 
             {
                 throw;
             }
@@ -57,7 +58,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
             {
                 if (await this.masterJobsRepository.ExistsAsync(jobRaw.Id))
                 {
-                    throw new JobMasterDuplicationException(jobRaw.Id, "Job", ex);
+                    throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
                 }
                 
                 throw;
@@ -65,7 +66,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         });
     }
 
-    public void Add(JobRawModel jobRaw)
+    public void Add(JobRecord jobRaw)
     {
         operationThrottler.Exec(() =>
         {
@@ -77,7 +78,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
             {
                 if (this.masterJobsRepository.Exists(jobRaw.Id))
                 {
-                    throw new JobMasterDuplicationException(jobRaw.Id, "Job", ex);
+                    throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
                 }
                 
                 throw;
@@ -85,7 +86,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         });
     }
 
-    public async Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs)
+    public async Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs)
     {
         if (jobs.Count == 0)
         {
@@ -106,7 +107,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         return await operationThrottler.ExecAsync(() => masterJobsRepository.QueryExistingIdsAsync(jobIds));
     }
 
-    public async Task UpdateAsync(JobRawModel jobRaw, JobExecution? addJobExecution = null, OperationThrottler? throttler = null)
+    public async Task UpdateAsync(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null, OperationThrottler? throttler = null)
     {
         ValidateJobExecutionOutcome(jobRaw, addJobExecution);
 
@@ -114,14 +115,14 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         {
             await (throttler ?? operationThrottler).ExecAsync(() => masterJobsRepository.UpdateAsync(jobRaw, addJobExecution));
         }
-        catch (JobMasterVersionConflictException e)
+        catch (StorageVersionConflictException e)
         {
             this.logger.Error("Job version conflict", JobMasterLogCategory.Job, jobRaw.Id, e);
             throw;
         }
     }
 
-    public void Update(JobRawModel jobRaw, JobExecution? addJobExecution = null, OperationThrottler? throttler = null)
+    public void Update(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null, OperationThrottler? throttler = null)
     {
         ValidateJobExecutionOutcome(jobRaw, addJobExecution);
 
@@ -129,25 +130,25 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         {
             (throttler ?? operationThrottler).Exec(() => masterJobsRepository.Update(jobRaw, addJobExecution));
         }
-        catch (JobMasterVersionConflictException e)
+        catch (StorageVersionConflictException e)
         {
             this.logger.Error("Job version conflict", JobMasterLogCategory.Job, jobRaw.Id, e);
             throw;
         }
     }
 
-    public Task AddJobExecutionAsync(JobExecution jobExecution)
+    public Task AddJobExecutionAsync(JobExecutionRecord jobExecution)
     {
         jobExecution.EnsureFinalized();
         return operationThrottler.ExecAsync(() => masterJobsRepository.AddJobExecutionAsync(jobExecution));
     }
 
-    public Task<IList<JobExecution>> QueryJobExecutionsAsync(Guid jobId)
+    public Task<IList<JobExecutionRecord>> QueryJobExecutionsAsync(Guid jobId)
     {
         return operationThrottler.ExecAsync(() => masterJobsRepository.QueryJobExecutionsAsync(jobId));
     }
 
-    public async Task<IList<JobRawModel>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, DateTime expiresAtUtc)
+    public async Task<IList<JobRecord>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, DateTime expiresAtUtc)
     {
         var partitionLockId = JobMasterRandomUtil.NewGuid7();
         try
@@ -161,16 +162,16 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
             // identical to a tick that simply found nothing to claim. Returning empty instead of
             // propagating lets the caller's normal poll-and-retry-next-tick behavior handle it,
             // rather than surfacing an exception for an outcome the system already treats as routine.
-            return Array.Empty<JobRawModel>();
+            return Array.Empty<JobRecord>();
         }
     }
 
-    public IList<JobRawModel> Query(JobQueryCriteria queryCriteria)
+    public IList<JobRecord> Query(JobQueryCriteria queryCriteria)
     {
         return operationThrottler.Exec(() => masterJobsRepository.Query(queryCriteria));
     }
 
-    public Task<IList<JobRawModel>> QueryAsync(JobQueryCriteria queryCriteria)
+    public Task<IList<JobRecord>> QueryAsync(JobQueryCriteria queryCriteria)
     {
         return operationThrottler.ExecAsync(() => masterJobsRepository.QueryAsync(queryCriteria));
     }
@@ -185,12 +186,12 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         return operationThrottler.ExecAsync(() => masterJobsRepository.ProbeForAcquireAsync(queryCriteria));
     }
 
-    public JobRawModel? Get(Guid jobId)
+    public JobRecord? Get(Guid jobId)
     {
         return operationThrottler.Exec(() => masterJobsRepository.Get(jobId));
     }
 
-    public Task<JobRawModel?> GetAsync(Guid jobId)
+    public Task<JobRecord?> GetAsync(Guid jobId)
     {
         return operationThrottler.ExecAsync(() => masterJobsRepository.GetAsync(jobId));
     }
@@ -231,20 +232,20 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
 
     public async Task BulkUpdateAsync(BulkJobUpdateRequest request, OperationThrottler? throttler = null)
     {
-        if (request.JobIds.Count == 0 || request.Properties.Count == 0) return;
+        if (request.JobIds.Count == 0 || request.Set.Count == 0) return;
         await (throttler ?? operationThrottler).ExecAsync(() => masterJobsRepository.BulkUpdateAsync(request));
     }
 
-    public async Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs, OperationThrottler? throttler = null)
+    public async Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs, OperationThrottler? throttler = null)
     {
-        if (jobs.Count == 0) return Array.Empty<JobRawModel>();
+        if (jobs.Count == 0) return Array.Empty<JobRecord>();
         return await (throttler ?? operationThrottler).ExecAsync(() => masterJobsRepository.BulkUpdateAsync(jobs));
     }
 
-    private async Task<IDictionary<BulkInsertStatus, IList<Guid>>> DoBulkInsertIfNotExistsAsync(IList<JobRawModel> jobs)
+    private async Task<IDictionary<BulkInsertStatus, IList<Guid>>> DoBulkInsertIfNotExistsAsync(IList<JobRecord> jobs)
     {
         var distinctJobs = jobs.DistinctBy(j => j.Id).ToList();
-        var insertedJobIds  = await masterJobsRepository.BulkInsertIfNotExistsAsync(distinctJobs, Array.Empty<JobExecution>());
+        var insertedJobIds  = await masterJobsRepository.BulkInsertIfNotExistsAsync(distinctJobs, Array.Empty<JobExecutionRecord>());
 
         var notInsertedIds = distinctJobs.Where(x => !insertedJobIds.Contains(x.Id)).Select(x => x.Id).ToList();
         var existingIds = notInsertedIds.Count > 0
@@ -265,19 +266,19 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         };
     }
 
-    private static void ValidateJobExecutionOutcome(JobRawModel jobRaw, JobExecution? addJobExecution)
+    private static void ValidateJobExecutionOutcome(JobRecord jobRaw, JobExecutionRecord? addJobExecution)
     {
-        if (jobRaw.Status == JobMasterJobStatus.Succeeded &&
+        if (jobRaw.Status == JobRecordStatus.Succeeded &&
             addJobExecution != null &&
-            addJobExecution.Outcome != JobExecutionOutcomeStatus.Succeeded)
+            addJobExecution.Outcome != JobExecutionOutcome.Succeeded)
         {
             throw new ArgumentException("Job execution outcome must be succeeded when job status is succeeded.");
         }
         
         
-        if (jobRaw.Status == JobMasterJobStatus.Failed &&
+        if (jobRaw.Status == JobRecordStatus.Failed &&
             addJobExecution != null &&
-            addJobExecution.Outcome != JobExecutionOutcomeStatus.Failed)
+            addJobExecution.Outcome != JobExecutionOutcome.Failed)
         {
             throw new ArgumentException("Job execution outcome must be failed when job status is failed.");
         }

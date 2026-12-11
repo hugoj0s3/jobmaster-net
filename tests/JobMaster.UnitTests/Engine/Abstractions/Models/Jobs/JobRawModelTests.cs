@@ -7,6 +7,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Utils;
 using Xunit;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Engine.Abstractions.Models.Jobs;
 
@@ -34,7 +35,7 @@ public class JobRawModelTests
     [Fact]
     public void ToLogSummary_HasSizesButNotMsgDataOrMetadataContent()
     {
-        var job = new JobRawModel("c1")
+        var job = new JobRecord("c1")
         {
             Id = Guid.NewGuid(),
             MsgData = "{\"card\":\"4111-secret\"}",
@@ -52,7 +53,7 @@ public class JobRawModelTests
     [Fact]
     public void ToLogSummary_RecurringSchedule_HasSizesButNotMsgDataOrMetadataContent()
     {
-        var schedule = new RecurringScheduleRawModel("c1")
+        var schedule = new RecurringScheduleRecord("c1")
         {
             Id = Guid.NewGuid(),
             MsgData = "{\"card\":\"4111-secret\"}",
@@ -71,31 +72,31 @@ public class JobRawModelTests
     public void AssignSavePendingJobToBucket_DoesNotChangeStatus()
     {
         var bucket = NewAssignableBucket();
-        var job = new JobRawModel(bucket.ClusterId) { Status = JobMasterJobStatus.PendingSave };
+        var job = new JobRecord(bucket.ClusterId) { Status = JobRecordStatus.PendingSave };
 
         job.AssignSavePendingJobToBucket(bucket);
 
-        job.Status.Should().Be(JobMasterJobStatus.PendingSave,
+        job.Status.Should().Be(JobRecordStatus.PendingSave,
             "JobSavePendingOperation.PushSavePendingJobAsync's short-circuit fast path checks " +
             "Status == PendingSave to decide whether it can inject the job directly into the " +
             "execution engine on the same worker; flipping Status here (as it previously did, to " +
             "InBucket) makes that check permanently false for every scheduled job, silently " +
             "forcing all of them onto the slower publish-then-pull queue path instead.");
         job.BucketId.Should().Be(bucket.Id);
-        job.AgentConnectionId.Should().Be(bucket.AgentConnectionId);
+        job.AgentConnectionId.Should().Be(bucket.AgentConnectionId!.IdValue);
         job.AgentWorkerId.Should().Be(bucket.AgentWorkerId);
-        job.HostId.Should().Be(bucket.HostId);
+        job.HostId.Should().Be(bucket.HostId!.IdValue);
     }
 
     [Fact]
     public void AssignToBucket_SetsStatusToInBucket()
     {
         var bucket = NewAssignableBucket();
-        var job = new JobRawModel(bucket.ClusterId) { Status = JobMasterJobStatus.OnMaster };
+        var job = new JobRecord(bucket.ClusterId) { Status = JobRecordStatus.OnMaster };
 
         job.AssignToBucket(bucket);
 
-        job.Status.Should().Be(JobMasterJobStatus.InBucket,
+        job.Status.Should().Be(JobRecordStatus.InBucket,
             "unlike AssignSavePendingJobToBucket, this is the real/final bucket assignment " +
             "(also refreshes the process deadline) and should transition the job into InBucket.");
         job.BucketId.Should().Be(bucket.Id);

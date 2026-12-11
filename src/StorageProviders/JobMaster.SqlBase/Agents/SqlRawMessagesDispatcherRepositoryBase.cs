@@ -17,6 +17,9 @@ using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Services.Master;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.SqlBase.Agents;
 
@@ -42,7 +45,7 @@ internal abstract class SqlRawMessagesDispatcherRepositoryBase : JobMasterCluste
 
     public bool IsInitialized { get; private set; }
 
-    public void Initialize(string agentConnectionId, JobMasterAgentProviderConfig config)
+    public void Initialize(string agentConnectionId, IProviderConnectionConfig config)
     {
         lock (initializeLock)
         {
@@ -106,11 +109,11 @@ internal abstract class SqlRawMessagesDispatcherRepositoryBase : JobMasterCluste
         bool referenceTimeToHasValue)
     {
         var table = MessageTableName();
-        var colMsgId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
-        var colPayload = sql.ColumnNameFor<JobMasterRawMessage>(x => x.Payload);
-        var colRefTime = sql.ColumnNameFor<JobMasterRawMessage>(x => x.ReferenceTime);
-        var colCorrId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.CorrelationId);
-        var colEnqAt = sql.ColumnNameFor<JobMasterRawMessage>(x => x.EnqueuedAt);
+        var colMsgId = sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
+        var colPayload = sql.ColumnNameFor<RawMessageRecord>(x => x.Payload);
+        var colRefTime = sql.ColumnNameFor<RawMessageRecord>(x => x.ReferenceTime);
+        var colCorrId = sql.ColumnNameFor<RawMessageRecord>(x => x.CorrelationId);
+        var colEnqAt = sql.ColumnNameFor<RawMessageRecord>(x => x.EnqueuedAt);
         var colBucket = "bucket_address_id";
 
         var selectSql = $@"SELECT {colMsgId}, {colPayload}, {colRefTime}, {colCorrId}, {colEnqAt}
@@ -221,7 +224,7 @@ WHERE {colBucket} = @Bucket";
         }
     }
     
-    public virtual async Task<IList<JobMasterRawMessage>> PullMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
+    public virtual async Task<IList<RawMessageRecord>> PullMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
     {
         const int maxAttempts = 3;
         const int retryDelayMs = 100;
@@ -243,14 +246,14 @@ WHERE {colBucket} = @Bucket";
     }
     
     // Skipping rows another lease is taking, and the database's UTC clock, have no portable SQL form.
-    public abstract Task<IList<JobMasterRawMessage>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease);
+    public abstract Task<IList<RawMessageRecord>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease);
 
     public virtual async Task AckAsync(string fullBucketAddressId, IList<string> messageIds)
     {
         if (messageIds.Count == 0) return;
 
         var table = MessageTableName();
-        var colMsgId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
+        var colMsgId = sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
         var deleteSql = $"DELETE FROM {table} WHERE bucket_address_id = @Bucket AND {sql.InClauseFor(colMsgId, "@Ids")}";
 
         using var cnn = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -265,7 +268,7 @@ WHERE {colBucket} = @Bucket";
         if (messageIds.Count == 0) return;
 
         var table = MessageTableName();
-        var colMsgId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
+        var colMsgId = sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
         var colLeasedUntil = AgentTableCreatorScripts.LeasedUntilColumn;
         var updateSql = $"UPDATE {table} SET bucket_address_id = @NewBucket, {colLeasedUntil} = NULL WHERE bucket_address_id = @Bucket AND {sql.InClauseFor(colMsgId, "@Ids")}";
 
@@ -278,7 +281,7 @@ WHERE {colBucket} = @Bucket";
 
     public abstract Task CreateBucketIfNotExistsAsync(string fullBucketAddressId);
 
-    protected virtual async Task<IList<JobMasterRawMessage>> AttemptDequeueMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
+    protected virtual async Task<IList<RawMessageRecord>> AttemptDequeueMessagesAsync(string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
     {
         using var cnn = await this.connManager.OpenAsync(this.connString, additionalConnConfig);
         using var tx = cnn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -415,11 +418,11 @@ WHERE {colBucket} = @Bucket";
 
     protected virtual string GenerateMessageId() => JobMasterRandomUtil.NewGuid4().ToString("D");
     
-    protected virtual async Task<IList<JobMasterRawMessage>> DequeueMessagesAsyncCore(IDbConnection cnn, IDbTransaction tx, string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
+    protected virtual async Task<IList<RawMessageRecord>> DequeueMessagesAsyncCore(IDbConnection cnn, IDbTransaction tx, string fullBucketAddressId, int numberOfJobs, DateTime? referenceTimeTo = null)
     {
         var q = GetDequeueSelectSql(numberOfJobs, referenceTimeTo.HasValue);
 
-        var rows = await cnn.QueryAsync<JobMasterRawMessagePersistenceRecord>(q.SelectSql, new
+        var rows = await cnn.QueryAsync<RawMessageRecord>(q.SelectSql, new
         {
             Bucket = fullBucketAddressId,
             RefTo = (referenceTimeTo ?? DateTime.UtcNow).ToUniversalTime()
@@ -434,7 +437,7 @@ WHERE {colBucket} = @Bucket";
             await cnn.ExecuteAsync(deleteSql, new { Bucket = fullBucketAddressId, Ids = ids }, tx);
         }
 
-        return picked.Select(r => JobMasterRawMessage.RecoverFromDb(r)).ToList();
+        return picked.ToList();
     }
 
     // New helpers to compose INSERTs and reuse in bulk
@@ -442,11 +445,11 @@ WHERE {colBucket} = @Bucket";
     {
         return @$"INSERT INTO {MessageTableName()} (
 bucket_address_id,
-{sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId)},
-{sql.ColumnNameFor<JobMasterRawMessage>(x => x.Payload)},
-{sql.ColumnNameFor<JobMasterRawMessage>(x => x.ReferenceTime)},
-{sql.ColumnNameFor<JobMasterRawMessage>(x => x.CorrelationId)},
-{sql.ColumnNameFor<JobMasterRawMessage>(x => x.EnqueuedAt)})";
+{sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId)},
+{sql.ColumnNameFor<RawMessageRecord>(x => x.Payload)},
+{sql.ColumnNameFor<RawMessageRecord>(x => x.ReferenceTime)},
+{sql.ColumnNameFor<RawMessageRecord>(x => x.CorrelationId)},
+{sql.ColumnNameFor<RawMessageRecord>(x => x.EnqueuedAt)})";
     }
 
     protected virtual string GetInsertValuesClause(string payloadParameter = "@Payload", string refTimeParameter = "@RefTime", string corrIdParameter = "@CorrelationId", string enqAtParameter = "@EnqueuedAt")

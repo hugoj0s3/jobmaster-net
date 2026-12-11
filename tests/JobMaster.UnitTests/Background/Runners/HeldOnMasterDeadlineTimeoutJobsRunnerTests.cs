@@ -4,6 +4,7 @@ using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -16,20 +17,20 @@ public class HeldOnMasterDeadlineTimeoutJobsRunnerTests
 {
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    private static JobRawModel OverdueJob(string? bucketId = null)
+    private static JobRecord OverdueJob(string? bucketId = null)
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.OnMaster,
+            Status = JobRecordStatus.OnMaster,
             ProcessDeadline = DateTime.UtcNow.AddMinutes(-10),
             BucketId = bucketId,
         };
 
-    private static JobRawModel FinalJob(string? bucketId = null)
+    private static JobRecord FinalJob(string? bucketId = null)
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.Succeeded,
+            Status = JobRecordStatus.Succeeded,
             ProcessDeadline = DateTime.UtcNow.AddMinutes(-5),
             BucketId = bucketId,
         };
@@ -56,10 +57,10 @@ public class HeldOnMasterDeadlineTimeoutJobsRunnerTests
         var f = RunnerFixture.Create();
 
         // Jobs with future deadlines are not yet overdue.
-        f.JobsService.Jobs.Add(new JobRawModel
+        f.JobsService.Jobs.Add(new JobRecord
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.OnMaster,
+            Status = JobRecordStatus.OnMaster,
             ProcessDeadline = DateTime.UtcNow.AddHours(1),
         });
 

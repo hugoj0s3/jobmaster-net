@@ -6,12 +6,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -31,7 +31,7 @@ internal sealed class JobMasterLogger : JobMasterClusterAwareComponent, IJobMast
     // Upper bound for draining the queue on shutdown, so a down database can't hang process exit.
     private static readonly TimeSpan FinalFlushTimeout = TimeSpan.FromSeconds(5);
 
-    private readonly ConcurrentQueue<LogItem> queue = new();
+    private readonly ConcurrentQueue<LogRecord> queue = new();
     private int queuedCount = 0;
 
     private readonly Timer timer;
@@ -40,7 +40,7 @@ internal sealed class JobMasterLogger : JobMasterClusterAwareComponent, IJobMast
     private int disposeStarted;
 
 
-    private Action<LogItem>? MirrorLog { get; }
+    private Action<LogRecord>? MirrorLog { get; }
 
     public JobMasterLogger(
         JobMasterClusterConnectionConfig clusterConnConfig,
@@ -72,7 +72,7 @@ internal sealed class JobMasterLogger : JobMasterClusterAwareComponent, IJobMast
         int? sourceLine = null)
     {
 
-        var item = new LogItem
+        var item = new LogRecord
         {
             ClusterId = this.ClusterConnConfig.ClusterId,
             Level = level,
@@ -119,13 +119,13 @@ internal sealed class JobMasterLogger : JobMasterClusterAwareComponent, IJobMast
         }
     }
 
-    public async Task<List<LogItem>> QueryAsync(LogItemQueryCriteria criteria)
+    public async Task<List<LogRecord>> QueryAsync(LogQueryCriteria criteria)
     {
         criteria.ReferenceIds = ToStoredReferenceIds(criteria.ReferenceIds);
         return await repo.QueryAsync(criteria);
     }
 
-    public async Task<int> CountAsync(LogItemQueryCriteria criteria)
+    public async Task<int> CountAsync(LogQueryCriteria criteria)
     {
         criteria.ReferenceIds = ToStoredReferenceIds(criteria.ReferenceIds);
         return await repo.CountAsync(criteria);
@@ -144,7 +144,7 @@ internal sealed class JobMasterLogger : JobMasterClusterAwareComponent, IJobMast
         return result.ToList();
     }
 
-    public Task<LogItem?> GetAsync(Guid id)
+    public Task<LogRecord?> GetAsync(Guid id)
     {
         return repo.GetAsync(id);
     }
@@ -231,7 +231,7 @@ internal sealed class JobMasterLogger : JobMasterClusterAwareComponent, IJobMast
         if (queuedCount == 0) return;
 
         var limit = MaxBatchSize;
-        var list = new List<LogItem>(limit);
+        var list = new List<LogRecord>(limit);
 
         while (list.Count < limit && queue.TryDequeue(out var item))
         {

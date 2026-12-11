@@ -14,7 +14,7 @@ public sealed class ScheduleTests(ScenarioGlobalEnvironment global)
 {
     private static readonly TimeSpan DelayAfter = TimeSpan.FromMinutes(5);
 
-    // Mirrors JobMasterJobStatus.Succeeded (no JobMaster reference in this project).
+    // Mirrors JobStatus.Succeeded (no JobMaster reference in this project).
     private const int SucceededStatus = 5;
 
     // "verylong" (3 min/job) is left out: the standalone cluster has one worker, and a few of those would eat into

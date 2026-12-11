@@ -35,7 +35,7 @@ internal class JobMasterClusterAwareComponentFactory : IJobMasterClusterAwareCom
     }
     
     public TMasterRepo GetMasterRepository<TMasterRepo>()
-        where TMasterRepo : class, IJobMasterClusterAwareMasterRepository
+        where TMasterRepo : class
     {
         return ClusterServiceProvider.GetRequiredService<TMasterRepo>();
     }

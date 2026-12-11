@@ -1,7 +1,7 @@
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Utils;
 using Xunit;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.IntegrationTests.RepoConformance.DistributedLocker;
 

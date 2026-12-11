@@ -1,16 +1,16 @@
-﻿using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Services.Agents;
 
@@ -29,23 +29,23 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         this.logger = logger;
     }
 
-    public string PushSavePendingJob(JobRawModel jobRaw, OperationThrottler? throttler = null)
+    public string PushSavePendingJob(JobRecord jobRaw, OperationThrottler? throttler = null)
     {
         ValidateJobAssignedToBucket(jobRaw);
 
-        var repository = GetJobDispatcherRepository(jobRaw.AgentConnectionId!);
-        return ResolveTransportThrottler(throttler, jobRaw.AgentConnectionId!).Exec(() => repository.PushSavePendingJob(jobRaw));
+        var repository = GetJobDispatcherRepository(jobRaw.GetAgentConnectionId()!);
+        return ResolveTransportThrottler(throttler, jobRaw.GetAgentConnectionId()!).Exec(() => repository.PushSavePendingJob(jobRaw));
     }
 
-    public async Task<string> PushSavePendingJobAsync(JobRawModel jobRaw, OperationThrottler? throttler = null)
+    public async Task<string> PushSavePendingJobAsync(JobRecord jobRaw, OperationThrottler? throttler = null)
     {
         ValidateJobAssignedToBucket(jobRaw);
 
-        var repository = GetJobDispatcherRepository(jobRaw.AgentConnectionId!);
-        return await ResolveTransportThrottler(throttler, jobRaw.AgentConnectionId!).ExecAsync(() => repository.PushSavePendingJobAsync(jobRaw));
+        var repository = GetJobDispatcherRepository(jobRaw.GetAgentConnectionId()!);
+        return await ResolveTransportThrottler(throttler, jobRaw.GetAgentConnectionId()!).ExecAsync(() => repository.PushSavePendingJobAsync(jobRaw));
     }
 
-    public async Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRawModel> jobRawModels, OperationThrottler? throttler = null)
+    public async Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
     {
         if (jobRawModels.Count == 0)
         {
@@ -64,31 +64,31 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         return await ResolveTransportThrottler(throttler, agentConnectionId).ExecAsync(() => repository.BulkPushSavePendingJobAsync(bucketId, jobRawModels));
     }
 
-    public string PushSavePendingRecur(RecurringScheduleRawModel recurringScheduleRaw, OperationThrottler? throttler = null)
+    public string PushSavePendingRecur(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null)
     {
         ValidateRecurringScheduleAssignedToBucket(recurringScheduleRaw);
 
-        var repository = GetJobDispatcherRepository(recurringScheduleRaw.AgentConnectionId!);
-        return ResolveTransportThrottler(throttler, recurringScheduleRaw.AgentConnectionId!).Exec(() => repository.PushSavePendingRecur(recurringScheduleRaw));
+        var repository = GetJobDispatcherRepository(recurringScheduleRaw.GetAgentConnectionId()!);
+        return ResolveTransportThrottler(throttler, recurringScheduleRaw.GetAgentConnectionId()!).Exec(() => repository.PushSavePendingRecur(recurringScheduleRaw));
     }
 
-    public async Task<string> PushSavePendingRecurAsync(RecurringScheduleRawModel recurringScheduleRaw, OperationThrottler? throttler = null)
+    public async Task<string> PushSavePendingRecurAsync(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null)
     {
         ValidateRecurringScheduleAssignedToBucket(recurringScheduleRaw);
 
-        var repository = GetJobDispatcherRepository(recurringScheduleRaw.AgentConnectionId!);
-        return await ResolveTransportThrottler(throttler, recurringScheduleRaw.AgentConnectionId!).ExecAsync(() => repository.PushSavePendingRecurAsync(recurringScheduleRaw));
+        var repository = GetJobDispatcherRepository(recurringScheduleRaw.GetAgentConnectionId()!);
+        return await ResolveTransportThrottler(throttler, recurringScheduleRaw.GetAgentConnectionId()!).ExecAsync(() => repository.PushSavePendingRecurAsync(recurringScheduleRaw));
     }
 
-    public async Task<string> PushForProcessingAsync(JobRawModel jobRaw, OperationThrottler? throttler = null)
+    public async Task<string> PushForProcessingAsync(JobRecord jobRaw, OperationThrottler? throttler = null)
     {
         ValidateJobAssignedToBucket(jobRaw);
 
-        var repository = GetJobDispatcherRepository(jobRaw.AgentConnectionId!);
-        return await ResolveExecutionThrottler(throttler, jobRaw.AgentConnectionId!).ExecAsync(() => repository.PushForProcessingAsync(jobRaw));
+        var repository = GetJobDispatcherRepository(jobRaw.GetAgentConnectionId()!);
+        return await ResolveExecutionThrottler(throttler, jobRaw.GetAgentConnectionId()!).ExecAsync(() => repository.PushForProcessingAsync(jobRaw));
     }
 
-    public async Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRawModel> jobRawModels, OperationThrottler? throttler = null)
+    public async Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
     {
         if (jobRawModels.Count == 0)
         {
@@ -107,14 +107,14 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         return await ResolveExecutionThrottler(throttler, agentConnectionId).ExecAsync(() => repository.BulkPushForProcessingAsync(bucketId, jobRawModels));
     }
 
-    public async Task<IList<JobRawModel>> PullForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId,
+    public async Task<IList<JobRecord>> PullForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId,
         int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         return await ResolveExecutionThrottler(throttler, agentConnectionId).ExecAsync(() => repository.PullForProcessingAsync(bucketId, numberOfJobs, scheduleTo));
     }
 
-    public async Task<IList<(JobRawModel Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionId agentConnectionId,
+    public async Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionId agentConnectionId,
         string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
@@ -128,7 +128,7 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         await ResolveTransportThrottler(throttler, agentConnectionId).ExecAsync(() => repository.AckSavePendingJobsAsync(bucketId, ackKeys));
     }
 
-    public async Task<IList<(RecurringScheduleRawModel Schedule, string AckKey)>> LeaseSavePendingRecurAsync(
+    public async Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(
         AgentConnectionId agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
@@ -221,24 +221,24 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         return throttler ?? OperationThrottlerSettingsFactory.GetInternalAgentExecutionThrottler(agentConnectionId.IdValue);
     }
 
-    private void ValidateJobAssignedToBucket(JobRawModel jobRaw)
+    private void ValidateJobAssignedToBucket(JobRecord jobRaw)
     {
-        if (!jobRaw.AgentConnectionId.IsNotNullAndValid() ||
+        if (!jobRaw.GetAgentConnectionId().IsNotNullAndValid() ||
             string.IsNullOrEmpty(jobRaw.BucketId) ||
             string.IsNullOrEmpty(jobRaw.AgentWorkerId) ||
-            !jobRaw.HostId.IsNotNullAndValid())
+            !jobRaw.GetHostId().IsNotNullAndValid())
         {
             throw new InvalidOperationException(
                 "Job is not fully assigned to a bucket. AgentConnectionId, BucketId, AgentWorkerId, and HostId are required.");
         }
     }
     
-    private void ValidateRecurringScheduleAssignedToBucket(RecurringScheduleRawModel recurringScheduleRaw)
+    private void ValidateRecurringScheduleAssignedToBucket(RecurringScheduleRecord recurringScheduleRaw)
     {
-        if (!recurringScheduleRaw.AgentConnectionId.IsNotNullAndValid() ||
+        if (!recurringScheduleRaw.GetAgentConnectionId().IsNotNullAndValid() ||
             string.IsNullOrEmpty(recurringScheduleRaw.BucketId) ||
             string.IsNullOrEmpty(recurringScheduleRaw.AgentWorkerId) ||
-            !recurringScheduleRaw.HostId.IsNotNullAndValid())
+            !recurringScheduleRaw.GetHostId().IsNotNullAndValid())
         {
             throw new InvalidOperationException(
                 "Recurring schedule is not assigned to a bucket. AgentConnectionId and BucketId are required.");

@@ -3,6 +3,7 @@ using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Utils;
 using Xunit;
 using Xunit.Sdk;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.IntegrationTests.RepoConformance.AgentMessages;
 

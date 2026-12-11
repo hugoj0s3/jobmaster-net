@@ -2,13 +2,13 @@ using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Background.Runners.CleanUpData;
 
@@ -101,7 +101,7 @@ internal sealed class DeleteOldInactiveRecurringSchedulesRunner : JobMasterRunne
         }
     }
 
-    private async Task<int> ArchivePartitionAsync(IMasterRecurringScheduleIntakeService archiveService, IList<RecurringScheduleRawModel> candidates, string archiveClusterId)
+    private async Task<int> ArchivePartitionAsync(IMasterRecurringScheduleIntakeService archiveService, IList<RecurringScheduleRecord> candidates, string archiveClusterId)
     {
         // Only delete what the archive confirmed; the rest stays here and is retried next tick.
         var confirmedIds = await archiveService.BulkInsertIfNotExistsAsync(candidates);

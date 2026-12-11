@@ -1,6 +1,8 @@
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 
 namespace JobMaster.Api.Models;
 
@@ -32,19 +34,19 @@ public class ApiJobExecution
     /// <summary>String representation of the execution outcome status.</summary>
     public string Outcome { get; set; } = string.Empty;
 
-    internal static ApiJobExecution FromDomain(JobExecution execution)
+    internal static ApiJobExecution FromDomain(JobExecutionRecord execution)
     {
         return new ApiJobExecution
         {
             Id = execution.Id.ToBase64(),
             JobId = execution.JobId.ToBase64(),
             StartedAt = execution.StartedAt,
-            AgentConnectionId = execution.AgentConnectionId?.IdValue,
-            AgentConnectionName = execution.AgentConnectionId?.Name,
+            AgentConnectionId = execution.AgentConnectionId,
+            AgentConnectionName = execution.GetAgentConnectionId()?.Name,
             AgentWorkerId = execution.AgentWorkerId,
             BucketId = execution.BucketId,
-            HostId = execution.HostId?.IdValue,
-            HostDisplayName = execution.HostId?.HostDisplayName,
+            HostId = execution.HostId,
+            HostDisplayName = execution.HostDisplayName,
             FinalizedAt = execution.FinalizedAt,
             OutcomeMessage = execution.OutcomeMessage,
             Outcome = execution.Outcome.ToString(),

@@ -5,11 +5,13 @@ using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Utils;
 using Xunit;
 using JobMaster.Engine.Models;
 using JobMaster.Engine.RecurrenceExpressions;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.IntegrationTests.RepoConformance.RecurringSchedules;
 
@@ -43,25 +45,25 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         schedule.StaticDefinitionId = "static-" + JobMasterRandomUtil.NewGuid4();
         schedule.ProfileId = "profile-" + JobMasterRandomUtil.NewGuid4();
 
-        schedule.Status = RecurringScheduleStatus.PendingSave;
-        schedule.RecurringScheduleType = RecurringScheduleType.Static;
+        schedule.Status = RecurringScheduleRecordStatus.PendingSave;
+        schedule.RecurringScheduleType = RecurringScheduleRecordType.Static;
 
         schedule.TerminatedAt = now.AddMinutes(-5);
         schedule.MsgData = "{\"x\":1}";
         schedule.Metadata = "{\"s\":\"alpha\",\"n\":10,\"dt\":\"2025-01-01T00:00:00Z\"}";
 
-        schedule.Priority = JobMasterPriority.High;
+        schedule.Priority = JobRecordPriority.High;
         schedule.MaxNumberOfRetries = 7;
         schedule.Timeout = TimeSpan.FromSeconds(42);
 
         schedule.BucketId = "bucket-1";
-        schedule.AgentConnectionId = Fixture.AgentConnectionId;
+        schedule.SetAgentConnectionId(Fixture.AgentConnectionId);
         schedule.AgentWorkerId = "worker-1";
 
         schedule.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         schedule.PartitionLockExpiresAt = now.AddMinutes(30);
 
-        schedule.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        schedule.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
 
         schedule.CreatedAt = now;
         schedule.StartAfter = now.AddMinutes(-10);
@@ -138,19 +140,19 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var originalVersion = schedule.Version;
         updated.JobDefinitionId = schedule.JobDefinitionId + "-updated";
         updated.ProfileId = "profile-updated";
-        updated.Status = RecurringScheduleStatus.Canceled;
-        updated.RecurringScheduleType = RecurringScheduleType.Dynamic;
+        updated.Status = RecurringScheduleRecordStatus.Canceled;
+        updated.RecurringScheduleType = RecurringScheduleRecordType.Dynamic;
         updated.TerminatedAt = DateTime.UtcNow;
         updated.MsgData = "{\"y\":2}";
-        updated.Priority = JobMasterPriority.Low;
+        updated.Priority = JobRecordPriority.Low;
         updated.MaxNumberOfRetries = 2;
         updated.Timeout = TimeSpan.FromSeconds(9);
         updated.BucketId = "bucket-upd";
-        updated.AgentConnectionId = Fixture.AgentConnectionId;
+        updated.SetAgentConnectionId(Fixture.AgentConnectionId);
         updated.AgentWorkerId = "worker-upd";
         updated.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         updated.PartitionLockExpiresAt = DateTime.UtcNow.AddMinutes(10);
-        updated.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        updated.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
         updated.StartAfter = DateTime.UtcNow.AddHours(-1);
         updated.EndBefore = DateTime.UtcNow.AddHours(5);
         updated.LastPlanCoverageUntil = DateTime.UtcNow.AddHours(3);
@@ -197,7 +199,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
 
         // Second update uses stale version — should throw
         copyB!.JobDefinitionId = copyB.JobDefinitionId + "-B";
-        await Assert.ThrowsAsync<JobMasterVersionConflictException>(() =>
+        await Assert.ThrowsAsync<StorageVersionConflictException>(() =>
             Fixture.MasterRecurringSchedules.UpdateAsync(copyB));
     }
 
@@ -214,7 +216,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         stale.Version = JobMasterRandomUtil.NewGuid4().ToString("N");
         stale.JobDefinitionId = stale.JobDefinitionId + "-STALE";
 
-        await Assert.ThrowsAsync<JobMasterVersionConflictException>(() =>
+        await Assert.ThrowsAsync<StorageVersionConflictException>(() =>
             Fixture.MasterRecurringSchedules.UpdateAsync(stale));
     }
 
@@ -225,11 +227,11 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
 
         var matching = NewSchedule(jobDefinitionId: "def-static-" + JobMasterRandomUtil.NewGuid4());
         matching.StaticDefinitionId = staticId;
-        matching.RecurringScheduleType = RecurringScheduleType.Static;
+        matching.RecurringScheduleType = RecurringScheduleRecordType.Static;
 
         var nonStatic = NewSchedule(jobDefinitionId: "def-nonstatic-" + JobMasterRandomUtil.NewGuid4());
         nonStatic.StaticDefinitionId = staticId;
-        nonStatic.RecurringScheduleType = RecurringScheduleType.Dynamic;
+        nonStatic.RecurringScheduleType = RecurringScheduleRecordType.Dynamic;
 
         await Fixture.MasterRecurringSchedules.AddAsync(matching);
         await Fixture.MasterRecurringSchedules.AddAsync(nonStatic);
@@ -248,19 +250,19 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var defB = "defB-" + JobMasterRandomUtil.NewGuid4();
 
         var s1 = NewSchedule(jobDefinitionId: defA);
-        s1.Status = RecurringScheduleStatus.Active;
+        s1.Status = RecurringScheduleRecordStatus.Active;
         s1.ProfileId = "p1";
         s1.WorkerLane = "L1";
         s1.LastPlanCoverageUntil = baseTime.AddHours(1);
 
         var s2 = NewSchedule(jobDefinitionId: defA);
-        s2.Status = RecurringScheduleStatus.Active;
+        s2.Status = RecurringScheduleRecordStatus.Active;
         s2.ProfileId = "p1";
         s2.WorkerLane = "L2";
         s2.LastPlanCoverageUntil = baseTime.AddHours(2);
 
         var s3 = NewSchedule(jobDefinitionId: defB);
-        s3.Status = RecurringScheduleStatus.Inactive;
+        s3.Status = RecurringScheduleRecordStatus.Inactive;
         s3.ProfileId = "p2";
         s3.WorkerLane = "L1";
         s3.LastPlanCoverageUntil = baseTime.AddHours(3);
@@ -273,7 +275,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var c = new RecurringScheduleQueryCriteria
         {
             JobDefinitionId = defA,
-            Status = RecurringScheduleStatus.Active,
+            Status = RecurringScheduleRecordStatus.Active,
             ProfileId = "p1",
             CountLimit = 100,
             Offset = 0
@@ -285,7 +287,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
 
         Assert.Equal(count, queried.Count);
         Assert.All(queried, x => Assert.Equal(defA, x.JobDefinitionId));
-        Assert.All(queried, x => Assert.Equal(RecurringScheduleStatus.Active, x.Status));
+        Assert.All(queried, x => Assert.Equal(RecurringScheduleRecordStatus.Active, x.Status));
         Assert.All(queried, x => Assert.Equal("p1", x.ProfileId));
     }
 
@@ -309,7 +311,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         await Fixture.MasterRecurringSchedules.AddAsync(activeLock);
         await Fixture.MasterRecurringSchedules.AddAsync(expiredLock);
 
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 100 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 };
         await SettleAsync();
         var count = await Fixture.MasterRecurringSchedules.ProbeCountForAcquireAsync(criteria);
 
@@ -421,14 +423,14 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var def = "defCanceledOrInactive-" + JobMasterRandomUtil.NewGuid4();
 
         var active = NewSchedule(jobDefinitionId: def);
-        active.Status = RecurringScheduleStatus.Active;
+        active.Status = RecurringScheduleRecordStatus.Active;
 
         var canceled = NewSchedule(jobDefinitionId: def);
-        canceled.Status = RecurringScheduleStatus.Canceled;
+        canceled.Status = RecurringScheduleRecordStatus.Canceled;
         canceled.TerminatedAt = DateTime.UtcNow;
 
         var inactive = NewSchedule(jobDefinitionId: def);
-        inactive.Status = RecurringScheduleStatus.Inactive;
+        inactive.Status = RecurringScheduleRecordStatus.Inactive;
         inactive.TerminatedAt = DateTime.UtcNow;
 
         await Fixture.MasterRecurringSchedules.AddAsync(active);
@@ -455,12 +457,12 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var def = "defTypeProfileLane-" + JobMasterRandomUtil.NewGuid4();
 
         var a = NewSchedule(jobDefinitionId: def);
-        a.RecurringScheduleType = RecurringScheduleType.Static;
+        a.RecurringScheduleType = RecurringScheduleRecordType.Static;
         a.ProfileId = "p1";
         a.WorkerLane = "L1";
 
         var b = NewSchedule(jobDefinitionId: def);
-        b.RecurringScheduleType = RecurringScheduleType.Dynamic;
+        b.RecurringScheduleType = RecurringScheduleRecordType.Dynamic;
         b.ProfileId = "p2";
         b.WorkerLane = "L2";
 
@@ -470,7 +472,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var c = new RecurringScheduleQueryCriteria
         {
             JobDefinitionId = def,
-            RecurringScheduleType = RecurringScheduleType.Static,
+            RecurringScheduleType = RecurringScheduleRecordType.Static,
             ProfileId = "p1",
             WorkerLane = "L1",
             CountLimit = 100
@@ -536,7 +538,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var def = "defPaging-" + JobMasterRandomUtil.NewGuid4();
         var baseTime = DateTime.UtcNow;
 
-        var list = new List<RecurringScheduleRawModel>();
+        var list = new List<RecurringScheduleRecord>();
         for (var i = 0; i < 5; i++)
         {
             var s = NewSchedule(jobDefinitionId: def);
@@ -630,12 +632,12 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var def = "defBulkInsertNew-" + JobMasterRandomUtil.NewGuid4();
 
         var s1 = NewSchedule(def);
-        s1.Status = RecurringScheduleStatus.Canceled;
+        s1.Status = RecurringScheduleRecordStatus.Canceled;
         s1.TerminatedAt = DateTime.UtcNow;
         s1.Metadata = "{\"testIdentifier\":\"bulk-insert-s1\"}";
 
         var s2 = NewSchedule(def);
-        s2.Status = RecurringScheduleStatus.Completed;
+        s2.Status = RecurringScheduleRecordStatus.Completed;
         s2.TerminatedAt = DateTime.UtcNow;
         s2.Metadata = "{\"testIdentifier\":\"bulk-insert-s2\"}";
 
@@ -646,8 +648,8 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
 
         Assert.NotNull(fromDb1);
         Assert.NotNull(fromDb2);
-        Assert.Equal(RecurringScheduleStatus.Canceled, fromDb1!.Status);
-        Assert.Equal(RecurringScheduleStatus.Completed, fromDb2!.Status);
+        Assert.Equal(RecurringScheduleRecordStatus.Canceled, fromDb1!.Status);
+        Assert.Equal(RecurringScheduleRecordStatus.Completed, fromDb2!.Status);
         Assert.False(string.IsNullOrEmpty(fromDb1.Version));
         Assert.False(string.IsNullOrEmpty(fromDb2.Version));
 
@@ -678,7 +680,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var dt2 = new DateTime(2025, 03, 10, 08, 15, 0, DateTimeKind.Utc);
 
         var s1 = NewSchedule(def);
-        s1.Status = RecurringScheduleStatus.Canceled;
+        s1.Status = RecurringScheduleRecordStatus.Canceled;
         s1.TerminatedAt = DateTime.UtcNow;
         s1.Metadata = KeyValueBagUtil.Serialize(WritableMetadata.New()
             .SetStringValue("str", "s1-meta")
@@ -700,7 +702,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
             .SetGuidValue("mguid", guid1));
 
         var s2 = NewSchedule(def);
-        s2.Status = RecurringScheduleStatus.Completed;
+        s2.Status = RecurringScheduleRecordStatus.Completed;
         s2.TerminatedAt = DateTime.UtcNow;
         s2.Metadata = KeyValueBagUtil.Serialize(WritableMetadata.New()
             .SetStringValue("str", "s2-meta")
@@ -783,7 +785,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         conflicting.Metadata = "{\"should\":\"not-persist\"}";
 
         var brandNew = NewSchedule(def);
-        brandNew.Status = RecurringScheduleStatus.Canceled;
+        brandNew.Status = RecurringScheduleRecordStatus.Canceled;
         brandNew.TerminatedAt = DateTime.UtcNow;
 
         await Fixture.MasterRecurringSchedules.BulkInsertIfNotExistsAsync(new[] { conflicting, brandNew });
@@ -796,13 +798,13 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
 
         var fromDbNew = await Fixture.MasterRecurringSchedules.GetAsync(brandNew.Id);
         Assert.NotNull(fromDbNew);
-        Assert.Equal(RecurringScheduleStatus.Canceled, fromDbNew!.Status);
+        Assert.Equal(RecurringScheduleRecordStatus.Canceled, fromDbNew!.Status);
     }
 
     [Fact]
     public async Task BulkInsertIfNotExists_EmptyList_ShouldNoOp()
     {
-        await Fixture.MasterRecurringSchedules.BulkInsertIfNotExistsAsync(Array.Empty<RecurringScheduleRawModel>());
+        await Fixture.MasterRecurringSchedules.BulkInsertIfNotExistsAsync(Array.Empty<RecurringScheduleRecord>());
     }
 
     [Fact]
@@ -820,8 +822,8 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var inserted = await Fixture.MasterRecurringSchedules.BulkInsertIfNotExistsAsync(new[] { Clone(existing), new1, new2 });
 
         Assert.Equal(new[] { new1.Id, new2.Id }.OrderBy(x => x), inserted.OrderBy(x => x));
-        Assert.Equal(RecurringScheduleStatus.Active, (await Fixture.MasterRecurringSchedules.GetAsync(new1.Id))!.Status);
-        Assert.Equal(RecurringScheduleStatus.Active, (await Fixture.MasterRecurringSchedules.GetAsync(new2.Id))!.Status);
+        Assert.Equal(RecurringScheduleRecordStatus.Active, (await Fixture.MasterRecurringSchedules.GetAsync(new1.Id))!.Status);
+        Assert.Equal(RecurringScheduleRecordStatus.Active, (await Fixture.MasterRecurringSchedules.GetAsync(new2.Id))!.Status);
     }
 
     [Fact]
@@ -857,7 +859,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         }
     }
 
-    private RecurringScheduleRawModel NewScheduleWithMetadata(string def)
+    private RecurringScheduleRecord NewScheduleWithMetadata(string def)
     {
         var schedule = NewSchedule(def);
         schedule.Metadata = "{\"race\":\"yes\"}";
@@ -887,7 +889,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var mine = NewSchedule(def);
         await Fixture.MasterRecurringSchedules.AddAsync(mine);
 
-        var otherClusterId = Fixture.OtherClusterMasterRecurringSchedules.ClusterConnConfig.ClusterId;
+        var otherClusterId = ((JobMaster.Engine.Abstractions.Ioc.Markups.IJobMasterClusterAwareComponent)Fixture.OtherClusterMasterRecurringSchedules).ClusterConnConfig.ClusterId;
         var others = Clone(NewSchedule(def), otherClusterId);
         await Fixture.OtherClusterMasterRecurringSchedules.AddAsync(others);
         Assert.NotNull(await Fixture.OtherClusterMasterRecurringSchedules.GetAsync(others.Id));
@@ -905,24 +907,24 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         Assert.Empty(existing);
     }
 
-    internal virtual RecurringScheduleRawModel NewSchedule(string? jobDefinitionId = null)
+    internal virtual RecurringScheduleRecord NewSchedule(string? jobDefinitionId = null)
     {
         var now = DateTime.UtcNow;
-        return new RecurringScheduleRawModel(Fixture.ClusterId)
+        return new RecurringScheduleRecord(Fixture.ClusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             ExpressionTypeId = NeverRecursExprCompiler.TypeId,
             Expression = string.Empty,
             JobDefinitionId = jobDefinitionId ?? ("def-" + JobMasterRandomUtil.NewGuid4()),
-            Status = RecurringScheduleStatus.Active,
-            RecurringScheduleType = RecurringScheduleType.Dynamic,
+            Status = RecurringScheduleRecordStatus.Active,
+            RecurringScheduleType = RecurringScheduleRecordType.Dynamic,
             MsgData = "{}",
             CreatedAt = now,
             Metadata = "{}",
         };
     }
 
-    private static void AssertScheduleEquivalent(RecurringScheduleRawModel expected, RecurringScheduleRawModel actual)
+    private static void AssertScheduleEquivalent(RecurringScheduleRecord expected, RecurringScheduleRecord actual)
     {
         Assert.Equal(expected.ClusterId, actual.ClusterId);
 
@@ -946,7 +948,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         Assert.Equal(expected.Timeout, actual.Timeout);
 
         Assert.Equal(expected.BucketId, actual.BucketId);
-        Assert.Equal(expected.AgentConnectionId?.IdValue, actual.AgentConnectionId?.IdValue);
+        Assert.Equal(expected.AgentConnectionId, actual.AgentConnectionId);
         Assert.Equal(expected.AgentWorkerId, actual.AgentWorkerId);
 
         Assert.Equal(expected.PartitionLockId, actual.PartitionLockId);
@@ -961,13 +963,13 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         Assert.Equal(expected.HasFailedOnLastPlanExecution, actual.HasFailedOnLastPlanExecution);
         Assert.Equal(expected.IsJobCancellationPending, actual.IsJobCancellationPending);
         Assert.Equal(expected.WorkerLane, actual.WorkerLane);
-        Assert.Equal(expected.HostId?.IdValue, actual.HostId?.IdValue);
-        Assert.Equal(expected.HostId?.HostDisplayName, actual.HostId?.HostDisplayName);
+        Assert.Equal(expected.HostId, actual.HostId);
+        Assert.Equal(expected.HostDisplayName, actual.HostDisplayName);
     }
 
-    private static RecurringScheduleRawModel Clone(RecurringScheduleRawModel s, string? clusterId = null)
+    private static RecurringScheduleRecord Clone(RecurringScheduleRecord s, string? clusterId = null)
     {
-        return new RecurringScheduleRawModel(clusterId ?? s.ClusterId)
+        return new RecurringScheduleRecord(clusterId ?? s.ClusterId)
         {
             Id = s.Id,
             Expression = s.Expression,
@@ -998,6 +1000,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
             StaticDefinitionLastEnsured = s.StaticDefinitionLastEnsured,
             WorkerLane = s.WorkerLane,
             HostId = s.HostId,
+            HostDisplayName = s.HostDisplayName,
             Version = s.Version
         };
     }
@@ -1032,8 +1035,8 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         Assert.False(string.IsNullOrWhiteSpace(expectedJson));
         Assert.False(string.IsNullOrWhiteSpace(actualJson));
 
-        var expected = InternalJobMasterSerializer.Deserialize<Dictionary<string, object?>>(expectedJson!);
-        var actual = InternalJobMasterSerializer.Deserialize<Dictionary<string, object?>>(actualJson!);
+        var expected = StorageJson.Deserialize<Dictionary<string, object?>>(expectedJson!);
+        var actual = StorageJson.Deserialize<Dictionary<string, object?>>(actualJson!);
 
         Assert.Equal(expected.Count, actual.Count);
         foreach (var (key, expectedVal) in expected)
@@ -1090,22 +1093,22 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var cutoff = baseTime.AddMinutes(5);
 
         var oldInactive = NewSchedule(jobDefinitionId: def);
-        oldInactive.Status = RecurringScheduleStatus.Inactive;
+        oldInactive.Status = RecurringScheduleRecordStatus.Inactive;
         oldInactive.TerminatedAt = baseTime.AddMinutes(1);
         oldInactive.CreatedAt = baseTime.AddMinutes(1);
 
         var oldCanceled = NewSchedule(jobDefinitionId: def);
-        oldCanceled.Status = RecurringScheduleStatus.Canceled;
+        oldCanceled.Status = RecurringScheduleRecordStatus.Canceled;
         oldCanceled.TerminatedAt = baseTime.AddMinutes(3);
         oldCanceled.CreatedAt = baseTime.AddMinutes(3);
 
         var recentInactive = NewSchedule(jobDefinitionId: def);
-        recentInactive.Status = RecurringScheduleStatus.Inactive;
+        recentInactive.Status = RecurringScheduleRecordStatus.Inactive;
         recentInactive.TerminatedAt = baseTime.AddMinutes(10);
         recentInactive.CreatedAt = baseTime.AddMinutes(10);
 
         var active = NewSchedule(jobDefinitionId: def);
-        active.Status = RecurringScheduleStatus.Active;
+        active.Status = RecurringScheduleRecordStatus.Active;
         active.TerminatedAt = null;
         active.CreatedAt = baseTime.AddMinutes(1);
 
@@ -1140,7 +1143,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         for (var i = 0; i < 10; i++)
         {
             var s = NewSchedule(jobDefinitionId: def);
-            s.Status = RecurringScheduleStatus.Inactive;
+            s.Status = RecurringScheduleRecordStatus.Inactive;
             s.TerminatedAt = baseTime.AddMinutes(i);
             s.CreatedAt = baseTime.AddMinutes(i);
             await Fixture.MasterRecurringSchedules.AddAsync(s);
@@ -1167,12 +1170,12 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var cutoff = baseTime.AddMinutes(50);
 
         var activeOld = NewSchedule(jobDefinitionId: def);
-        activeOld.Status = RecurringScheduleStatus.Active;
+        activeOld.Status = RecurringScheduleRecordStatus.Active;
         activeOld.TerminatedAt = null;
         activeOld.CreatedAt = baseTime.AddMinutes(1);
 
         var pendingSaveOld = NewSchedule(jobDefinitionId: def);
-        pendingSaveOld.Status = RecurringScheduleStatus.PendingSave;
+        pendingSaveOld.Status = RecurringScheduleRecordStatus.PendingSave;
         pendingSaveOld.TerminatedAt = null;
         pendingSaveOld.CreatedAt = baseTime.AddMinutes(2);
 
@@ -1257,7 +1260,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var queried = await Fixture.MasterRecurringSchedules.QueryAsync(new RecurringScheduleQueryCriteria { JobDefinitionId = def, CountLimit = 100 });
 
         var fromDb = Assert.Single(queried, s => s.Id == schedule.Id);
-        Assert.Equal(RecurringScheduleStatus.Canceled, fromDb.Status);
+        Assert.Equal(RecurringScheduleRecordStatus.Canceled, fromDb.Status);
         Assert.Null(fromDb.PartitionLockId);
         Assert.Null(fromDb.PartitionLockExpiresAt);
     }
@@ -1278,7 +1281,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         await Fixture.MasterRecurringSchedules.AddAsync(s2);
 
         var lockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 100 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterRecurringSchedules.AcquireAndFetchAsync(criteria, lockId, now.AddMinutes(30));
 
@@ -1312,7 +1315,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         await Fixture.MasterRecurringSchedules.AddAsync(unlocked);
 
         var lockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 100 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterRecurringSchedules.AcquireAndFetchAsync(criteria, lockId, now.AddMinutes(30));
 
@@ -1335,7 +1338,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         await Fixture.MasterRecurringSchedules.AddAsync(expiredLock);
 
         var newLockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 100 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterRecurringSchedules.AcquireAndFetchAsync(criteria, newLockId, now.AddMinutes(30));
 
@@ -1355,7 +1358,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         await Fixture.MasterRecurringSchedules.AddAsync(s1);
         await Fixture.MasterRecurringSchedules.AddAsync(s2);
 
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 100 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 };
         await SettleAsync();
         var first = await Fixture.MasterRecurringSchedules.AcquireAndFetchAsync(criteria, JobMasterRandomUtil.NewGuid4(), now.AddMinutes(30));
         Assert.Equal(2, first.Count);
@@ -1371,17 +1374,17 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var now = DateTime.UtcNow;
 
         var match = NewSchedule(jobDefinitionId: def);
-        match.Status = RecurringScheduleStatus.Active;
+        match.Status = RecurringScheduleRecordStatus.Active;
 
         var noMatch = NewSchedule(jobDefinitionId: def);
-        noMatch.Status = RecurringScheduleStatus.Inactive;
+        noMatch.Status = RecurringScheduleRecordStatus.Inactive;
         noMatch.TerminatedAt = now;
 
         await Fixture.MasterRecurringSchedules.AddAsync(match);
         await Fixture.MasterRecurringSchedules.AddAsync(noMatch);
 
         var lockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 100 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterRecurringSchedules.AcquireAndFetchAsync(criteria, lockId, now.AddMinutes(30));
 
@@ -1401,7 +1404,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var beforeAcquire = await Fixture.MasterRecurringSchedules.GetAsync(schedule.Id);
         var originalVersion = beforeAcquire!.Version;
 
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 100 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterRecurringSchedules.AcquireAndFetchAsync(criteria, JobMasterRandomUtil.NewGuid4(), now.AddMinutes(30));
 
@@ -1426,7 +1429,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         }
 
         var lockIds = Enumerable.Range(0, callers).Select(_ => JobMasterRandomUtil.NewGuid4()).ToArray();
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = scheduleCount };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = scheduleCount };
 
         // Unlike Jobs' equivalent concurrent-acquire test, empirically this one DOES need an explicit
         // settle: 100 sequential AddAsync calls don't reliably provide enough natural elapsed time for
@@ -1467,7 +1470,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
             await Fixture.MasterRecurringSchedules.AddAsync(s);
         }
 
-        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleStatus.Active, CountLimit = 2 };
+        var criteria = new RecurringScheduleQueryCriteria { JobDefinitionId = def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 2 };
         await SettleAsync();
         var first = await Fixture.MasterRecurringSchedules.AcquireAndFetchAsync(criteria, lockId1, now.AddMinutes(30));
 
@@ -1490,18 +1493,18 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
 
     private sealed record QueryDataset(
         string Def,
-        RecurringScheduleRawModel ActiveDynLaneA,
-        RecurringScheduleRawModel ActiveStatLaneB,
-        RecurringScheduleRawModel CanceledLaneA,
-        RecurringScheduleRawModel InactiveLaneB,
-        RecurringScheduleRawModel PendingSave,
-        RecurringScheduleRawModel ActiveLock,
-        RecurringScheduleRawModel ExpiredLock,
-        RecurringScheduleRawModel CoverageNear,
-        RecurringScheduleRawModel CoverageFar,
-        RecurringScheduleRawModel StartAfterPast,
-        RecurringScheduleRawModel StartAfterFuture,
-        RecurringScheduleRawModel CancelPending);
+        RecurringScheduleRecord ActiveDynLaneA,
+        RecurringScheduleRecord ActiveStatLaneB,
+        RecurringScheduleRecord CanceledLaneA,
+        RecurringScheduleRecord InactiveLaneB,
+        RecurringScheduleRecord PendingSave,
+        RecurringScheduleRecord ActiveLock,
+        RecurringScheduleRecord ExpiredLock,
+        RecurringScheduleRecord CoverageNear,
+        RecurringScheduleRecord CoverageFar,
+        RecurringScheduleRecord StartAfterPast,
+        RecurringScheduleRecord StartAfterFuture,
+        RecurringScheduleRecord CancelPending);
 
     private async Task<QueryDataset> CreateQueryDatasetAsync()
     {
@@ -1509,34 +1512,34 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var now = DateTime.UtcNow;
 
         var activeDynLaneA = NewSchedule(def);
-        activeDynLaneA.Status = RecurringScheduleStatus.Active;
-        activeDynLaneA.RecurringScheduleType = RecurringScheduleType.Dynamic;
+        activeDynLaneA.Status = RecurringScheduleRecordStatus.Active;
+        activeDynLaneA.RecurringScheduleType = RecurringScheduleRecordType.Dynamic;
         activeDynLaneA.WorkerLane = "LANE_A";
         activeDynLaneA.ProfileId = "p1";
         activeDynLaneA.LastPlanCoverageUntil = now.AddHours(3);
 
         var activeStatLaneB = NewSchedule(def);
-        activeStatLaneB.Status = RecurringScheduleStatus.Active;
-        activeStatLaneB.RecurringScheduleType = RecurringScheduleType.Static;
+        activeStatLaneB.Status = RecurringScheduleRecordStatus.Active;
+        activeStatLaneB.RecurringScheduleType = RecurringScheduleRecordType.Static;
         activeStatLaneB.WorkerLane = "LANE_B";
         activeStatLaneB.ProfileId = "p2";
         activeStatLaneB.LastPlanCoverageUntil = now.AddHours(3);
 
         var canceledLaneA = NewSchedule(def);
-        canceledLaneA.Status = RecurringScheduleStatus.Canceled;
+        canceledLaneA.Status = RecurringScheduleRecordStatus.Canceled;
         canceledLaneA.WorkerLane = "LANE_A";
         canceledLaneA.TerminatedAt = now;
         canceledLaneA.IsJobCancellationPending = true;
         canceledLaneA.LastPlanCoverageUntil = now.AddHours(1);
 
         var inactiveLaneB = NewSchedule(def);
-        inactiveLaneB.Status = RecurringScheduleStatus.Inactive;
+        inactiveLaneB.Status = RecurringScheduleRecordStatus.Inactive;
         inactiveLaneB.WorkerLane = "LANE_B";
         inactiveLaneB.TerminatedAt = now;
         inactiveLaneB.LastPlanCoverageUntil = now.AddHours(1);
 
         var pendingSave = NewSchedule(def);
-        pendingSave.Status = RecurringScheduleStatus.PendingSave;
+        pendingSave.Status = RecurringScheduleRecordStatus.PendingSave;
         pendingSave.WorkerLane = "LANE_A";
         pendingSave.LastPlanCoverageUntil = now.AddHours(1);
 
@@ -1605,22 +1608,22 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
                 Array.Empty<Guid>()),
 
             "Status_Active" => (
-                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleStatus.Active, CountLimit = 100 },
+                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleRecordStatus.Active, CountLimit = 100 },
                 new[] { d.ActiveDynLaneA.Id, d.ActiveStatLaneB.Id, d.ActiveLock.Id, d.ExpiredLock.Id },
                 new[] { d.CanceledLaneA.Id, d.InactiveLaneB.Id, d.PendingSave.Id }),
 
             "Status_Canceled" => (
-                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleStatus.Canceled, CountLimit = 100 },
+                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleRecordStatus.Canceled, CountLimit = 100 },
                 new[] { d.CanceledLaneA.Id },
                 new[] { d.ActiveDynLaneA.Id, d.InactiveLaneB.Id }),
 
             "Status_Inactive" => (
-                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleStatus.Inactive, CountLimit = 100 },
+                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleRecordStatus.Inactive, CountLimit = 100 },
                 new[] { d.InactiveLaneB.Id },
                 new[] { d.ActiveDynLaneA.Id, d.CanceledLaneA.Id }),
 
             "Status_PendingSave" => (
-                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleStatus.PendingSave, CountLimit = 100 },
+                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, Status = RecurringScheduleRecordStatus.PendingSave, CountLimit = 100 },
                 new[] { d.PendingSave.Id },
                 new[] { d.ActiveDynLaneA.Id, d.CanceledLaneA.Id }),
 
@@ -1635,12 +1638,12 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
                 new[] { d.ActiveDynLaneA.Id, d.CanceledLaneA.Id }),
 
             "RecurringScheduleType_Static" => (
-                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, RecurringScheduleType = RecurringScheduleType.Static, CountLimit = 100 },
+                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, RecurringScheduleType = RecurringScheduleRecordType.Static, CountLimit = 100 },
                 new[] { d.ActiveStatLaneB.Id },
                 new[] { d.ActiveDynLaneA.Id }),
 
             "RecurringScheduleType_Dynamic" => (
-                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, RecurringScheduleType = RecurringScheduleType.Dynamic, CountLimit = 100 },
+                new RecurringScheduleQueryCriteria { JobDefinitionId = d.Def, RecurringScheduleType = RecurringScheduleRecordType.Dynamic, CountLimit = 100 },
                 new[] { d.ActiveDynLaneA.Id },
                 new[] { d.ActiveStatLaneB.Id }),
 

@@ -12,6 +12,7 @@ using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Master;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Postgres.Master;
 
@@ -34,7 +35,7 @@ internal class PostgresMasterRecurringSchedulesRepository : SqlMasterRecurringSc
         return baseSql + " FOR UPDATE SKIP LOCKED";
     }
 
-    public override async Task<IList<RecurringScheduleRawModel>> AcquireAndFetchAsync(
+    public override async Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(
         RecurringScheduleQueryCriteria queryCriteria,
         Guid partitionLockId,
         DateTime expiresAtUtc)
@@ -90,7 +91,7 @@ WHERE {t}.{Col(x => x.ClusterId)} = @ClusterId
 
             trans.Commit();
 
-            if (rowsAffected == 0) return new List<RecurringScheduleRawModel>();
+            if (rowsAffected == 0) return new List<RecurringScheduleRecord>();
 
             using var conn2 = await connManager.OpenAsync(connString, additionalConnConfig);
             return await QueryLockedSchedulesAsync(partitionLockId, nowUtcWithSkew, conn2);

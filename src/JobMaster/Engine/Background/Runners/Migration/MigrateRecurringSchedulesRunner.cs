@@ -1,12 +1,12 @@
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Background.Runners.Migration;
 
@@ -46,7 +46,7 @@ internal sealed class MigrateRecurringSchedulesRunner : JobMasterRunner
         var criteria = new RecurringScheduleQueryCriteria
         {
             CountLimit = BackgroundAgentWorker.TransferBatchSize,
-            Status = RecurringScheduleStatus.Active,
+            Status = RecurringScheduleRecordStatus.Active,
         };
 
         var count = await masterRecurringSchedulesService.ProbeCountForAcquireAsync(criteria);
@@ -95,7 +95,7 @@ internal sealed class MigrateRecurringSchedulesRunner : JobMasterRunner
         return OnTickResult.Success(this);
     }
 
-    private async Task MigratePartitionAsync(IMasterRecurringScheduleIntakeService intakeService, IList<RecurringScheduleRawModel> schedules, string targetClusterId)
+    private async Task MigratePartitionAsync(IMasterRecurringScheduleIntakeService intakeService, IList<RecurringScheduleRecord> schedules, string targetClusterId)
     {
         // Only delete what the target confirmed; the rest stays here and is retried once its lock expires.
         var confirmedIds = await intakeService.BulkInsertIfNotExistsAsync(schedules);

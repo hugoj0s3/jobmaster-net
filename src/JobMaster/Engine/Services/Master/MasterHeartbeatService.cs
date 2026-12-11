@@ -1,9 +1,10 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -32,7 +33,7 @@ internal class MasterHeartbeatService : JobMasterClusterAwareComponent, IMasterH
             _ => throw new ArgumentOutOfRangeException(nameof(type), $"Not expected type: {type}")
         };
         
-        var record = GenericRecordEntry.Create(
+        var record = GenericRecordEntries.Create(
             ClusterConnConfig.ClusterId, 
             groupId, 
             resourceId,

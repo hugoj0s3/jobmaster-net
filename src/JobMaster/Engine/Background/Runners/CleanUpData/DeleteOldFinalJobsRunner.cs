@@ -3,12 +3,12 @@ using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Background.Runners.CleanUpData;
 
@@ -119,7 +119,7 @@ internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner
         }
     }
 
-    private async Task<int> ArchivePartitionAsync(IMasterJobIntakeService archiveService, IList<JobRawModel> candidates, string archiveClusterId)
+    private async Task<int> ArchivePartitionAsync(IMasterJobIntakeService archiveService, IList<JobRecord> candidates, string archiveClusterId)
     {
         var candidateIds = candidates.Select(j => j.Id).ToList();
         var executions = await jobsRepo.QueryJobExecutionsForJobsAsync(candidateIds);

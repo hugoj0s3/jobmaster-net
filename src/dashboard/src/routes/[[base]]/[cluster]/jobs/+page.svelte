@@ -241,7 +241,7 @@
         const range = computeDateRange(hb);
 
         return {
-            Statuses: selectedStatuses.length > 0 ? selectedStatuses as components["schemas"]["JobMasterJobStatus"][] : undefined,
+            Statuses: selectedStatuses.length > 0 ? selectedStatuses as components["schemas"]["JobStatus"][] : undefined,
             ScheduledFrom: range.from?.toISOString(),
             ScheduledTo: range.to?.toISOString(),
             JobDefinitionId: selectedJobDefinitionId || undefined

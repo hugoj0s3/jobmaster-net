@@ -1,19 +1,20 @@
-﻿using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -47,7 +48,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         retryDeadlockPolicy = new RetryDeadlockPolicy(this.exceptionIdentifier, TimeSpan.FromMilliseconds(250), 3);
     }
 
-    public async Task AddAsync(RecurringScheduleRawModel scheduleRaw)
+    public async Task AddAsync(RecurringScheduleRecord scheduleRaw)
     {
         await operationThrottler.ExecAsync(async () =>
         {
@@ -55,7 +56,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
             {
                 await masterRecurringSchedulesRepository.AddAsync(scheduleRaw);
             }
-            catch (JobMasterDuplicationException)
+            catch (StorageDuplicateException)
             {
                 throw;
             }
@@ -63,14 +64,14 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
             {
                 if (await masterRecurringSchedulesRepository.ExistsAsync(scheduleRaw.Id))
                 {
-                    throw new JobMasterDuplicationException(scheduleRaw.Id, "RecurringSchedule", ex);
+                    throw new StorageDuplicateException(scheduleRaw.Id, "RecurringSchedule", ex);
                 }
                 throw;
             }
         });
     }
 
-    public void Add(RecurringScheduleRawModel scheduleRaw)
+    public void Add(RecurringScheduleRecord scheduleRaw)
     {
         operationThrottler.Exec(() =>
         {
@@ -82,14 +83,14 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
             {
                 if (masterRecurringSchedulesRepository.Exists(scheduleRaw.Id))
                 {
-                    throw new JobMasterDuplicationException(scheduleRaw.Id, "RecurringSchedule", ex);
+                    throw new StorageDuplicateException(scheduleRaw.Id, "RecurringSchedule", ex);
                 }
                 throw;
             }
         });
     }
 
-    public async Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+    public async Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
     {
         if (schedules.Count == 0)
         {
@@ -110,26 +111,26 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         return await operationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.QueryExistingIdsAsync(recurringScheduleIds));
     }
 
-    public async Task UpdateAsync(RecurringScheduleRawModel scheduleRaw)
+    public async Task UpdateAsync(RecurringScheduleRecord scheduleRaw)
     {
         try
         {
             await operationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.UpdateAsync(scheduleRaw));
         }
-        catch (JobMasterVersionConflictException e)
+        catch (StorageVersionConflictException e)
         {
             this.logger.Error("RecurringSchedule version conflict", JobMasterLogCategory.RecurringSchedule, scheduleRaw.Id, e);
             throw;
         }
     }
 
-    public void Update(RecurringScheduleRawModel scheduleRaw)
+    public void Update(RecurringScheduleRecord scheduleRaw)
     {
         try
         {
             operationThrottler.Exec(() => masterRecurringSchedulesRepository.Update(scheduleRaw));
         }
-        catch (JobMasterVersionConflictException e)
+        catch (StorageVersionConflictException e)
         {
             this.logger.Error("RecurringSchedule version conflict", JobMasterLogCategory.RecurringSchedule, scheduleRaw.Id, e);
             throw;
@@ -171,7 +172,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         });
     }
 
-    public IList<RecurringScheduleRawModel> Query(RecurringScheduleQueryCriteria queryCriteria)
+    public IList<RecurringScheduleRecord> Query(RecurringScheduleQueryCriteria queryCriteria)
     {
         return operationThrottler.Exec(() => masterRecurringSchedulesRepository.Query(queryCriteria));
     }
@@ -186,7 +187,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         operationThrottler.Exec(() => { masterRecurringSchedulesRepository.BulkUpdateStaticDefinitionLastEnsuredByStaticIds(staticDefinitionIds, ensuredAt); return true; });
     }
 
-    public Task<IList<RecurringScheduleRawModel>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria)
+    public Task<IList<RecurringScheduleRecord>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria)
     {
         return operationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.QueryAsync(queryCriteria));
     }
@@ -197,19 +198,19 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         return rows.Select(x => x.Id).ToList();
     }
     
-    public Task<IList<RecurringScheduleRawModel>> AcquireAndFetchAsync(RecurringScheduleQueryCriteria queryCriteria, DateTime expiresAtUtc)
+    public Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(RecurringScheduleQueryCriteria queryCriteria, DateTime expiresAtUtc)
     {
         var partitionLockId = JobMasterRandomUtil.NewGuid7();
         return retryDeadlockPolicy.ExecAsync(() => acquireOperationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.AcquireAndFetchAsync(queryCriteria, partitionLockId, expiresAtUtc)));
     }
 
-    public Task<IList<RecurringScheduleRawModel>> AcquireAndFetchByIdsAsync(IList<Guid> ids, DateTime expiresAtUtc)
+    public Task<IList<RecurringScheduleRecord>> AcquireAndFetchByIdsAsync(IList<Guid> ids, DateTime expiresAtUtc)
     {
         var partitionLockId = JobMasterRandomUtil.NewGuid7();
         var criteria = new RecurringScheduleQueryCriteria
         {
             Ids = ids,
-            Status = RecurringScheduleStatus.Active,
+            Status = RecurringScheduleRecordStatus.Active,
             CountLimit = ids.Count,
         };
         return retryDeadlockPolicy.ExecAsync(() => acquireOperationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.AcquireAndFetchAsync(criteria, partitionLockId, expiresAtUtc)));
@@ -230,17 +231,17 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         return operationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.ProbeCountForAcquireAsync(queryCriteria));
     }
 
-    public RecurringScheduleRawModel? Get(Guid recurringScheduleId)
+    public RecurringScheduleRecord? Get(Guid recurringScheduleId)
     {
         return operationThrottler.Exec(() => masterRecurringSchedulesRepository.Get(recurringScheduleId));
     }
 
-    public Task<RecurringScheduleRawModel?> GetAsync(Guid recurringScheduleId)
+    public Task<RecurringScheduleRecord?> GetAsync(Guid recurringScheduleId)
     {
         return operationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.GetAsync(recurringScheduleId));
     }
 
-    private async Task<IDictionary<BulkInsertStatus, IList<Guid>>> DoBulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+    private async Task<IDictionary<BulkInsertStatus, IList<Guid>>> DoBulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
     {
         var distinctSchedules = schedules.DistinctBy(s => s.Id).ToList();
         var insertedIds = await masterRecurringSchedulesRepository.BulkInsertIfNotExistsAsync(distinctSchedules);

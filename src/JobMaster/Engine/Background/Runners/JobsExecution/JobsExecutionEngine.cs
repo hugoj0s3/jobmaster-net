@@ -13,7 +13,6 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -22,6 +21,8 @@ using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 
@@ -86,7 +87,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     private readonly IMasterJobsService masterJobsService;
     private readonly JobRetryDecider retryDecider;
 
-    private readonly List<JobRawModel> jobsToFlush = new();
+    private readonly List<JobRecord> jobsToFlush = new();
     private readonly object jobsToFlushLock = new();
     private DateTime lastFlushedAtUtc = DateTime.MinValue;
 
@@ -105,7 +106,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 
     private readonly JobMasterLockKeys lockKeys;
     private readonly string bucketId;
-    private readonly JobMasterPriority priority;
+    private readonly JobPriority priority;
     
     private readonly SemaphoreSlim engineLock = new(1, 1);
     private static readonly OperationThrottler singleJobUpdateThrottler = new(5, 500);
@@ -118,14 +119,14 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     private JobMasterStopControlFactory StopControlFactory =>
         (backgroundAgentWorker.Runtime ?? throw new InvalidOperationException($"Engine for bucket {BucketId} has no runtime to get its jobs' stop controls from.")).StopControlFactory;
 
-    public IOnBoardingControl<JobRawModel> OnBoardingControl { get; }
-    public ITaskQueueControl<JobRawModel> TaskQueueControl { get; }
+    public IOnBoardingControl<JobRecord> OnBoardingControl { get; }
+    public ITaskQueueControl<JobRecord> TaskQueueControl { get; }
 
     public JobsExecutionEngine(
         IJobMasterBackgroundAgentWorker backgroundAgentWorker,
         StopControl runnerStopControl,
         string bucketId,
-        JobMasterPriority priority)
+        JobPriority priority)
     {
         this.backgroundAgentWorker = backgroundAgentWorker;
         this.RunnerStopControl = runnerStopControl;
@@ -141,15 +142,15 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         this.bucketId = bucketId;
         this.priority = priority;
 
-        this.OnBoardingControl = new OnBoardingControl<JobRawModel>(backgroundAgentWorker.BucketBufferSize);
-        this.TaskQueueControl = TaskQueueControl<JobRawModel>.Create(
+        this.OnBoardingControl = new OnBoardingControl<JobRecord>(backgroundAgentWorker.BucketBufferSize);
+        this.TaskQueueControl = TaskQueueControl<JobRecord>.Create(
             priority,
             factor: backgroundAgentWorker.ParallelismFactor,
             preEnqueueAction: this.PreEnqueue);
     }
 
     public string BucketId => this.bucketId;
-    public JobMasterPriority Priority => this.priority;
+    public JobPriority Priority => this.priority;
 
     /// <inheritdoc/>
     public int CountOnBoardingAvailability()
@@ -164,7 +165,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     public bool HasOnBoardingAvailability() => CountOnBoardingAvailability() > 0;
 
     /// <inheritdoc/>
-    public async Task<OnBoardingResult> TryOnBoardingJobAsync(JobRawModel payload, bool forceIfNoCapacity = false)
+    public async Task<OnBoardingResult> TryOnBoardingJobAsync(JobRecord payload, bool forceIfNoCapacity = false)
     {
         if (recentlyHeldOnMasterIdsGuard.ContainsKey(payload.Id) && 
             recentlyHeldOnMasterIdsGuard[payload.Id].Version == payload.Version)
@@ -183,7 +184,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         // For static recurring jobs only: hold on master if the schedule is currently idle.
         // Terminated/cancelled schedules are handled at execution time (see further below)
         // and in bulk by CancelJobsFromRecurScheduleInactiveOrCanceledRunner.
-        if (payload.SourceId.HasValue && payload.TriggerSourceType == JobMasterTriggerSourceType.StaticRecurring)
+        if (payload.SourceId.HasValue && payload.TriggerSourceType == JobRecordTriggerSourceType.StaticRecurring)
         {
             var schedule = await masterRecurringSchedulesService.GetAsync(payload.SourceId.Value);
             if (schedule is not null &&
@@ -280,11 +281,11 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// <summary>
     /// Pre-enqueue hook called by <see cref="TaskQueueControl{T}"/> before a job is moved
     /// from the waiting queue into a running slot. Transitions the job to
-    /// <see cref="JobMasterJobStatus.Queued"/> and persists the state change.
+    /// <see cref="JobStatus.Queued"/> and persists the state change.
     /// Returns <see langword="false"/> if the job was concurrently cancelled or claimed by
     /// another node, in which case the item is dropped from the queue.
     /// </summary>
-    private bool PreEnqueue(JobRawModel jobRawModel)
+    private bool PreEnqueue(JobRecord jobRawModel)
     {
         if (!jobRawModel.Status.IsPreExecutionBucketStatus())
         {
@@ -299,12 +300,12 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             this.UpdateSingleJob(jobRawModel);
             return true;
         }
-        catch (JobMasterVersionConflictException)
+        catch (StorageVersionConflictException)
         {
             jobRawModel.Status = originalStatus;
 
             var existingJob = masterJobsService.Get(jobRawModel.Id);
-            if (existingJob?.Status == JobMasterJobStatus.Cancelled)
+            if (existingJob?.Status == JobRecordStatus.Cancelled)
             {
                 logger.Info($"Job {jobRawModel.Id.ToBase64()} was cancelled before being enqueued.", JobMasterLogCategory.Job, jobRawModel.Id);
                 return false;
@@ -333,7 +334,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             var onBoardingJobs = OnBoardingControl.Shutdown();
             var waitingJobs = await TaskQueueControl.ShutdownAsync();
 
-            List<JobRawModel> bufferedJobs;
+            List<JobRecord> bufferedJobs;
             lock (jobsToFlushLock)
             {
                 bufferedJobs = onBoardingJobs.Concat(waitingJobs).Concat(jobsToFlush).ToList();
@@ -356,7 +357,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 try
                 {
                     await backgroundAgentWorker.WorkerClusterOperations
-                        .ExecWithRetryAsync(o => o.BulkUpdateAsync(BulkJobUpdateRequest.HeldOnMaster(partition.ToList())));
+                        .ExecWithRetryAsync(o => o.BulkUpdateAsync(BulkJobUpdateRequests.HeldOnMaster(partition.ToList())));
                 }
                 catch (Exception ex)
                 {
@@ -374,7 +375,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 
     /// <summary>
     /// Moves the current staging batch from <c>jobsToFlush</c> into <see cref="OnBoardingControl"/>.
-    /// Each job is transitioned to <see cref="JobMasterJobStatus.Onboarded"/> and persisted via
+    /// Each job is transitioned to <see cref="JobStatus.Onboarded"/> and persisted via
     /// a bulk update before being pushed. Only jobs returned by the bulk update (confirming
     /// successful persistence) are admitted to the onboarding queue.
     /// </summary>
@@ -393,7 +394,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 
     private async Task FlushToOnBoardingControlAsync()
     {
-        List<JobRawModel> batch;
+        List<JobRecord> batch;
         bool bufferWasFull;
         lock (jobsToFlushLock)
         {
@@ -441,7 +442,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             {
                 var partitionList = partition.ToList();
 
-                IList<JobRawModel> updated;
+                IList<JobRecord> updated;
                 try
                 {
                     updated = await backgroundAgentWorker.WorkerClusterOperations.BulkUpdateAsync(partitionList);
@@ -468,7 +469,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             {
                 var partitionList = partition.ToList();
                 var idsToHeld = partitionList.Select(x => x.Id).ToList();
-                var heldOnMasterReq = BulkJobUpdateRequest.HeldOnMaster(idsToHeld);
+                var heldOnMasterReq = BulkJobUpdateRequests.HeldOnMaster(idsToHeld);
 
                 try
                 {
@@ -506,11 +507,11 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// this fast path and falls back to the slower <see cref="CheckDeadlineJobsAsync"/> "lost job"
     /// sweep instead of retrying forever.
     /// </summary>
-    private void RequeueAfterFlushFailure(List<JobRawModel> partitionList, Exception e)
+    private void RequeueAfterFlushFailure(List<JobRecord> partitionList, Exception e)
     {
         logger.Error($"Flush failed for a partition of {partitionList.Count} job(s), re-queuing for retry on the next pulse.", JobMasterLogCategory.JobExecution, exception: e);
 
-        var toRequeue = new List<JobRawModel>(partitionList.Count);
+        var toRequeue = new List<JobRecord>(partitionList.Count);
         foreach (var job in partitionList)
         {
             var attempts = (flushRequeueAttemptCounts.TryGetValue(job.Id, out var priorAttempts) ? priorAttempts : 0) + 1;
@@ -563,7 +564,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             }
 
             var stopControl = StopControlFactory.ForTaskItem(this.RunnerStopControl);
-            var taskQueueItem = new TaskQueueItem<JobRawModel>(
+            var taskQueueItem = new TaskQueueItem<JobRecord>(
                 stopControl,
                 job.Id.ToString(),
                 job,
@@ -666,7 +667,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             SortBy = new SortByCriteria()
             {
                 Ascending = true,
-                Property = nameof(JobRawModel.ProcessDeadline),
+                Property = nameof(JobRecord.ProcessDeadline),
             },
             ExcludeJobIds = idsToExclude,
         });
@@ -678,8 +679,8 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         if (jobs.Count == 0)
             return;
 
-        var toHoldOnMaster = new List<JobRawModel>();
-        var postponedJobs = new List<JobRawModel>();
+        var toHoldOnMaster = new List<JobRecord>();
+        var postponedJobs = new List<JobRecord>();
 
         var bucket = masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
 
@@ -707,7 +708,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 
                 // If the Job is not InBucket it should be on TaskQueueControl or OnBoardingControl list.
                 // So it is in invalid state, need to held on master. probably error happened before.
-                if (job.Status != JobMasterJobStatus.InBucket)
+                if (job.Status != JobRecordStatus.InBucket)
                 {
                     toHoldOnMaster.Add(job);
                     continue;
@@ -760,7 +761,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             var partitionIds =  partition.Select(j => j.Id).ToList();
             await backgroundAgentWorker.WorkerClusterOperations
                 .ExecWithRetryAsync(o => o.BulkUpdateAsync(
-                    BulkJobUpdateRequest.HeldOnMaster(partitionIds)));
+                    BulkJobUpdateRequests.HeldOnMaster(partitionIds)));
             
             foreach (var job in partition)
             {
@@ -798,7 +799,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 job.MarkAsHeldOnMaster();
                 await this.UpdateSingleJobAsync(job);
             }
-            catch (JobMasterVersionConflictException)
+            catch (StorageVersionConflictException)
             {
                 // Bucket may have transitioned to Lost while cache still shows Completing.
                 // A drain/recovery runner likely already claimed this job — re-check bucket status and stop draining.
@@ -827,7 +828,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// </summary>
     // taskItemStopControl: the job's stop control (a child of the runner's); only its abort cancels the job. The job's
     // timeout is the handler's own (handlerTimeout below), so the work around the handler doesn't eat into it.
-    private async Task ExecuteJobAsync(JobRawModel jobRawModel, IServiceScope scope, StopControl taskItemStopControl)
+    private async Task ExecuteJobAsync(JobRecord jobRawModel, IServiceScope scope, StopControl taskItemStopControl)
     {
         var stopwatch = Stopwatch.StartNew();
 
@@ -866,7 +867,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 return;
             }
             
-            JobExecution? execution = null;
+            JobExecutionRecord? execution = null;
             // Where it failed decides whose failure it is: before the handler ran, or after it succeeded, it isn't the job's.
             var handlerStarted = false;
             var handlerSucceeded = false;
@@ -928,7 +929,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                             return;
                     }
 
-                    recurringScheduleContext = RecurringScheduleConvertUtil.ToContext(recurringSchedule!);
+                    recurringScheduleContext = RecurringScheduleMapper.ToContext(recurringSchedule!);
                 }
 
                 taskItemStopControl.AbortToken.ThrowIfCancellationRequested();
@@ -937,7 +938,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 await this.UpdateSingleJobAsync(jobRawModel);
 
                 var job = jobRawModel.ToJob();
-                var jobContext = JobConvertUtil.ToJobContext(job);
+                var jobContext = JobMapper.ToJobContext(job);
                 jobContext.RecurringSchedule = recurringScheduleContext;
 
                 var jobHandler = scope.ServiceProvider.GetJobHandler(job.JobDefinitionId);
@@ -963,7 +964,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 logger.Info(ForLog(jobRawModel, JobExecutionMessages.Succeeded(handlerStopwatch.ElapsedMilliseconds)),
                     JobMasterLogCategory.JobExecution, jobRawModel.Id);
             }
-            catch (JobMasterVersionConflictException ce)
+            catch (StorageVersionConflictException ce)
             {
                 var existingJob = await this.masterJobsService.GetAsync(jobRawModel.Id);
                 if (existingJob!.Status.IsFinalStatus())
@@ -972,13 +973,13 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                     return;
                 }
 
-                if (existingJob.Status == JobMasterJobStatus.OnMaster)
+                if (existingJob.Status == JobRecordStatus.OnMaster)
                 {
                     logger.Warn("Job execution conflict. Job is held on master", JobMasterLogCategory.JobExecution, jobRawModel.Id);
                     return;
                 }
 
-                var conflictMessage = JobExecutionMessages.ConcurrentChange(existingJob.Status);
+                var conflictMessage = JobExecutionMessages.ConcurrentChange(existingJob.Status.ToPublic());
                 logger.Error(ForLog(jobRawModel, conflictMessage), JobMasterLogCategory.JobExecution, jobRawModel.Id, exception: ce);
 
                 if (execution != null)
@@ -1099,15 +1100,15 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// <paramref name="factor"/>. Higher-priority buckets use shorter delays to achieve
     /// greater throughput.
     /// </summary>
-    private static TimeSpan GetPriorityDelay(JobMasterPriority priority, double factor = 1.0)
+    private static TimeSpan GetPriorityDelay(JobPriority priority, double factor = 1.0)
     {
         var baseDelay = priority switch
         {
-            JobMasterPriority.VeryLow => TimeSpan.FromSeconds(1),
-            JobMasterPriority.Low => TimeSpan.FromMilliseconds(750),
-            JobMasterPriority.Medium => TimeSpan.FromMilliseconds(500),
-            JobMasterPriority.High => TimeSpan.FromMilliseconds(250),
-            JobMasterPriority.Critical => TimeSpan.FromMilliseconds(100),
+            JobPriority.VeryLow => TimeSpan.FromSeconds(1),
+            JobPriority.Low => TimeSpan.FromMilliseconds(750),
+            JobPriority.Medium => TimeSpan.FromMilliseconds(500),
+            JobPriority.High => TimeSpan.FromMilliseconds(250),
+            JobPriority.Critical => TimeSpan.FromMilliseconds(100),
             _ => TimeSpan.FromSeconds(1)
         };
 
@@ -1119,7 +1120,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// Returns what happened, appended to the failed execution's message: the delay and where it came from, or why
     /// it failed for good. Recorded per attempt, so it's what this worker actually applied.
     /// </summary>
-    private async Task<string> RetryOrFailAsync(JobRawModel job, Exception exception, StopControl taskItemStopControl)
+    private async Task<string> RetryOrFailAsync(JobRecord job, Exception exception, StopControl taskItemStopControl)
     {
         var settings = backgroundAgentWorker.ClusterConnConfig.RetrySettings;
         if (!job.HasRetriesLeft())
@@ -1144,7 +1145,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// the retry counter (or marks the job as permanently failed if retries are exhausted),
     /// records the failed execution, and persists the updated state.
     /// </summary>
-    private async Task HandleErrorAsync(JobRawModel job, JobExecution? execution, Stopwatch stopwatch, Exception e, StopControl taskItemStopControl)
+    private async Task HandleErrorAsync(JobRecord job, JobExecutionRecord? execution, Stopwatch stopwatch, Exception e, StopControl taskItemStopControl)
     {
         var nextStep = await RetryOrFailAsync(job, e, taskItemStopControl);
         var message = JobExecutionMessages.HandlerFailed(stopwatch.ElapsedMilliseconds, e, nextStep);
@@ -1157,7 +1158,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     }
 
     // The log list shows many jobs, so its line names the handler; the execution is already shown under its job.
-    private static string ForLog(JobRawModel job, string message)
+    private static string ForLog(JobRecord job, string message)
     {
         return $"Job {job.JobDefinitionId}: {message}";
     }
@@ -1179,7 +1180,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// scheduled time, or <see cref="RecurringScheduleValidationResult.StaticIdle"/> if the
     /// static definition's keep-alive has lapsed.
     /// </summary>
-    private async Task<(RecurringScheduleValidationResult result, RecurringScheduleRawModel? schedule)> ValidateRecurringScheduleAsync(
+    private async Task<(RecurringScheduleValidationResult result, RecurringScheduleRecord? schedule)> ValidateRecurringScheduleAsync(
         Guid recurringScheduleId,
         DateTime jobScheduledAt,
         Guid jobId)
@@ -1224,13 +1225,13 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         return (RecurringScheduleValidationResult.Valid, recurringSchedule);
     }
 
-    private async Task UpdateSingleJobAsync(JobRawModel jobRawModel, JobExecution? execution = null)
+    private async Task UpdateSingleJobAsync(JobRecord jobRawModel, JobExecutionRecord? execution = null)
     {
         await this.backgroundAgentWorker.WorkerClusterOperations
             .ExecWithRetryAsync(async o => await o.UpdateAsync(jobRawModel, execution, singleJobUpdateThrottler), millisecondsToDelay: 50);
     }
 
-    private void UpdateSingleJob(JobRawModel jobRawModel)
+    private void UpdateSingleJob(JobRecord jobRawModel)
     {
         this.backgroundAgentWorker.WorkerClusterOperations.Update(jobRawModel, throttler: singleJobUpdateThrottler);
     }

@@ -18,7 +18,7 @@ internal sealed class WorkerDefinition
     /// <see cref="JobMasterDefaults.Worker.BucketQtyPerPriority"/> at startup.
     /// Set a priority to 0 to suppress bucket creation for it.
     /// </summary>
-    public IDictionary<JobMasterPriority, int> BucketQty { get; } = new Dictionary<JobMasterPriority, int>();
+    public IDictionary<JobPriority, int> BucketQty { get; } = new Dictionary<JobPriority, int>();
 
     public bool SkipWarmUpTime { get; set; }
     public TimeSpan BucketBufferLeadTime { get; set; } = JobMasterDefaults.Worker.BucketBufferLeadTime;

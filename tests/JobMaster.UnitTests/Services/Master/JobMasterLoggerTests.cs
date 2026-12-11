@@ -6,10 +6,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -21,11 +21,11 @@ public class JobMasterLoggerTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
 
-        var tcs = new TaskCompletionSource<IList<LogItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcs = new TaskCompletionSource<IList<LogRecord>>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var repo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
-        repo.Setup(x => x.BulkInsertAsync(It.IsAny<IList<LogItem>>()))
-            .Returns<IList<LogItem>>(items =>
+        repo.Setup(x => x.BulkInsertAsync(It.IsAny<IList<LogRecord>>()))
+            .Returns<IList<LogRecord>>(items =>
             {
                 tcs.TrySetResult(items);
                 return Task.CompletedTask;
@@ -46,7 +46,7 @@ public class JobMasterLoggerTests
         flushed.Count.Should().BeGreaterThan(0);
         flushed.Count.Should().BeLessThanOrEqualTo(100);
 
-        repo.Verify(x => x.BulkInsertAsync(It.IsAny<IList<LogItem>>()), Times.AtLeastOnce);
+        repo.Verify(x => x.BulkInsertAsync(It.IsAny<IList<LogRecord>>()), Times.AtLeastOnce);
     }
 
     [Fact]
@@ -58,8 +58,8 @@ public class JobMasterLoggerTests
 
         var inserted = 0;
         var repo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
-        repo.Setup(x => x.BulkInsertAsync(It.IsAny<IList<LogItem>>()))
-            .Returns<IList<LogItem>>(async items =>
+        repo.Setup(x => x.BulkInsertAsync(It.IsAny<IList<LogRecord>>()))
+            .Returns<IList<LogRecord>>(async items =>
             {
                 await Task.Delay(200);
                 Interlocked.Add(ref inserted, items.Count);
@@ -83,9 +83,9 @@ public class JobMasterLoggerTests
         var clusterConfig = CreateClusterConfig(clusterId);
 
         var ts = new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc);
-        var expected = new List<LogItem>
+        var expected = new List<LogRecord>
         {
-            new LogItem
+            new LogRecord
             {
                 ClusterId = clusterId,
                 Id = JobMasterRandomUtil.NewGuid4(),
@@ -101,12 +101,12 @@ public class JobMasterLoggerTests
             }
         };
 
-        LogItemQueryCriteria? captured = null;
+        LogQueryCriteria? captured = null;
 
         var repo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
         repo
-            .Setup(x => x.QueryAsync(It.IsAny<LogItemQueryCriteria>()))
-            .Callback<LogItemQueryCriteria>(c => captured = c)
+            .Setup(x => x.QueryAsync(It.IsAny<LogQueryCriteria>()))
+            .Callback<LogQueryCriteria>(c => captured = c)
             .ReturnsAsync(expected);
 
         using var sut = new JobMasterLogger(clusterConfig, repo.Object);
@@ -114,7 +114,7 @@ public class JobMasterLoggerTests
         var from = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2025, 1, 3, 0, 0, 0, DateTimeKind.Utc);
 
-        var result = await sut.QueryAsync(new LogItemQueryCriteria
+        var result = await sut.QueryAsync(new LogQueryCriteria
         {
             FromTimestamp = from,
             ToTimestamp = to,
@@ -141,7 +141,7 @@ public class JobMasterLoggerTests
         result[0].SourceFile.Should().Be("AgentJobsDispatcherRepository.cs");
         result[0].SourceLine.Should().Be(93);
 
-        repo.Verify(x => x.QueryAsync(It.IsAny<LogItemQueryCriteria>()), Times.Once);
+        repo.Verify(x => x.QueryAsync(It.IsAny<LogQueryCriteria>()), Times.Once);
     }
 
     [Theory]

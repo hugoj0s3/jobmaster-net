@@ -60,7 +60,7 @@ internal sealed class AgentWorkerSelector : IAgentWorkerSelector
         return this;
     }
 
-    public IAgentWorkerSelector BucketQtyConfig(JobMasterPriority priority, int qty)
+    public IAgentWorkerSelector BucketQtyConfig(JobPriority priority, int qty)
     {
         worker.BucketQty[priority] = qty;
         return this;

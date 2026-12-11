@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Config;
 
-internal class JobMasterClusterConnectionConfig : IHasAdditionalConnConfig
+internal class JobMasterClusterConnectionConfig : IClusterConnectionConfig
 {
     private static readonly object StaticLock = new();
     private readonly object InstanceLock = new();
@@ -52,17 +53,17 @@ internal class JobMasterClusterConnectionConfig : IHasAdditionalConnConfig
     public string ConnectionString { get; private set; }
     public string RepositoryTypeId { get; private set; }
     
-    public Action<LogItem>? MirrorLog { get; private set; }
+    public Action<LogRecord>? MirrorLog { get; private set; }
     
     public bool IsReady { get; private set; }
 
-    private readonly HashSet<JobMasterPriority> _disabledPriorities = new HashSet<JobMasterPriority>();
+    private readonly HashSet<JobPriority> _disabledPriorities = new HashSet<JobPriority>();
 
-    public bool IsPriorityDisabled(JobMasterPriority priority) => _disabledPriorities.Contains(priority);
+    public bool IsPriorityDisabled(JobPriority priority) => _disabledPriorities.Contains(priority);
 
-    public void SetDisabledPriorities(ISet<JobMasterPriority> priorities) => _disabledPriorities.UnionWith(priorities);
+    public void SetDisabledPriorities(ISet<JobPriority> priorities) => _disabledPriorities.UnionWith(priorities);
 
-    public void SetMirrorLog(Action<LogItem>? mirrorLog)
+    public void SetMirrorLog(Action<LogRecord>? mirrorLog)
     {
         MirrorLog = mirrorLog;
     }

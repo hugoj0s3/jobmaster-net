@@ -1,7 +1,8 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using Microsoft.Extensions.Configuration;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk;
 
 namespace JobMaster.Configuration;
 
@@ -129,11 +130,11 @@ public interface IClusterConfigSelector : IBaseClusterConfigSelector<IClusterCon
     /// Once disabled: no execution bucket is created for this priority at startup;
     /// any job handler or static recurring schedule configured for this priority throws at startup;
     /// and scheduling a job at this priority throws at scheduling time.
-    /// <see cref="JobMasterPriority.Medium"/> cannot be disabled — it is the fallback for all
-    /// handlers that do not declare an explicit <see cref="JobMasterPriority"/> attribute.
+    /// <see cref="JobPriority.Medium"/> cannot be disabled — it is the fallback for all
+    /// handlers that do not declare an explicit <see cref="JobPriority"/> attribute.
     /// </summary>
-    /// <param name="priority">The priority to disable. Must not be <see cref="JobMasterPriority.Medium"/>.</param>
-    public IClusterConfigSelector DisablePriority(JobMasterPriority priority);
+    /// <param name="priority">The priority to disable. Must not be <see cref="JobPriority.Medium"/>.</param>
+    public IClusterConfigSelector DisablePriority(JobPriority priority);
 
     /// <summary>
     /// Registers a worker that picks up and executes jobs for this cluster.
@@ -254,5 +255,5 @@ public interface IClusterConfigSelector : IBaseClusterConfigSelector<IClusterCon
     /// <param name="flushInterval">How often the buffer is flushed to disk. Defaults to a reasonable internal interval when null.</param>
     public IClusterConfigSelector DebugJsonlFileLogger(string filePath, int maxBufferItems = 500, TimeSpan? flushInterval = null);
     
-    internal IClusterConfigSelector EnableMirrorLog(Action<LogItem> mirrorLog);
+    internal IClusterConfigSelector EnableMirrorLog(Action<LogRecord> mirrorLog);
 }

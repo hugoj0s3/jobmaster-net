@@ -44,7 +44,7 @@ app.MapPost("/schedule/{handlerType}", async (string handlerType, ScheduleReques
         return Results.BadRequest("QtyJobs must be at least 1.");
     }
 
-    var priority = (JobMasterPriority?)req.Priority;
+    var priority = (JobPriority?)req.Priority;
 
     var tasks = new List<Task<JobScheduleReceipt>>();
     for (var i = 0; i < req.QtyJobs; i++)
@@ -148,7 +148,7 @@ static Task<JobScheduleReceipt> ScheduleHandler(
     IWritableMetadata metadata,
     string? clusterId,
     int? afterSeconds,
-    JobMasterPriority? priority,
+    JobPriority? priority,
     int? maxNumberOfRetries = null,
     string? workerLane = null)
 {

@@ -1,5 +1,6 @@
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Ioc;
 

@@ -25,6 +25,6 @@ internal sealed class WorkerJsonConfig
     public string? WorkerMode { get; set; }
     public double? ParallelismFactor { get; set; }
     public bool? SkipWarmUpTime { get; set; }
-    /// <summary>Keys are JobMasterPriority names (e.g. "Medium", "High"). Values are bucket counts.</summary>
+    /// <summary>Keys are JobPriority names (e.g. "Medium", "High"). Values are bucket counts.</summary>
     public Dictionary<string, int>? BucketQtyConfig { get; set; }
 }

@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 namespace JobMaster.Engine.Abstractions.Keys;
 
 internal static class JobMasterGlobalKey

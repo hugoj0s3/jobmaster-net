@@ -13,7 +13,7 @@ public interface IScenarioApiClient
 
     /// <summary>
     /// Job count for a cluster, optionally filtered to one handler's JobDefinitionId, one
-    /// JobMasterPriority (raw int, VeryLow=1 .. Critical=5), one JobMasterJobStatus (raw int,
+    /// JobPriority (raw int, VeryLow=1 .. Critical=5), one JobStatus (raw int,
     /// PendingSave=1 .. Aborted=9), and/or one TestIdentifier (matched via the API's metadata
     /// filter, since TestIdentifier lives in job Metadata, not a first-class column). Any
     /// combination of these can be omitted -- e.g. clusterId alone, or clusterId + testIdentifier

@@ -4,15 +4,16 @@ using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Serialization;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Repositories;
 using NATS.Client.JetStream;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.NatsJetStream.Background;
 
-internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase<JobRawModel>, IDrainSavePendingJobsRunner
+internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase<JobRecord>, IDrainSavePendingJobsRunner
 {
     private readonly IMasterJobsService masterJobsService;
     private JobSavePendingOperation? savePendingOperation;
@@ -32,12 +33,12 @@ internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase
     protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses()
         => new[] { BucketStatus.Draining };
 
-    protected override JobRawModel Deserialize(string json)
+    protected override JobRecord Deserialize(string json)
     {
-        return InternalJobMasterSerializer.Deserialize<JobRawModel>(json);
+        return AgentMessagePayloadMapper.DeserializeJob(json);
     }
 
-    protected override async Task ProcessPayloadAsync(JobRawModel payload, MsgAckGuard ackGuard)
+    protected override async Task ProcessPayloadAsync(JobRecord payload, MsgAckGuard ackGuard)
     {
         if (savePendingOperation is null)
         {
@@ -52,7 +53,7 @@ internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase
         }
     }
 
-    protected override async Task<bool> ShouldAckAfterLockAsync(JobRawModel payload, CancellationToken ct)
+    protected override async Task<bool> ShouldAckAfterLockAsync(JobRecord payload, CancellationToken ct)
     {
         var exists = await masterJobsService.GetAsync(payload.Id);
         return exists is not null;

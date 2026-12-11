@@ -74,7 +74,7 @@ public interface IAgentWorkerSelector
     /// </summary>
     /// <param name="priority">The job priority level (VeryLow, Low, Medium, High, or Critical).</param>
     /// <param name="qty">Number of independent execution buckets for this priority. Use 0 to disable this priority on the worker.</param>
-    IAgentWorkerSelector BucketQtyConfig(JobMasterPriority priority, int qty);
+    IAgentWorkerSelector BucketQtyConfig(JobPriority priority, int qty);
 
     /// <summary>
     /// Sets the operational role of this worker within the cluster.

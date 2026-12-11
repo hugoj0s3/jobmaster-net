@@ -5,6 +5,7 @@ using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Background.Runners.DrainRunners;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -27,11 +28,11 @@ public class PollingDrainSavePendingRecurringScheduleRunnerTests
         return runner;
     }
 
-    private static RecurringScheduleRawModel PendingSchedule(string clusterId)
+    private static RecurringScheduleRecord PendingSchedule(string clusterId)
         => new(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = RecurringScheduleStatus.PendingSave,
+            Status = RecurringScheduleRecordStatus.PendingSave,
             BucketId = TestBucketId,
         };
 
@@ -98,7 +99,7 @@ public class PollingDrainSavePendingRecurringScheduleRunnerTests
 
         result.Status.Should().Be(TicketResultStatus.Success);
         f.JobsDispatcher.PendingRecurQueue.Should().BeEmpty();
-        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Status == RecurringScheduleStatus.Active);
+        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Status == RecurringScheduleRecordStatus.Active);
         f.JobsDispatcher.AckedRecurKeys.Should().HaveCount(1);
     }
 

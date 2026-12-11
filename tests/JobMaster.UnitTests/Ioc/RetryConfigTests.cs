@@ -6,6 +6,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Ioc.Setup;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Ioc;
 
@@ -85,7 +86,7 @@ public class RetryConfigTests
     public void ScheduleRetry_WaitsExactlyTheGivenDelay()
     {
         // No fixed extra wait on top of the delay any more (it used to add 10 minutes).
-        var job = new JobRawModel("c1")
+        var job = new JobRecord("c1")
         {
             Id = JobMasterRandomUtil.NewGuid7(),
             JobDefinitionId = "job-def",
@@ -185,7 +186,7 @@ public class RetryConfigTests
     // test Upsert_ShouldRoundTrip_ClusterConfigurationRetrySettings, on every provider).
     private static GenericRecordEntry InMemoryRecord(ClusterConfigurationModel model)
     {
-        var record = GenericRecordEntry.Create("c1", MasterGenericRecordGroupIds.ClusterConfiguration, "c1", model);
+        var record = GenericRecordEntries.Create("c1", MasterGenericRecordGroupIds.ClusterConfiguration, "c1", model);
         record.Values.Remove(nameof(ClusterConfigurationModel.AdditionalConfig));
         return record;
     }

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Models;
 
 namespace JobMaster.RavenDB.Master;
@@ -11,7 +12,7 @@ internal sealed class RavenDbJobDocument
     public Guid JobId { get; set; }
     public string ClusterId { get; set; } = string.Empty;
     public string JobDefinitionId { get; set; } = string.Empty;
-    public JobMasterTriggerSourceType TriggerSourceType { get; set; }
+    public JobRecordTriggerSourceType TriggerSourceType { get; set; }
     public Guid? SourceId { get; set; }
     public string? BucketId { get; set; }
 
@@ -23,12 +24,12 @@ internal sealed class RavenDbJobDocument
     public string? HostId { get; set; }
     public string? HostDisplayName { get; set; }
 
-    public JobMasterPriority Priority { get; set; }
+    public JobRecordPriority Priority { get; set; }
     public DateTime ScheduledAt { get; set; }
     public DateTime? NextPlanExecutionAt { get; set; }
     public string MsgData { get; set; } = "{}";
 
-    // MetadataJson is the verbatim JobRawModel.Metadata string, stored/returned as-is. The typed buckets
+    // MetadataJson is the verbatim JobRecord.Metadata string, stored/returned as-is. The typed buckets
     // below are a separate, query-side-only projection of the same data, used only by MetadataFilters --
     // same dispatch/merge pattern as RavenDbGenericRecordDocument's Values.
     public string? MetadataJson { get; set; }
@@ -37,7 +38,7 @@ internal sealed class RavenDbJobDocument
     public IDictionary<string, Guid> MetadataGuidValues { get; set; } = new Dictionary<string, Guid>();
     public IDictionary<string, decimal> MetadataDecimalValues { get; set; } = new Dictionary<string, decimal>();
 
-    public JobMasterJobStatus Status { get; set; }
+    public JobRecordStatus Status { get; set; }
     public int NumberOfFailures { get; set; }
     public long TimeoutTicks { get; set; }
     public int MaxNumberOfRetries { get; set; }

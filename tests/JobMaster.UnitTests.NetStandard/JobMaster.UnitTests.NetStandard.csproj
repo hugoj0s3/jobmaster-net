@@ -40,6 +40,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\src\JobMaster\JobMaster.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
+      <ProjectReference Include="..\..\src\JobMaster.Sdk\JobMaster.Sdk.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
       <ProjectReference Include="..\..\src\StorageProviders\JobMaster.NatsJetStream\JobMaster.NatsJetStream.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
       <ProjectReference Include="..\..\src\StorageProviders\JobMaster.RavenDB\JobMaster.RavenDB.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
       <ProjectReference Include="..\..\src\StorageProviders\JobMaster.SqlBase\JobMaster.SqlBase.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />

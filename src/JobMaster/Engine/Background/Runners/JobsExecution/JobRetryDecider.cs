@@ -2,12 +2,12 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Cancellation;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 
@@ -40,7 +40,7 @@ internal sealed class JobRetryDecider
     }
 
     /// <summary><paramref name="job"/> still has this failure uncounted (<c>NumberOfFailures</c> as before the attempt).</summary>
-    public async Task<JobRetryOutcome> DecideAsync(JobRawModel job, Exception exception, StopControl taskItemStopControl)
+    public async Task<JobRetryOutcome> DecideAsync(JobRecord job, Exception exception, StopControl taskItemStopControl)
     {
         var settings = clusterConnConfig.RetrySettings;
         var numberOfFailures = job.NumberOfFailures + 1;
@@ -70,7 +70,7 @@ internal sealed class JobRetryDecider
     }
 
     // Null when the interceptor threw or timed out (logged here).
-    private async Task<JobRetryDecision?> RunInterceptorAsync(JobMasterRetrySettings settings, JobRawModel job, int numberOfFailures, Exception exception, StopControl taskItemStopControl)
+    private async Task<JobRetryDecision?> RunInterceptorAsync(JobMasterRetrySettings settings, JobRecord job, int numberOfFailures, Exception exception, StopControl taskItemStopControl)
     {
         try
         {
@@ -123,10 +123,10 @@ internal sealed class JobRetryDecider
         return await decisionTask;
     }
 
-    private static JobContext ToCountedJobContext(JobRawModel job, int numberOfFailures)
+    private static JobContext ToCountedJobContext(JobRecord job, int numberOfFailures)
     {
         var counted = job.ToJob();
         counted.NumberOfFailures = numberOfFailures;
-        return JobConvertUtil.ToJobContext(counted);
+        return JobMapper.ToJobContext(counted);
     }
 }

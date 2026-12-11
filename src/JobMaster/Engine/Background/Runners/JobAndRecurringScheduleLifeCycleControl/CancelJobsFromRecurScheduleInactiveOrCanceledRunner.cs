@@ -4,13 +4,13 @@ using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
 
@@ -53,7 +53,7 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRu
             Offset = 0,
             SortBy = new SortByCriteria()
             {
-                Property = nameof(RecurringScheduleRawModel.LastPlanCoverageUntil),
+                Property = nameof(RecurringScheduleRecord.LastPlanCoverageUntil),
                 Ascending = false,
             }
         };
@@ -104,7 +104,7 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRu
         }
     }
 
-    private async Task CencelJobsAsync(RecurringScheduleRawModel recurringScheduleRawModel, TimeSpan durationToLock, CancellationToken ct)
+    private async Task CencelJobsAsync(RecurringScheduleRecord recurringScheduleRawModel, TimeSpan durationToLock, CancellationToken ct)
     {
         if (distributedLockerService.IsLocked(lockKeys.RecurringSchedulePlan(recurringScheduleRawModel.Id)))
         {
@@ -115,16 +115,16 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRu
         {
             CountLimit = BackgroundAgentWorker.TransferBatchSize,
             SourceId = recurringScheduleRawModel.Id,
-            TriggerSourceTypes = new List<JobMasterTriggerSourceType>
+            TriggerSourceTypes = new List<JobRecordTriggerSourceType>
             {
-                recurringScheduleRawModel.RecurringScheduleType == RecurringScheduleType.Static
-                    ? JobMasterTriggerSourceType.StaticRecurring
-                    : JobMasterTriggerSourceType.DynamicRecurring
+                recurringScheduleRawModel.RecurringScheduleType == RecurringScheduleRecordType.Static
+                    ? JobRecordTriggerSourceType.StaticRecurring
+                    : JobRecordTriggerSourceType.DynamicRecurring
             },
             Offset = 0,
             SortBy = new SortByCriteria()
             {
-                Property = nameof(JobRawModel.NextPlanExecutionAt),
+                Property = nameof(JobRecord.NextPlanExecutionAt),
                 Ascending = true,
             },
         };
@@ -151,7 +151,7 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRu
         var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         foreach (var partition in jobIdsToCancel.Partition(maxBatchSize))
         {
-            await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequest.Cancel(partition.ToList()));
+            await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequests.Cancel(partition.ToList()));
         }
 
         recurringScheduleRawModel.HasCancelJobsFinish();

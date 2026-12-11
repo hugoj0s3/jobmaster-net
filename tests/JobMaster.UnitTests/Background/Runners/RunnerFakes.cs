@@ -1,19 +1,19 @@
-﻿using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -105,12 +105,12 @@ internal static class RunnerFakes
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
 
-        public List<JobRawModel> Jobs { get; } = new();
+        public List<JobRecord> Jobs { get; } = new();
 
         /// <summary>All BulkJobUpdateRequest calls recorded for assertion.</summary>
         public List<BulkJobUpdateRequest> BulkUpdateRequests { get; } = new();
 
-        private static IEnumerable<JobRawModel> ApplyFilters(IEnumerable<JobRawModel> source, JobQueryCriteria c)
+        private static IEnumerable<JobRecord> ApplyFilters(IEnumerable<JobRecord> source, JobQueryCriteria c)
         {
             if (c.Status.HasValue)
                 source = source.Where(j => j.Status == c.Status);
@@ -131,7 +131,7 @@ internal static class RunnerFakes
             {
                 source = c.SortBy.Property switch
                 {
-                    nameof(JobRawModel.ProcessDeadline) => c.SortBy.Ascending
+                    nameof(JobRecord.ProcessDeadline) => c.SortBy.Ascending
                         ? source.OrderBy(j => j.ProcessDeadline)
                         : source.OrderByDescending(j => j.ProcessDeadline),
                     _ => source
@@ -144,7 +144,7 @@ internal static class RunnerFakes
             return source.Take(c.CountLimit);
         }
 
-        private static IEnumerable<JobRawModel> ApplyFiltersNoPage(IEnumerable<JobRawModel> source, JobQueryCriteria c)
+        private static IEnumerable<JobRecord> ApplyFiltersNoPage(IEnumerable<JobRecord> source, JobQueryCriteria c)
         {
             if (c.Status.HasValue)
                 source = source.Where(j => j.Status == c.Status);
@@ -177,18 +177,18 @@ internal static class RunnerFakes
             });
         }
 
-        public IList<JobRawModel> Query(JobQueryCriteria criteria)
+        public IList<JobRecord> Query(JobQueryCriteria criteria)
             => ApplyFilters(Jobs, criteria).ToList();
 
-        public Task<IList<JobRawModel>> QueryAsync(JobQueryCriteria criteria)
-            => Task.FromResult<IList<JobRawModel>>(Query(criteria));
+        public Task<IList<JobRecord>> QueryAsync(JobQueryCriteria criteria)
+            => Task.FromResult<IList<JobRecord>>(Query(criteria));
 
-        public Task<IList<JobRawModel>> AcquireAndFetchAsync(JobQueryCriteria criteria, DateTime expiresAtUtc)
+        public Task<IList<JobRecord>> AcquireAndFetchAsync(JobQueryCriteria criteria, DateTime expiresAtUtc)
         {
             var fetched = ApplyFilters(Jobs, criteria).ToList();
             foreach (var job in fetched)
                 job.ProcessDeadline = expiresAtUtc;
-            return Task.FromResult<IList<JobRawModel>>(fetched);
+            return Task.FromResult<IList<JobRecord>>(fetched);
         }
 
         public OperationThrottler AcquireThrottler { get; } = new(1);
@@ -199,26 +199,26 @@ internal static class RunnerFakes
             return Task.CompletedTask;
         }
 
-        public Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs, OperationThrottler? throttler = null)
+        public Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs, OperationThrottler? throttler = null)
         {
             foreach (var updated in jobs)
             {
                 var idx = Jobs.FindIndex(j => j.Id == updated.Id);
                 if (idx >= 0) Jobs[idx] = updated;
             }
-            return Task.FromResult<IList<JobRawModel>>(jobs);
+            return Task.FromResult<IList<JobRecord>>(jobs);
         }
 
-        public List<JobExecution> JobExecutions { get; } = new();
+        public List<JobExecutionRecord> JobExecutions { get; } = new();
 
-        public void Add(JobRawModel jobRaw) => Jobs.Add(jobRaw);
-        public Task AddAsync(JobRawModel jobRaw) { Jobs.Add(jobRaw); return Task.CompletedTask; }
+        public void Add(JobRecord jobRaw) => Jobs.Add(jobRaw);
+        public Task AddAsync(JobRecord jobRaw) { Jobs.Add(jobRaw); return Task.CompletedTask; }
         /// <summary>Ids <see cref="BulkInsertIfNotExistsAsync"/> reports as not confirmed (not inserted either).</summary>
         public HashSet<Guid> UnknownOnInsert { get; } = new();
         /// <summary>When set, <see cref="BulkInsertIfNotExistsAsync"/> throws it (e.g. master down).</summary>
         public Exception? ThrowOnInsert { get; set; }
 
-        public Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs)
+        public Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs)
         {
             if (ThrowOnInsert is not null)
             {
@@ -254,25 +254,25 @@ internal static class RunnerFakes
 
         public Task<IList<Guid>> QueryExistingIdsAsync(IList<Guid> jobIds) =>
             Task.FromResult<IList<Guid>>(jobIds.Where(id => Jobs.Any(j => j.Id == id)).ToList());
-        public void Update(JobRawModel jobRaw, JobExecution? addJobExecution = null, OperationThrottler? throttler = null)
+        public void Update(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null, OperationThrottler? throttler = null)
         {
             var idx = Jobs.FindIndex(j => j.Id == jobRaw.Id);
             if (idx >= 0) Jobs[idx] = jobRaw;
             if (addJobExecution != null) JobExecutions.Add(addJobExecution);
         }
 
-        public Task UpdateAsync(JobRawModel jobRaw, JobExecution? addJobExecution = null, OperationThrottler? throttler = null)
+        public Task UpdateAsync(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null, OperationThrottler? throttler = null)
         {
             Update(jobRaw, addJobExecution);
             return Task.CompletedTask;
         }
 
-        public Task AddJobExecutionAsync(JobExecution jobExecution) { JobExecutions.Add(jobExecution); return Task.CompletedTask; }
-        public Task<IList<JobExecution>> QueryJobExecutionsAsync(Guid jobId) => Task.FromResult<IList<JobExecution>>(JobExecutions.Where(e => e.JobId == jobId).ToList());
+        public Task AddJobExecutionAsync(JobExecutionRecord jobExecution) { JobExecutions.Add(jobExecution); return Task.CompletedTask; }
+        public Task<IList<JobExecutionRecord>> QueryJobExecutionsAsync(Guid jobId) => Task.FromResult<IList<JobExecutionRecord>>(JobExecutions.Where(e => e.JobId == jobId).ToList());
         public bool CheckVersion(Guid jobId, string? version) => throw new NotImplementedException();
         public Task<bool> CheckVersionAsync(Guid jobId, string? version) => throw new NotImplementedException();
-        public JobRawModel? Get(Guid jobId) => Jobs.FirstOrDefault(j => j.Id == jobId);
-        public Task<JobRawModel?> GetAsync(Guid jobId) => Task.FromResult(Get(jobId));
+        public JobRecord? Get(Guid jobId) => Jobs.FirstOrDefault(j => j.Id == jobId);
+        public Task<JobRecord?> GetAsync(Guid jobId) => Task.FromResult(Get(jobId));
     }
 
     // â”€â”€ FakeBucketsService â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -339,14 +339,14 @@ internal static class RunnerFakes
             return Task.CompletedTask;
         }
 
-        public BucketModel? SelectBucket(TimeSpan? allowedDiscrepancy, JobMasterPriority? jobPriority = null, string? workerLane = null)
+        public BucketModel? SelectBucket(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
             => Buckets.FirstOrDefault(b => b.Status == BucketStatus.Active);
 
-        public Task<BucketModel?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobMasterPriority? jobPriority = null, string? workerLane = null)
+        public Task<BucketModel?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
             => Task.FromResult(SelectBucket(allowedDiscrepancy, jobPriority, workerLane));
 
         public Task<BucketModel> CreateAsync(
-            AgentConnectionId agentConnectionId, string workerId, JobMasterPriority priority, BucketType type = BucketType.Standard)
+            AgentConnectionId agentConnectionId, string workerId, JobPriority priority, BucketType type = BucketType.Standard)
         {
             var bucket = new BucketModel(agentConnectionId.ClusterId)
             {
@@ -388,7 +388,7 @@ internal static class RunnerFakes
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
         public string MasterRepoTypeId { get; } = "fake";
 
-        public List<JobRawModel> Jobs { get; } = new();
+        public List<JobRecord> Jobs { get; } = new();
 
         public Task<IList<Guid>> PurgeFinalizedAsync(DateTime cutoffUtc, int limit)
         {
@@ -403,7 +403,7 @@ internal static class RunnerFakes
             return Task.FromResult<IList<Guid>>(toRemove.Select(j => j.Id).ToList());
         }
 
-        public Task<IList<JobRawModel>> QueryFinalizedToPurgeAsync(DateTime cutoffUtc, int limit)
+        public Task<IList<JobRecord>> QueryFinalizedToPurgeAsync(DateTime cutoffUtc, int limit)
         {
             var candidates = Jobs
                 .Where(j => j.Status.IsFinalStatus()
@@ -411,7 +411,7 @@ internal static class RunnerFakes
                          && j.FinalizedAt.Value <= cutoffUtc)
                 .Take(limit)
                 .ToList();
-            return Task.FromResult<IList<JobRawModel>>(candidates);
+            return Task.FromResult<IList<JobRecord>>(candidates);
         }
 
         public Task<int> DeleteByIdsAsync(IList<Guid> ids)
@@ -424,7 +424,7 @@ internal static class RunnerFakes
         public Task<IList<Guid>> QueryExistingIdsAsync(IList<Guid> jobIds) =>
             Task.FromResult<IList<Guid>>(jobIds.Where(id => Jobs.Any(j => j.Id == id)).ToList());
 
-        public Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs, IList<JobExecution> jobExecutions)
+        public Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs, IList<JobExecutionRecord> jobExecutions)
         {
             var insertedIds = new List<Guid>();
             foreach (var job in jobs)
@@ -438,30 +438,30 @@ internal static class RunnerFakes
             return Task.FromResult<IList<Guid>>(insertedIds);
         }
 
-        public List<JobExecution> JobExecutions { get; } = new();
+        public List<JobExecutionRecord> JobExecutions { get; } = new();
 
-        public Task<IList<JobExecution>> QueryJobExecutionsForJobsAsync(IList<Guid> jobIds)
-            => Task.FromResult<IList<JobExecution>>(JobExecutions.Where(e => jobIds.Contains(e.JobId)).ToList());
+        public Task<IList<JobExecutionRecord>> QueryJobExecutionsForJobsAsync(IList<Guid> jobIds)
+            => Task.FromResult<IList<JobExecutionRecord>>(JobExecutions.Where(e => jobIds.Contains(e.JobId)).ToList());
 
-        public void Add(JobRawModel jobRaw) => Jobs.Add(jobRaw);
-        public Task AddAsync(JobRawModel jobRaw) { Jobs.Add(jobRaw); return Task.CompletedTask; }
-        public JobRawModel? Get(Guid jobId) => Jobs.FirstOrDefault(j => j.Id == jobId);
-        public Task<JobRawModel?> GetAsync(Guid jobId) => Task.FromResult(Get(jobId));
+        public void Add(JobRecord jobRaw) => Jobs.Add(jobRaw);
+        public Task AddAsync(JobRecord jobRaw) { Jobs.Add(jobRaw); return Task.CompletedTask; }
+        public JobRecord? Get(Guid jobId) => Jobs.FirstOrDefault(j => j.Id == jobId);
+        public Task<JobRecord?> GetAsync(Guid jobId) => Task.FromResult(Get(jobId));
 
-        public void Update(JobRawModel jobRaw, JobExecution? addJobExecution = null) => throw new NotImplementedException();
-        public Task UpdateAsync(JobRawModel jobRaw, JobExecution? addJobExecution = null) => throw new NotImplementedException();
-        public Task AddJobExecutionAsync(JobExecution jobExecution) { JobExecutions.Add(jobExecution); return Task.CompletedTask; }
-        public Task<IList<JobExecution>> QueryJobExecutionsAsync(Guid jobId) => Task.FromResult<IList<JobExecution>>(JobExecutions.Where(e => e.JobId == jobId).ToList());
+        public void Update(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null) => throw new NotImplementedException();
+        public Task UpdateAsync(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null) => throw new NotImplementedException();
+        public Task AddJobExecutionAsync(JobExecutionRecord jobExecution) { JobExecutions.Add(jobExecution); return Task.CompletedTask; }
+        public Task<IList<JobExecutionRecord>> QueryJobExecutionsAsync(Guid jobId) => Task.FromResult<IList<JobExecutionRecord>>(JobExecutions.Where(e => e.JobId == jobId).ToList());
         public bool Exists(Guid jobId) => throw new NotImplementedException();
         public Task<bool> ExistsAsync(Guid jobId) => throw new NotImplementedException();
-        public IList<JobRawModel> Query(JobQueryCriteria criteria) => throw new NotImplementedException();
-        public Task<IList<JobRawModel>> QueryAsync(JobQueryCriteria criteria) => throw new NotImplementedException();
+        public IList<JobRecord> Query(JobQueryCriteria criteria) => throw new NotImplementedException();
+        public Task<IList<JobRecord>> QueryAsync(JobQueryCriteria criteria) => throw new NotImplementedException();
         public long Count(JobQueryCriteria criteria) => throw new NotImplementedException();
         public Task<JobProbeResult> ProbeForAcquireAsync(JobQueryCriteria criteria) => throw new NotImplementedException();
         public Task BulkUpdateAsync(BulkJobUpdateRequest request) => throw new NotImplementedException();
-        public Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobRawModels) => throw new NotImplementedException();
+        public Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobRawModels) => throw new NotImplementedException();
 
-        public Task<IList<JobRawModel>> AcquireAndFetchAsync(
+        public Task<IList<JobRecord>> AcquireAndFetchAsync(
             JobQueryCriteria criteria, Guid partitionLockId, DateTime expiresAtUtc)
             => throw new NotImplementedException();
     }
@@ -528,9 +528,9 @@ internal static class RunnerFakes
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
         public string MasterRepoTypeId { get; } = "fake";
 
-        public List<LogItem> Logs { get; } = new();
+        public List<LogRecord> Logs { get; } = new();
 
-        public Task BulkInsertAsync(IList<LogItem> items)
+        public Task BulkInsertAsync(IList<LogRecord> items)
         {
             Logs.AddRange(items);
             return Task.CompletedTask;
@@ -547,8 +547,8 @@ internal static class RunnerFakes
             return Task.FromResult(toRemove.Count);
         }
 
-        public Task<IList<LogItem>> QueryForReferenceIdsAsync(JobMasterLogCategory category, IList<string> referenceIds)
-            => Task.FromResult<IList<LogItem>>(Logs.Where(l => l.Category == category && l.ReferenceId != null && referenceIds.Contains(l.ReferenceId)).ToList());
+        public Task<IList<LogRecord>> QueryForReferenceIdsAsync(JobMasterLogCategory category, IList<string> referenceIds)
+            => Task.FromResult<IList<LogRecord>>(Logs.Where(l => l.Category == category && l.ReferenceId != null && referenceIds.Contains(l.ReferenceId)).ToList());
 
         public Task<int> DeleteByIdsAsync(IList<Guid> ids)
         {
@@ -557,9 +557,9 @@ internal static class RunnerFakes
             return Task.FromResult(toRemove.Count);
         }
 
-        public Task<List<LogItem>> QueryAsync(LogItemQueryCriteria criteria) => throw new NotImplementedException();
-        public Task<int> CountAsync(LogItemQueryCriteria criteria) => throw new NotImplementedException();
-        public Task<LogItem?> GetAsync(Guid id) => throw new NotImplementedException();
+        public Task<List<LogRecord>> QueryAsync(LogQueryCriteria criteria) => throw new NotImplementedException();
+        public Task<int> CountAsync(LogQueryCriteria criteria) => throw new NotImplementedException();
+        public Task<LogRecord?> GetAsync(Guid id) => throw new NotImplementedException();
     }
 
     // â”€â”€ FakeRecurringSchedulesRepository â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -569,7 +569,7 @@ internal static class RunnerFakes
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
         public string MasterRepoTypeId { get; } = "fake";
 
-        public List<RecurringScheduleRawModel> Schedules { get; } = new();
+        public List<RecurringScheduleRecord> Schedules { get; } = new();
 
         public Task<long> ProbeCountForAcquireAsync(RecurringScheduleQueryCriteria queryCriteria)
         {
@@ -587,13 +587,13 @@ internal static class RunnerFakes
             return Task.FromResult(toRemove.Count);
         }
 
-        public Task<IList<RecurringScheduleRawModel>> QueryTerminatedToPurgeAsync(DateTime cutoffUtc, int limit)
+        public Task<IList<RecurringScheduleRecord>> QueryTerminatedToPurgeAsync(DateTime cutoffUtc, int limit)
         {
             var candidates = Schedules
                 .Where(s => s.TerminatedAt.HasValue && s.TerminatedAt.Value <= cutoffUtc)
                 .Take(limit)
                 .ToList();
-            return Task.FromResult<IList<RecurringScheduleRawModel>>(candidates);
+            return Task.FromResult<IList<RecurringScheduleRecord>>(candidates);
         }
 
         public Task<int> DeleteByIdsAsync(IList<Guid> ids)
@@ -603,7 +603,7 @@ internal static class RunnerFakes
             return Task.FromResult(toRemove.Count);
         }
 
-        public Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+        public Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
         {
             var insertedIds = new List<Guid>();
             foreach (var schedule in schedules)
@@ -618,19 +618,19 @@ internal static class RunnerFakes
         public Task<IList<Guid>> QueryExistingIdsAsync(IList<Guid> recurringScheduleIds) =>
             Task.FromResult<IList<Guid>>(recurringScheduleIds.Where(id => Schedules.Any(s => s.Id == id)).ToList());
 
-        public void Add(RecurringScheduleRawModel scheduleRaw) => throw new NotImplementedException();
-        public Task AddAsync(RecurringScheduleRawModel scheduleRaw) => throw new NotImplementedException();
-        public void Update(RecurringScheduleRawModel scheduleRaw) => throw new NotImplementedException();
-        public Task UpdateAsync(RecurringScheduleRawModel scheduleRaw) => throw new NotImplementedException();
+        public void Add(RecurringScheduleRecord scheduleRaw) => throw new NotImplementedException();
+        public Task AddAsync(RecurringScheduleRecord scheduleRaw) => throw new NotImplementedException();
+        public void Update(RecurringScheduleRecord scheduleRaw) => throw new NotImplementedException();
+        public Task UpdateAsync(RecurringScheduleRecord scheduleRaw) => throw new NotImplementedException();
         public bool Exists(Guid recurringScheduleId) => throw new NotImplementedException();
         public Task<bool> ExistsAsync(Guid recurringScheduleId) => throw new NotImplementedException();
-        public IList<RecurringScheduleRawModel> Query(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
-        public Task<IList<RecurringScheduleRawModel>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
-        public RecurringScheduleRawModel? Get(Guid recurringScheduleId) => throw new NotImplementedException();
-        public Task<RecurringScheduleRawModel?> GetAsync(Guid recurringScheduleId) => throw new NotImplementedException();
-        public RecurringScheduleRawModel? GetByStaticId(string staticId) => throw new NotImplementedException();
+        public IList<RecurringScheduleRecord> Query(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
+        public Task<IList<RecurringScheduleRecord>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
+        public RecurringScheduleRecord? Get(Guid recurringScheduleId) => throw new NotImplementedException();
+        public Task<RecurringScheduleRecord?> GetAsync(Guid recurringScheduleId) => throw new NotImplementedException();
+        public RecurringScheduleRecord? GetByStaticId(string staticId) => throw new NotImplementedException();
 
-        public Task<IList<RecurringScheduleRawModel>> AcquireAndFetchAsync(
+        public Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(
             RecurringScheduleQueryCriteria queryCriteria, Guid partitionLockId, DateTime expiresAtUtc)
             => throw new NotImplementedException();
 
@@ -650,30 +650,30 @@ internal static class RunnerFakes
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
 
         /// <summary>Jobs waiting to be pulled (keyed by BucketId).</summary>
-        public List<JobRawModel> PendingQueue { get; } = new();
+        public List<JobRecord> PendingQueue { get; } = new();
 
         /// <summary>Jobs that were re-queued by the runner on processing failure.</summary>
-        public List<JobRawModel> RequeuedJobs { get; } = new();
+        public List<JobRecord> RequeuedJobs { get; } = new();
 
         /// <summary>Recurring schedules waiting to be pulled.</summary>
-        public List<RecurringScheduleRawModel> PendingRecurQueue { get; } = new();
+        public List<RecurringScheduleRecord> PendingRecurQueue { get; } = new();
 
         /// <summary>Recurring schedules that were re-queued by the runner on processing failure.</summary>
-        public List<RecurringScheduleRawModel> RequeuedRecurSchedules { get; } = new();
+        public List<RecurringScheduleRecord> RequeuedRecurSchedules { get; } = new();
 
         /// <summary>Return value for <see cref="HasJobsAsync"/>.</summary>
         public bool HasJobsResult { get; set; } = false;
 
         /// <summary>Leased messages not acked yet, by ack key.</summary>
-        public Dictionary<string, JobRawModel> LeasedJobs { get; } = new();
+        public Dictionary<string, JobRecord> LeasedJobs { get; } = new();
 
         /// <summary>Every ack key the runner acked.</summary>
         public List<string> AckedKeys { get; } = new();
 
         /// <summary>Jobs the runner published for processing.</summary>
-        public List<JobRawModel> PublishedForProcessing { get; } = new();
+        public List<JobRecord> PublishedForProcessing { get; } = new();
 
-        public Task<IList<(JobRawModel Job, string AckKey)>> LeaseSavePendingJobsAsync(
+        public Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(
             AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null)
         {
             var leased = PendingQueue
@@ -681,7 +681,7 @@ internal static class RunnerFakes
                 .Take(numberOfJobs)
                 .ToList();
 
-            var result = new List<(JobRawModel Job, string AckKey)>();
+            var result = new List<(JobRecord Job, string AckKey)>();
             foreach (var j in leased)
             {
                 PendingQueue.Remove(j);
@@ -690,7 +690,7 @@ internal static class RunnerFakes
                 result.Add((j, ackKey));
             }
 
-            return Task.FromResult<IList<(JobRawModel Job, string AckKey)>>(result);
+            return Task.FromResult<IList<(JobRecord Job, string AckKey)>>(result);
         }
 
         public Task AckSavePendingJobsAsync(
@@ -705,51 +705,51 @@ internal static class RunnerFakes
             return Task.CompletedTask;
         }
 
-        public string PushSavePendingJob(JobRawModel jobRaw, OperationThrottler? throttler = null) { PendingQueue.Add(jobRaw); return "ok"; }
+        public string PushSavePendingJob(JobRecord jobRaw, OperationThrottler? throttler = null) { PendingQueue.Add(jobRaw); return "ok"; }
 
-        public Task<string> PushSavePendingJobAsync(JobRawModel jobRaw, OperationThrottler? throttler = null)
+        public Task<string> PushSavePendingJobAsync(JobRecord jobRaw, OperationThrottler? throttler = null)
         {
             RequeuedJobs.Add(jobRaw);
             return Task.FromResult("ok");
         }
 
-        public Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRawModel> jobRawModels, OperationThrottler? throttler = null)
+        public Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
             => throw new NotImplementedException();
 
-        public string PushSavePendingRecur(RecurringScheduleRawModel recurringScheduleRaw, OperationThrottler? throttler = null)
+        public string PushSavePendingRecur(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null)
             => throw new NotImplementedException();
 
-        public Task<string> PushSavePendingRecurAsync(RecurringScheduleRawModel recurringScheduleRaw, OperationThrottler? throttler = null)
+        public Task<string> PushSavePendingRecurAsync(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null)
         {
             RequeuedRecurSchedules.Add(recurringScheduleRaw);
             return Task.FromResult("ok");
         }
 
-        public Task<string> PushForProcessingAsync(JobRawModel jobRaw, OperationThrottler? throttler = null)
+        public Task<string> PushForProcessingAsync(JobRecord jobRaw, OperationThrottler? throttler = null)
             => throw new NotImplementedException();
 
-        public Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRawModel> jobRawModels, OperationThrottler? throttler = null)
+        public Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
         {
             PublishedForProcessing.AddRange(jobRawModels);
             return Task.FromResult<IList<string>>(jobRawModels.Select(j => j.Id.ToString("N")).ToList());
         }
 
-        public Task<IList<JobRawModel>> PullForProcessingAsync(
+        public Task<IList<JobRecord>> PullForProcessingAsync(
             AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null)
             => throw new NotImplementedException();
 
 
         /// <summary>Leased recurring-schedule messages not acked yet, by ack key.</summary>
-        public Dictionary<string, RecurringScheduleRawModel> LeasedRecurSchedules { get; } = new();
+        public Dictionary<string, RecurringScheduleRecord> LeasedRecurSchedules { get; } = new();
 
         /// <summary>Every recurring-schedule ack key the runner acked.</summary>
         public List<string> AckedRecurKeys { get; } = new();
 
-        public Task<IList<(RecurringScheduleRawModel Schedule, string AckKey)>> LeaseSavePendingRecurAsync(
+        public Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(
             AgentConnectionId agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null)
         {
             var leased = PendingRecurQueue.Take(numberOfSchedules).ToList();
-            var result = new List<(RecurringScheduleRawModel Schedule, string AckKey)>();
+            var result = new List<(RecurringScheduleRecord Schedule, string AckKey)>();
             foreach (var s in leased)
             {
                 PendingRecurQueue.Remove(s);
@@ -758,7 +758,7 @@ internal static class RunnerFakes
                 result.Add((s, ackKey));
             }
 
-            return Task.FromResult<IList<(RecurringScheduleRawModel Schedule, string AckKey)>>(result);
+            return Task.FromResult<IList<(RecurringScheduleRecord Schedule, string AckKey)>>(result);
         }
 
         public Task AckSavePendingRecurAsync(
@@ -873,7 +873,7 @@ internal static class RunnerFakes
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
 
-        public List<RecurringScheduleRawModel> Schedules { get; } = new();
+        public List<RecurringScheduleRecord> Schedules { get; } = new();
 
         /// <summary>All BulkUpdateStaticDefinitionLastEnsured calls recorded for assertion.</summary>
         public List<(IList<string> Ids, DateTime EnsuredAt)> BulkUpdateLastEnsuredCalls { get; } = new();
@@ -887,14 +887,14 @@ internal static class RunnerFakes
         public Task<long> ProbeCountForAcquireAsync(RecurringScheduleQueryCriteria queryCriteria)
             => Task.FromResult(Count(queryCriteria));
 
-        public Task<IList<RecurringScheduleRawModel>> AcquireAndFetchAsync(
+        public Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(
             RecurringScheduleQueryCriteria queryCriteria, DateTime expiresAtUtc)
-            => Task.FromResult<IList<RecurringScheduleRawModel>>(
+            => Task.FromResult<IList<RecurringScheduleRecord>>(
                 ApplyFilters(Schedules, queryCriteria).ToList());
 
-        public Task<IList<RecurringScheduleRawModel>> AcquireAndFetchByIdsAsync(
+        public Task<IList<RecurringScheduleRecord>> AcquireAndFetchByIdsAsync(
             IList<Guid> ids, DateTime expiresAtUtc)
-            => Task.FromResult<IList<RecurringScheduleRawModel>>(
+            => Task.FromResult<IList<RecurringScheduleRecord>>(
                 Schedules.Where(s => ids.Contains(s.Id)).ToList());
 
         public void BulkUpdateStaticDefinitionLastEnsured(IList<string> staticDefinitionIds, DateTime ensuredAt)
@@ -906,16 +906,16 @@ internal static class RunnerFakes
             return Task.FromResult(0);
         }
 
-        private static IEnumerable<RecurringScheduleRawModel> ApplyFilters(
-            IEnumerable<RecurringScheduleRawModel> source, RecurringScheduleQueryCriteria c)
+        private static IEnumerable<RecurringScheduleRecord> ApplyFilters(
+            IEnumerable<RecurringScheduleRecord> source, RecurringScheduleQueryCriteria c)
         {
             if (c.Status.HasValue)
                 source = source.Where(s => s.Status == c.Status);
 
             if (c.CanceledOrInactive == true)
                 source = source.Where(s =>
-                    s.Status == RecurringScheduleStatus.Inactive ||
-                    s.Status == RecurringScheduleStatus.Canceled);
+                    s.Status == RecurringScheduleRecordStatus.Inactive ||
+                    s.Status == RecurringScheduleRecordStatus.Canceled);
 
             if (c.IsJobCancellationPending == true)
                 source = source.Where(s => s.IsJobCancellationPending == true);
@@ -928,26 +928,26 @@ internal static class RunnerFakes
             return source.Take(c.CountLimit);
         }
 
-        public Task UpdateAsync(RecurringScheduleRawModel scheduleRaw)
+        public Task UpdateAsync(RecurringScheduleRecord scheduleRaw)
         {
             var idx = Schedules.FindIndex(s => s.Id == scheduleRaw.Id);
             if (idx >= 0) Schedules[idx] = scheduleRaw;
             return Task.CompletedTask;
         }
 
-        public void Update(RecurringScheduleRawModel scheduleRaw)
+        public void Update(RecurringScheduleRecord scheduleRaw)
         {
             var idx = Schedules.FindIndex(s => s.Id == scheduleRaw.Id);
             if (idx >= 0) Schedules[idx] = scheduleRaw;
         }
 
-        public Task AddAsync(RecurringScheduleRawModel scheduleRaw)
+        public Task AddAsync(RecurringScheduleRecord scheduleRaw)
         {
             Schedules.Add(scheduleRaw);
             return Task.CompletedTask;
         }
 
-        public void Add(RecurringScheduleRawModel scheduleRaw)
+        public void Add(RecurringScheduleRecord scheduleRaw)
         {
             Schedules.Add(scheduleRaw);
         }
@@ -955,7 +955,7 @@ internal static class RunnerFakes
         /// <summary>Ids <see cref="BulkInsertIfNotExistsAsync"/> reports as not confirmed (not inserted either).</summary>
         public HashSet<Guid> UnknownOnInsert { get; } = new();
 
-        public Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+        public Task<IDictionary<BulkInsertStatus, IList<Guid>>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
         {
             var result = new Dictionary<BulkInsertStatus, IList<Guid>>
             {
@@ -986,11 +986,11 @@ internal static class RunnerFakes
         public Task<IList<Guid>> QueryExistingIdsAsync(IList<Guid> recurringScheduleIds) =>
             Task.FromResult<IList<Guid>>(recurringScheduleIds.Where(id => Schedules.Any(s => s.Id == id)).ToList());
         public void UpsertStatic(StaticRecurringScheduleDefinition definition) => throw new NotImplementedException();
-        public IList<RecurringScheduleRawModel> Query(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
-        public Task<IList<RecurringScheduleRawModel>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
+        public IList<RecurringScheduleRecord> Query(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
+        public Task<IList<RecurringScheduleRecord>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
         public Task<IList<Guid>> QueryIdsAsync(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
-        public RecurringScheduleRawModel? Get(Guid recurringScheduleId) => throw new NotImplementedException();
-        public Task<RecurringScheduleRawModel?> GetAsync(Guid recurringScheduleId) => throw new NotImplementedException();
+        public RecurringScheduleRecord? Get(Guid recurringScheduleId) => throw new NotImplementedException();
+        public Task<RecurringScheduleRecord?> GetAsync(Guid recurringScheduleId) => throw new NotImplementedException();
     }
 
     // â”€â”€ FakeRecurringSchedulePlanner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1000,9 +1000,9 @@ internal static class RunnerFakes
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
 
         /// <summary>All schedules that were planned, in order.</summary>
-        public List<RecurringScheduleRawModel> PlannedSchedules { get; } = new();
+        public List<RecurringScheduleRecord> PlannedSchedules { get; } = new();
 
-        public Task ScheduleNextJobsAsync(RecurringScheduleRawModel schedule)
+        public Task ScheduleNextJobsAsync(RecurringScheduleRecord schedule)
         {
             PlannedSchedules.Add(schedule);
             return Task.CompletedTask;

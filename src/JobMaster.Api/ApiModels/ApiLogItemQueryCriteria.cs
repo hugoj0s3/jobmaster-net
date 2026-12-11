@@ -1,4 +1,4 @@
-using JobMaster.Engine.Abstractions.Models.Logs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
@@ -28,9 +28,9 @@ public class ApiLogItemQueryCriteria
     /// <summary>Number of results to skip before returning.</summary>
     public int? Offset { get; set; }
 
-    internal LogItemQueryCriteria ToDomainCriteria()
+    internal LogQueryCriteria ToDomainCriteria()
     {
-        return new LogItemQueryCriteria
+        return new LogQueryCriteria
         {
             Level = Level.HasValue ? (JobMasterLogLevel)(int)Level.Value : null,
             Category = Category.HasValue ? (JobMasterLogCategory)(int)Category.Value : null,

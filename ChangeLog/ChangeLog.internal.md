@@ -6,6 +6,20 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Job enums renamed without the `JobMaster` prefix (2026-12-10)
+- `JobMasterJobStatus` → `JobStatus`, `JobMasterPriority` → `JobPriority`, `JobMasterTriggerSourceType` →
+  `JobTriggerSourceType` (files renamed too). Internal helpers follow: `JobMasterJobStatusUtil` → `JobStatusUtil`,
+  `JobMasterTriggerSourceTypeExtensions` → `JobTriggerSourceTypeExtensions`, `JobUtil.GetJobMasterPriority` →
+  `GetJobPriority` (and its tests' names).
+- Naming rule agreed for the public API: no `JobMaster` prefix on enums and values passed into JobMaster calls; keep it
+  on attributes and on the service interfaces apps implement or inject (`IJobMasterHandler`, `IJobMasterScheduler`,
+  `IJobMasterRetryInterceptor`, `IJobMasterMessageJsonSerializer`), which sit next to other libraries' types. The
+  coming SDK uses `Record` names for its storage copies (`JobRecordStatus`, …).
+- `JobMasterPriorityAttribute` keeps its name; `[JobMasterPriority(JobPriority.X)]` resolves to the attribute because
+  the enum isn't an attribute class.
+- Dashboard: the generated `schema.d.ts`, `enums.ts` and the jobs page use the renamed OpenAPI schema names.
+- Solution builds; unit tests 1028/1028 on `net10.0`, 991/991 on the `netstandard2.0` build.
+
 #### Internal namespace `JobMaster.Sdk.*` renamed to `JobMaster.Engine.*` (2026-12-10)
 Step 2 of the 0.0.14 plan: frees the `JobMaster.Sdk` name for the provider SDK package. No public type changes.
 Solution builds with 0 errors; unit tests 1028/1028 on `net10.0`, 991/991 on the `netstandard2.0` build.

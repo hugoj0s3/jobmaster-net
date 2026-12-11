@@ -1,7 +1,7 @@
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Background.Runners.CleanUpData;
 

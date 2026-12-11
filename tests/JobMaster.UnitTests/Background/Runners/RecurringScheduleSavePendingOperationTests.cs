@@ -1,6 +1,7 @@
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -18,7 +19,7 @@ public class RecurringScheduleSavePendingOperationTests
 
         (await new RecurringScheduleSavePendingOperation(f.Worker.Object).SaveAsync(schedule)).Should().BeTrue();
 
-        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleStatus.Active);
+        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleRecordStatus.Active);
         f.RecentlyInsertedQueue.Queue.Should().ContainSingle().Which.Should().Be(schedule.Id);
     }
 
@@ -28,11 +29,11 @@ public class RecurringScheduleSavePendingOperationTests
         // e.g. ConfirmOnMasterAsync inserted it first, or it was cancelled since: master's copy wins.
         var f = RunnerFixture.Create();
         var schedule = RunnerFixture.InactiveSchedule(f.ClusterId);
-        f.RecurringSchedulesService.Schedules.Add(new RecurringScheduleRawModel(f.ClusterId) { Id = schedule.Id, Status = RecurringScheduleStatus.Canceled });
+        f.RecurringSchedulesService.Schedules.Add(new RecurringScheduleRecord(f.ClusterId) { Id = schedule.Id, Status = RecurringScheduleRecordStatus.Canceled });
 
         (await new RecurringScheduleSavePendingOperation(f.Worker.Object).SaveAsync(schedule)).Should().BeTrue();
 
-        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleStatus.Canceled);
+        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleRecordStatus.Canceled);
         f.RecentlyInsertedQueue.Queue.Should().ContainSingle().Which.Should().Be(schedule.Id);
     }
 

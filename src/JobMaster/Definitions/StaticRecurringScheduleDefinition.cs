@@ -14,7 +14,7 @@ public class StaticRecurringScheduleDefinition
         string jobDefinitionId,
         IRecurrenceCompiledExpr compiledExpr,
         string id,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         DateTime? startAfter = null,
@@ -45,7 +45,7 @@ public class StaticRecurringScheduleDefinition
     public string Id { get; private set; }
 
     /// <summary>The job priority. <c>null</c> uses the handler's default priority.</summary>
-    public JobMasterPriority? Priority { get; private set; }
+    public JobPriority? Priority { get; private set; }
 
     /// <summary>Maximum allowed execution time per occurrence. <c>null</c> uses the handler's default.</summary>
     public TimeSpan? Timeout { get; private set; }

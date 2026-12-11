@@ -11,7 +11,7 @@ export const JobStatus = {
     Cancelled: 8,
     Aborted: 9,
     Onboarded: 10
-} as const satisfies Record<string, components["schemas"]["JobMasterJobStatus"]>;
+} as const satisfies Record<string, components["schemas"]["JobStatus"]>;
 
 export const BucketStatus = {
     Active: 1,
@@ -28,7 +28,7 @@ export const Priority = {
     Medium: 3,
     High: 4,
     Critical: 5
-} as const satisfies Record<string, components["schemas"]["JobMasterPriority"]>;
+} as const satisfies Record<string, components["schemas"]["JobPriority"]>;
 
 export const ClusterMode = {
     Active: 1,

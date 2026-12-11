@@ -30,10 +30,13 @@
         <PackageReference Include="NaturalCron" Version="1.1.0" />
           <PackageReference Include="TimeZoneConverter" Version="7.1.0" />
         <PackageReference Include="System.Text.Json" Version="9.0.2" />
+        <PackageReference Include="Riok.Mapperly" Version="4.3.1" ExcludeAssets="runtime" PrivateAssets="all" />
     </ItemGroup>
 
     <PropertyGroup>
         <DefineConstants>$(DefineConstants);JOBMASTER</DefineConstants>
+        <!-- Mapperly: an unmapped source or target member fails the build -->
+        <WarningsAsErrors>$(WarningsAsErrors);RMG012;RMG020</WarningsAsErrors>
     </PropertyGroup>
 
     <ItemGroup>
@@ -42,5 +45,11 @@
 
     <ItemGroup>
         <None Include="JobMaster.NuGet.README.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(UseProjectRefs)' == 'true'">
+        <ProjectReference Include="..\JobMaster.Sdk\JobMaster.Sdk.csproj" PrivateAssets="compile" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(UseProjectRefs)' != 'true'">
+        <PackageReference Include="JobMaster.Sdk" Version="$(JobMasterPackageVersion)" PrivateAssets="compile" />
     </ItemGroup>
 </Project>

@@ -6,6 +6,8 @@ using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Utils;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.SqlBase.Agents;
 
@@ -72,7 +74,7 @@ where cluster_id = @clusterId and
 
     public bool IsInitialized { get; private set; }
 
-    public void Initialize(string agentConnectionId, JobMasterAgentProviderConfig config)
+    public void Initialize(string agentConnectionId, IProviderConnectionConfig config)
     {
         lock (initializeLock)
         {

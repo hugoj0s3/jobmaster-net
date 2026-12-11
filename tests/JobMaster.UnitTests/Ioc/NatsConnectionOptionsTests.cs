@@ -6,6 +6,7 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
 using NATS.Client.Core;
+using JobMaster.Sdk;
 
 namespace JobMaster.UnitTests.Ioc;
 

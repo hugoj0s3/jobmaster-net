@@ -6,7 +6,6 @@ using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -14,6 +13,7 @@ using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Services;
 
@@ -45,9 +45,9 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
         lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
     }
 
-    public async Task ScheduleNextJobsAsync(RecurringScheduleRawModel scheduleRawModel)
+    public async Task ScheduleNextJobsAsync(RecurringScheduleRecord scheduleRawModel)
     {
-        if (scheduleRawModel.Status != RecurringScheduleStatus.Active)
+        if (scheduleRawModel.Status != RecurringScheduleRecordStatus.Active)
         {
             logger.Debug($"Skipping: Status is {scheduleRawModel.Status}, not Active", JobMasterLogCategory.RecurringSchedule, scheduleRawModel.Id);
             return;
@@ -90,7 +90,7 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
         
         logger.Debug("Lock acquired, starting to plan next dates", JobMasterLogCategory.RecurringSchedule, scheduleRawModel.Id);
         
-        var recurringSchedule = RecurringScheduleConvertUtil.ToRecurringSchedule(scheduleRawModel);
+        var recurringSchedule = RecurringScheduleMapper.ToRecurringSchedule(scheduleRawModel);
         var handlerType = JobDefinitionIdResolver.GetJobHandlerTypeFromId(recurringSchedule.JobDefinitionId);
         if (handlerType == null)
         {
@@ -142,7 +142,7 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
             {
                 logger.Info($"Recurring schedule has ended. Marking as Completed. LastPlanCoverageUntil={checkTime:O}",
                     JobMasterLogCategory.RecurringSchedule, scheduleRawModel.Id);
-                scheduleRawModel.Status = RecurringScheduleStatus.Completed;
+                scheduleRawModel.Status = RecurringScheduleRecordStatus.Completed;
             }
             else
             {
@@ -154,7 +154,7 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
             return;
         }
 
-        var jobs = new List<JobRawModel>();
+        var jobs = new List<JobRecord>();
         foreach (var nextDate in nextDates)
         {
             var job = NewJobRawModel(scheduleRawModel, handlerType, nextDate, masterConfig);
@@ -214,10 +214,10 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
             var jobs = masterJobsService.Query(new JobQueryCriteria
             {
                 SourceId = recurringScheduleId,
-                TriggerSourceTypes = new List<JobMasterTriggerSourceType>
+                TriggerSourceTypes = new List<JobRecordTriggerSourceType>
                 {
-                    JobMasterTriggerSourceType.StaticRecurring,
-                    JobMasterTriggerSourceType.DynamicRecurring
+                    JobRecordTriggerSourceType.StaticRecurring,
+                    JobRecordTriggerSourceType.DynamicRecurring
                 },
                 NextPlanExecutionAtFrom = baseDateTime,
                 NextPlanExecutionAtTo = stopAt,
@@ -310,7 +310,7 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
         return (lastScheduleAt, results, stopAt);
     }
     
-    private async Task UpdateAndReleasePlanLockAsync(RecurringScheduleRawModel scheduleRawModel, string lockToken)
+    private async Task UpdateAndReleasePlanLockAsync(RecurringScheduleRecord scheduleRawModel, string lockToken)
     {
         try
         {
@@ -322,9 +322,9 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
         }
     }
 
-    private JobRawModel NewJobRawModel(RecurringScheduleRawModel rawModel, Type handlerType, DateTime scheduledAt, ClusterConfigurationModel? config)
+    private JobRecord NewJobRawModel(RecurringScheduleRecord rawModel, Type handlerType, DateTime scheduledAt, ClusterConfigurationModel? config)
     {
-        var recurringSchedule = RecurringScheduleConvertUtil.ToRecurringSchedule(rawModel);
+        var recurringSchedule = RecurringScheduleMapper.ToRecurringSchedule(rawModel);
         return Job.FromRecurringSchedule(rawModel.ClusterId, handlerType, recurringSchedule, scheduledAt, masterConfig: config).ToModel();
     }
     

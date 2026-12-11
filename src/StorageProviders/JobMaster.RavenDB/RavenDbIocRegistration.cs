@@ -2,9 +2,9 @@ using JobMaster.RavenDB.Agents;
 using JobMaster.RavenDB.Connections;
 using JobMaster.RavenDB.Master;
 using JobMaster.Engine;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Setup;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.RavenDB;
 

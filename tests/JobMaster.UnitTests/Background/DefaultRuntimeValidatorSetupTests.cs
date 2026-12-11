@@ -236,19 +236,19 @@ public class DefaultRuntimeValidatorSetupTests
             var cluster = new ClusterDefinition { ClusterId = c.ClusterId };
             if (c.DisablesCritical)
             {
-                cluster.DisablePriority(JobMasterPriority.Critical);
+                cluster.DisablePriority(JobPriority.Critical);
             }
 
             return cluster;
         }).ToList();
 
-    [JobMasterPriority(JobMasterPriority.Critical)]
+    [JobMasterPriority(JobPriority.Critical)]
     private sealed class CriticalHandler : IJobMasterHandler
     {
         public Task HandleAsync(JobContext job) => Task.CompletedTask;
     }
 
-    [JobMasterPriority(JobMasterPriority.Critical)]
+    [JobMasterPriority(JobPriority.Critical)]
     [JobMasterClusterId("cluster-b")]
     private sealed class CriticalClusterBHandler : IJobMasterHandler
     {
@@ -258,7 +258,7 @@ public class DefaultRuntimeValidatorSetupTests
     private sealed class CriticalClusterBDefinitionAttribute : JobDefinitionConfigAttribute, IStaticJobDefinitionConfig
     {
         public static JobDefinitionConfig Config { get; } =
-            new JobDefinitionConfig("validator-critical-defid", priority: JobMasterPriority.Critical, clusterId: "cluster-b");
+            new JobDefinitionConfig("validator-critical-defid", priority: JobPriority.Critical, clusterId: "cluster-b");
     }
 
     [CriticalClusterBDefinitionAttribute]
@@ -267,7 +267,7 @@ public class DefaultRuntimeValidatorSetupTests
         public Task HandleAsync(JobContext job) => Task.CompletedTask;
     }
 
-    [JobMasterPriority(JobMasterPriority.Critical)]
+    [JobMasterPriority(JobPriority.Critical)]
     private abstract class CriticalBaseHandler : IJobMasterHandler
     {
         public Task HandleAsync(JobContext job) => Task.CompletedTask;

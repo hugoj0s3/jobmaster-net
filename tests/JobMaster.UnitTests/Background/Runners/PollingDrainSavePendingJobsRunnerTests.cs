@@ -3,6 +3,7 @@ using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Background.Runners.DrainRunners;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -21,11 +22,11 @@ public class PollingDrainSavePendingJobsRunnerTests
         return runner;
     }
 
-    private static JobRawModel DueNowJob()
+    private static JobRecord DueNowJob()
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.PendingSave,
+            Status = JobRecordStatus.PendingSave,
             BucketId = TestBucketId,
             NextPlanExecutionAt = DateTime.UtcNow,
         };
@@ -54,7 +55,7 @@ public class PollingDrainSavePendingJobsRunnerTests
         var result = await CreateRunner(f).OnTickAsync(CancellationToken.None);
 
         result.Status.Should().Be(TicketResultStatus.Success);
-        f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobMasterJobStatus.OnMaster);
+        f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.OnMaster);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
         f.JobsDispatcher.LeasedJobs.Should().BeEmpty();
         f.JobsDispatcher.PublishedForProcessing.Should().BeEmpty();

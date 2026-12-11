@@ -16,7 +16,7 @@ public class JobDefinitionConfig
     public JobDefinitionConfig(
         string jobDefinitionId,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -40,8 +40,8 @@ public class JobDefinitionConfig
     /// <summary>Routes the job to a specific cluster. Falls back to the default cluster if unset.</summary>
     public string? ClusterId { get; }
 
-    /// <summary>Execution priority. Falls back to <see cref="JobMasterPriority.Medium"/> if unset.</summary>
-    public JobMasterPriority? Priority { get; }
+    /// <summary>Execution priority. Falls back to <see cref="JobPriority.Medium"/> if unset.</summary>
+    public JobPriority? Priority { get; }
 
     /// <summary>Routes the job to a dedicated worker lane. Falls back to the default lane if unset.</summary>
     public string? WorkerLane { get; }

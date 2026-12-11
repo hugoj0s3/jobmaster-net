@@ -1,13 +1,13 @@
 using FluentAssertions;
 using JobMaster.NatsJetStream;
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using NATS.Client.JetStream.Models;
 using Testcontainers.Nats;
 using Xunit;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.IntegrationTests.Nats;
 
@@ -74,10 +74,10 @@ public sealed class NatsJetStreamStreamSettingsTests : IAsyncLifetime
             Exception? exception = null, string? sourceMember = null, string? sourceFile = null, int? sourceLine = null)
             => Messages.Add(message);
 
-        public Task<List<LogItem>> QueryAsync(LogItemQueryCriteria criteria) => Task.FromResult(new List<LogItem>());
+        public Task<List<LogRecord>> QueryAsync(LogQueryCriteria criteria) => Task.FromResult(new List<LogRecord>());
 
-        public Task<int> CountAsync(LogItemQueryCriteria criteria) => Task.FromResult(0);
+        public Task<int> CountAsync(LogQueryCriteria criteria) => Task.FromResult(0);
 
-        public Task<LogItem?> GetAsync(Guid id) => Task.FromResult<LogItem?>(null);
+        public Task<LogRecord?> GetAsync(Guid id) => Task.FromResult<LogRecord?>(null);
     }
 }

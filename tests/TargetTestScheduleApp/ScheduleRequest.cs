@@ -1,7 +1,7 @@
 namespace TargetTestScheduleApp;
 
 /// <summary>
-/// Priority is the raw JobMasterPriority underlying int value (VeryLow=1 .. Critical=5) -- carried
+/// Priority is the raw JobPriority underlying int value (VeryLow=1 .. Critical=5) -- carried
 /// as a plain int across the HTTP boundary since JobMaster.ScenarioMatrixTests takes no JobMaster
 /// reference and can't share the enum type.
 /// </summary>

@@ -12,12 +12,14 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Models.RecurringSchedules;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.SqlBase.Master;
 
@@ -45,7 +47,7 @@ internal abstract class SqlMasterRecurringSchedulesRepository : JobMasterCluster
         genericUtil = new GenericRecordSqlUtil(sql, additionalConnConfig, ClusterConnConfig.ClusterId);
     }
 
-    public virtual async Task<IList<RecurringScheduleRawModel>> AcquireAndFetchAsync(
+    public virtual async Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(
         RecurringScheduleQueryCriteria queryCriteria,
         Guid partitionLockId,
         DateTime expiresAtUtc)
@@ -91,7 +93,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
 
             trans.Commit();
 
-            if (rowsAffected == 0) return new List<RecurringScheduleRawModel>();
+            if (rowsAffected == 0) return new List<RecurringScheduleRecord>();
 
             using var conn2 = await connManager.OpenAsync(connString, additionalConnConfig);
             return await QueryLockedSchedulesAsync(partitionLockId, nowUtcWithSkew, conn2);
@@ -103,7 +105,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         }
     }
 
-    public void Add(RecurringScheduleRawModel scheduleRaw)
+    public void Add(RecurringScheduleRecord scheduleRaw)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -140,7 +142,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         }
     }
 
-    public async Task AddAsync(RecurringScheduleRawModel scheduleRaw)
+    public async Task AddAsync(RecurringScheduleRecord scheduleRaw)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -202,7 +204,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         return existing.ToList();
     }
 
-    public void Update(RecurringScheduleRawModel scheduleRaw)
+    public void Update(RecurringScheduleRecord scheduleRaw)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -223,7 +225,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
                     $"SELECT 1 FROM {t} WHERE {Col(x => x.ClusterId)} = @ClusterId AND {Col(x => x.Id)} = @Id",
                     new { rec.ClusterId, rec.Id }, trans);
                 if (exists)
-                    throw new JobMasterVersionConflictException(scheduleRaw.Id, "RecurringSchedule", expectedVersion);
+                    throw new StorageVersionConflictException(scheduleRaw.Id, "RecurringSchedule", expectedVersion);
             }
 
             trans.Commit();
@@ -236,7 +238,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         }
     }
 
-    public async Task UpdateAsync(RecurringScheduleRawModel scheduleRaw)
+    public async Task UpdateAsync(RecurringScheduleRecord scheduleRaw)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         using var trans = conn.BeginTransaction(IsolationLevel.ReadCommitted);
@@ -257,7 +259,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
                     $"SELECT 1 FROM {t} WHERE {Col(x => x.ClusterId)} = @ClusterId AND {Col(x => x.Id)} = @Id",
                     new { rec.ClusterId, rec.Id }, trans);
                 if (exists)
-                    throw new JobMasterVersionConflictException(scheduleRaw.Id, "RecurringSchedule", expectedVersion);
+                    throw new StorageVersionConflictException(scheduleRaw.Id, "RecurringSchedule", expectedVersion);
             }
 
             trans.Commit();
@@ -270,7 +272,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         }
     }
 
-    public IList<RecurringScheduleRawModel> Query(RecurringScheduleQueryCriteria queryCriteria)
+    public IList<RecurringScheduleRecord> Query(RecurringScheduleQueryCriteria queryCriteria)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         var (sqlText, args) = BuildQuerySql(queryCriteria);
@@ -279,7 +281,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         return rows.Select(SqlRecurringSchedulePersistenceConvertUtil.FromPersistence).ToList();
     }
 
-    public async Task<IList<RecurringScheduleRawModel>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria)
+    public async Task<IList<RecurringScheduleRecord>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         var (sqlText, args) = BuildQuerySql(queryCriteria);
@@ -288,7 +290,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         return rows.Select(SqlRecurringSchedulePersistenceConvertUtil.FromPersistence).ToList();
     }
 
-    public RecurringScheduleRawModel? Get(Guid recurringScheduleId)
+    public RecurringScheduleRecord? Get(Guid recurringScheduleId)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         var (sqlText, args) = BuildGetSql(recurringScheduleId);
@@ -297,7 +299,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         return rows.Select(SqlRecurringSchedulePersistenceConvertUtil.FromPersistence).SingleOrDefault();
     }
 
-    public async Task<RecurringScheduleRawModel?> GetAsync(Guid recurringScheduleId)
+    public async Task<RecurringScheduleRecord?> GetAsync(Guid recurringScheduleId)
     {
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
         var (sqlText, args) = BuildGetSql(recurringScheduleId);
@@ -306,7 +308,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
         return rows.Select(SqlRecurringSchedulePersistenceConvertUtil.FromPersistence).SingleOrDefault();
     }
 
-    public RecurringScheduleRawModel? GetByStaticId(string staticId)
+    public RecurringScheduleRecord? GetByStaticId(string staticId)
     {
         using var conn = connManager.Open(connString, additionalConnConfig);
         var (sqlText, args) = BuildGetByStaticIdSql(staticId);
@@ -448,7 +450,7 @@ ORDER BY {cTerminatedAt} ASC, {cId} ASC");
         return await DeleteByIdsAsync(ids);
     }
 
-    public async Task<IList<RecurringScheduleRawModel>> QueryTerminatedToPurgeAsync(DateTime cutoffUtc, int limit)
+    public async Task<IList<RecurringScheduleRecord>> QueryTerminatedToPurgeAsync(DateTime cutoffUtc, int limit)
     {
         if (limit <= 0) throw new ArgumentException("limit must be > 0", nameof(limit));
 
@@ -531,7 +533,7 @@ FROM schedules_page s
         }
     }
 
-    public virtual async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRawModel> schedules)
+    public virtual async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<RecurringScheduleRecord> schedules)
     {
         if (schedules.Count == 0) return new List<Guid>();
 
@@ -547,7 +549,7 @@ FROM schedules_page s
         }
     }
 
-    private async Task<IList<Guid>> InsertIfNotExistsPerRowAsync(IList<RecurringScheduleRawModel> schedules)
+    private async Task<IList<Guid>> InsertIfNotExistsPerRowAsync(IList<RecurringScheduleRecord> schedules)
     {
         var insertedIds = new List<Guid>();
         foreach (var schedule in schedules)
@@ -557,7 +559,7 @@ FROM schedules_page s
                 // A single row can still deadlock with another writer of it (MySQL's locks on the unique index and the
                 // metadata tables): run it again, it reads again and finds the row saved or inserts it.
                 insertedIds.AddRange(await perRowDeadlockRetry.ExecAsync(() =>
-                    InsertIfNotExistsInOneTransactionAsync(new List<RecurringScheduleRawModel> { schedule })));
+                    InsertIfNotExistsInOneTransactionAsync(new List<RecurringScheduleRecord> { schedule })));
             }
             catch (Exception ex) when (knownExceptionIdentifier.Identify(MasterRepoTypeId, ex) == JobMasterKnownExceptionId.DuplicateKey)
             {
@@ -574,7 +576,7 @@ FROM schedules_page s
         return id is JobMasterKnownExceptionId.DuplicateKey or JobMasterKnownExceptionId.Deadlock;
     }
 
-    private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<RecurringScheduleRawModel> schedules)
+    private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<RecurringScheduleRecord> schedules)
     {
         var t = TableName();
         var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
@@ -631,7 +633,7 @@ FROM schedules_page s
     // Marked virtual so providers can later override with a dialect-specific upsert
     // (ON CONFLICT DO NOTHING / INSERT IGNORE / MERGE) for better performance.
     protected virtual (string sqlText, DynamicParameters dynParams) BuildBulkInsertIfNotExistsSql(
-        string t, IList<RecurringScheduleRawModel> schedules, int offset, int count)
+        string t, IList<RecurringScheduleRecord> schedules, int offset, int count)
     {
         var (cols, _) = InsertColumnsAndParams();
         var cId = Col(x => x.Id);
@@ -722,7 +724,7 @@ FROM {TableName()} s
         return sb.ToString();
     }
 
-    protected async Task<IList<RecurringScheduleRawModel>> QueryLockedSchedulesAsync(
+    protected async Task<IList<RecurringScheduleRecord>> QueryLockedSchedulesAsync(
         Guid partitionLockId,
         DateTime nowUtcWithSkew,
         IDbConnection conn2)

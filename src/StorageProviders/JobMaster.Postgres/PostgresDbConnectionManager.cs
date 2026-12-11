@@ -2,6 +2,7 @@ using System.Data;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.SqlBase.Connections;
 using Npgsql;
+using JobMaster.Sdk;
 
 namespace JobMaster.Postgres;
 

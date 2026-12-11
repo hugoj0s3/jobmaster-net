@@ -6,6 +6,7 @@ using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -28,11 +29,11 @@ public class PollingSaveRecurringScheduleRunnerTests
         return runner;
     }
 
-    private static RecurringScheduleRawModel PendingSchedule(string clusterId, string bucketId)
+    private static RecurringScheduleRecord PendingSchedule(string clusterId, string bucketId)
         => new(clusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = RecurringScheduleStatus.PendingSave,
+            Status = RecurringScheduleRecordStatus.PendingSave,
             BucketId = bucketId,
         };
 
@@ -104,7 +105,7 @@ public class PollingSaveRecurringScheduleRunnerTests
         var result = await runner.OnTickAsync(CancellationToken.None);
 
         result.Status.Should().Be(TicketResultStatus.Success);
-        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleStatus.Active);
+        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleRecordStatus.Active);
         f.JobsDispatcher.AckedRecurKeys.Should().HaveCount(1);
         f.JobsDispatcher.LeasedRecurSchedules.Should().BeEmpty();
     }
@@ -129,13 +130,13 @@ public class PollingSaveRecurringScheduleRunnerTests
         var f = RunnerFixture.Create();
         f.Buckets.Buckets.Add(RunnerFixture.ActiveBucket(f.ClusterId, TestBucketId));
         var schedule = PendingSchedule(f.ClusterId, TestBucketId);
-        f.RecurringSchedulesService.Schedules.Add(new RecurringScheduleRawModel(f.ClusterId) { Id = schedule.Id, Status = RecurringScheduleStatus.Canceled });
+        f.RecurringSchedulesService.Schedules.Add(new RecurringScheduleRecord(f.ClusterId) { Id = schedule.Id, Status = RecurringScheduleRecordStatus.Canceled });
         f.JobsDispatcher.PendingRecurQueue.Add(schedule);
 
         var runner = CreateRunner(f);
         await runner.OnTickAsync(CancellationToken.None);
 
-        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleStatus.Canceled);
+        f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleRecordStatus.Canceled);
         f.JobsDispatcher.AckedRecurKeys.Should().HaveCount(1);
     }
 

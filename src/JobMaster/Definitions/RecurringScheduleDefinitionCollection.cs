@@ -52,7 +52,7 @@ public sealed class RecurringScheduleDefinitionCollection
         string expressionType,
         string expression,
         string? defId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null,
@@ -63,7 +63,7 @@ public sealed class RecurringScheduleDefinitionCollection
 
     /// <summary>
     /// Adds a recurring schedule for <paramref name="handlerType"/> using a text-based recurrence expression.
-    /// Non-generic counterpart of <see cref="Add{Th}(string, string, string?, JobMasterPriority?, TimeSpan?, int?, IWritableMetadata?, DateTime?, DateTime?)"/>
+    /// Non-generic counterpart of <see cref="Add{Th}(string, string, string?, JobPriority?, TimeSpan?, int?, IWritableMetadata?, DateTime?, DateTime?)"/>
     /// for callers that only have a <see cref="Type"/> at hand (e.g. reflection-driven registration).
     /// </summary>
     /// <param name="handlerType">The job handler type. Must implement <see cref="IJobMasterHandler"/>.</param>
@@ -81,7 +81,7 @@ public sealed class RecurringScheduleDefinitionCollection
         string expressionType,
         string expression,
         string? defId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null,
@@ -106,7 +106,7 @@ public sealed class RecurringScheduleDefinitionCollection
     public RecurringScheduleDefinitionCollection Add<Th>(
         IRecurrenceCompiledExpr compiledExpr,
         string? defId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null,
@@ -117,7 +117,7 @@ public sealed class RecurringScheduleDefinitionCollection
 
     /// <summary>
     /// Adds a recurring schedule for <paramref name="handlerType"/> using a pre-compiled recurrence expression.
-    /// Non-generic counterpart of <see cref="Add{Th}(IRecurrenceCompiledExpr, string?, JobMasterPriority?, TimeSpan?, int?, IWritableMetadata?, DateTime?, DateTime?)"/>
+    /// Non-generic counterpart of <see cref="Add{Th}(IRecurrenceCompiledExpr, string?, JobPriority?, TimeSpan?, int?, IWritableMetadata?, DateTime?, DateTime?)"/>
     /// for callers that only have a <see cref="Type"/> at hand (e.g. reflection-driven registration).
     /// </summary>
     /// <param name="handlerType">The job handler type. Must implement <see cref="IJobMasterHandler"/>.</param>
@@ -133,7 +133,7 @@ public sealed class RecurringScheduleDefinitionCollection
         Type handlerType,
         IRecurrenceCompiledExpr compiledExpr,
         string? defId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null,

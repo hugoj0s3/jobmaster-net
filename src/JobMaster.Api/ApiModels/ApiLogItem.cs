@@ -1,5 +1,5 @@
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
@@ -48,7 +48,7 @@ public class ApiLogItem
         }
     }
 
-    internal static ApiLogItem FromDomain(LogItem model)
+    internal static ApiLogItem FromDomain(LogRecord model)
     {
         return new ApiLogItem
         {

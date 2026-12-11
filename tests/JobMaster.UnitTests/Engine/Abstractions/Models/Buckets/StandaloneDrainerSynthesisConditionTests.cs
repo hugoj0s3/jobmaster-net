@@ -17,7 +17,7 @@ public class StandaloneDrainerSynthesisConditionTests
 {
     private const string ClusterId = "standalone-to-dist";
 
-    private static BucketModel StandaloneBucket(JobMasterPriority priority) => new(ClusterId)
+    private static BucketModel StandaloneBucket(JobPriority priority) => new(ClusterId)
     {
         Id = $"{ClusterId}.w1-2e9e125:{priority}:bucket-0",
         Name = $"w1-2e9e125:{priority}:bucket-0",
@@ -33,11 +33,11 @@ public class StandaloneDrainerSynthesisConditionTests
     {
         var existingBuckets = new List<BucketModel>
         {
-            StandaloneBucket(JobMasterPriority.VeryLow),
-            StandaloneBucket(JobMasterPriority.Low),
-            StandaloneBucket(JobMasterPriority.Medium),
-            StandaloneBucket(JobMasterPriority.High),
-            StandaloneBucket(JobMasterPriority.Critical),
+            StandaloneBucket(JobPriority.VeryLow),
+            StandaloneBucket(JobPriority.Low),
+            StandaloneBucket(JobPriority.Medium),
+            StandaloneBucket(JobPriority.High),
+            StandaloneBucket(JobPriority.Critical),
         };
         var workerDefinitionsExist = true;
 
@@ -54,7 +54,7 @@ public class StandaloneDrainerSynthesisConditionTests
     [Fact]
     public void SynthesisCondition_EvaluatesFalse_WhenNoWorkerDefinitions()
     {
-        var existingBuckets = new List<BucketModel> { StandaloneBucket(JobMasterPriority.Medium) };
+        var existingBuckets = new List<BucketModel> { StandaloneBucket(JobPriority.Medium) };
         var workerDefinitionsExist = false;
 
         var shouldSynthesize = existingBuckets.Any(x => x.IsStandaloneBucket(ClusterId)) && workerDefinitionsExist;

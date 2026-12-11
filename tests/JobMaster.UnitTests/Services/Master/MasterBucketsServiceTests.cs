@@ -8,12 +8,13 @@ using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -51,7 +52,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var act = async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobMasterPriority.High);
+        var act = async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobPriority.High);
         act.Should().ThrowAsync<ArgumentException>().WithParameterName("workerId");
     }
 
@@ -95,7 +96,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var act =  async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobMasterPriority.High);
+        var act =  async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobPriority.High);
         act.Should().ThrowAsync<ArgumentException>().WithParameterName("Id");
 
         repo.Verify(x => x.Insert(It.IsAny<GenericRecordEntry>()), Times.Never);
@@ -149,11 +150,11 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var created = await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobMasterPriority.High);
+        var created = await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobPriority.High);
 
         created.ClusterId.Should().Be(clusterId);
         created.AgentWorkerId.Should().Be("w");
-        created.Priority.Should().Be(JobMasterPriority.High);
+        created.Priority.Should().Be(JobPriority.High);
         created.Status.Should().Be(BucketStatus.Active);
         created.RepositoryTypeId.Should().Be("repo");
         created.WorkerLane.Should().Be("lane");
@@ -230,14 +231,14 @@ public class MasterBucketsServiceTests
             Name = "b1",
             AgentConnectionId = agent,
             AgentWorkerId = "w",
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.ReadyToDelete,
             CreatedAt = DateTime.UtcNow,
             RepositoryTypeId = "repo",
             WorkerLane = "lane"
         };
 
-        var entry = GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
+        var entry = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
         repo.Setup(x => x.GetAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id, false)).ReturnsAsync(entry);
 
         var sut = new MasterBucketsService(
@@ -285,7 +286,7 @@ public class MasterBucketsServiceTests
             Name = "b1",
             AgentConnectionId = agent,
             AgentWorkerId = "w",
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.ReadyToDelete,
             BucketType = BucketType.Standard,
             CreatedAt = DateTime.UtcNow,
@@ -293,7 +294,7 @@ public class MasterBucketsServiceTests
             WorkerLane = "lane"
         };
 
-        var entry = GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
+        var entry = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
         repo.Setup(x => x.GetAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id, false)).ReturnsAsync(entry);
         dispatcher.Setup(x => x.HasJobsAsync(It.IsAny<AgentConnectionId>(), bucket.Id)).ReturnsAsync(true);
 
@@ -339,14 +340,14 @@ public class MasterBucketsServiceTests
             Name = "fallback-b1",
             AgentConnectionId = fallbackAgent,
             AgentWorkerId = "w",
-            Priority = JobMasterPriority.Critical,
+            Priority = JobPriority.Critical,
             Status = BucketStatus.ReadyToDelete,
             BucketType = BucketType.Fallback,
             CreatedAt = DateTime.UtcNow,
             RepositoryTypeId = "repo",
         };
 
-        var entry = GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
+        var entry = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
         repo.Setup(x => x.GetAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id, false)).ReturnsAsync(entry);
         // Even though jobs are still present, a fallback bucket must be destroyed anyway.
         dispatcher.Setup(x => x.HasJobsAsync(It.IsAny<AgentConnectionId>(), bucket.Id)).ReturnsAsync(true);
@@ -393,7 +394,7 @@ public class MasterBucketsServiceTests
             Id = "b1",
             Name = "b1",
             AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow
         };
@@ -466,7 +467,7 @@ public class MasterBucketsServiceTests
             Name = "b1",
             AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
             AgentWorkerId = "w",
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
             WorkerLane = "lane"
@@ -478,7 +479,7 @@ public class MasterBucketsServiceTests
             Name = "b2",
             AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
             AgentWorkerId = null,
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
             WorkerLane = "lane"
@@ -490,7 +491,7 @@ public class MasterBucketsServiceTests
             Name = "b3",
             AgentConnectionId = new AgentConnectionId(clusterId, "missing"),
             AgentWorkerId = "w",
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
             WorkerLane = "lane"
@@ -499,9 +500,9 @@ public class MasterBucketsServiceTests
         repo.Setup(x => x.Query(MasterGenericRecordGroupIds.Bucket, It.IsAny<GenericRecordQueryCriteria>()))
             .Returns(new List<GenericRecordEntry>
             {
-                GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b1.Id, b1),
-                GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b2.Id, b2),
-                GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b3.Id, b3)
+                GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b1.Id, b1),
+                GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b2.Id, b2),
+                GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b3.Id, b3)
             });
 
         selector.Setup(x => x.Select(It.IsAny<IList<BucketModel>>()))
@@ -520,7 +521,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var selected = sut.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobMasterPriority.High, "lane");
+        var selected = sut.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobPriority.High, "lane");
 
         selected.Should().NotBeNull();
         selected!.Id.Should().Be("b1");
@@ -570,7 +571,7 @@ public class MasterBucketsServiceTests
             Name = "b1",
             AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
             AgentWorkerId = "w",
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
             WorkerLane = "lane"
@@ -582,7 +583,7 @@ public class MasterBucketsServiceTests
             Name = "b2",
             AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
             AgentWorkerId = null,
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
             WorkerLane = "lane"
@@ -594,7 +595,7 @@ public class MasterBucketsServiceTests
             Name = "b3",
             AgentConnectionId = new AgentConnectionId(clusterId, "missing"),
             AgentWorkerId = "w",
-            Priority = JobMasterPriority.High,
+            Priority = JobPriority.High,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
             WorkerLane = "lane"
@@ -603,9 +604,9 @@ public class MasterBucketsServiceTests
         repo.Setup(x => x.Query(MasterGenericRecordGroupIds.Bucket, It.IsAny<GenericRecordQueryCriteria>()))
             .Returns(new List<GenericRecordEntry>
             {
-                GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b1.Id, b1),
-                GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b2.Id, b2),
-                GenericRecordEntry.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b3.Id, b3)
+                GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b1.Id, b1),
+                GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b2.Id, b2),
+                GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b3.Id, b3)
             });
 
         selector.Setup(x => x.Select(It.IsAny<IList<BucketModel>>()))
@@ -624,7 +625,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var selected = await sut.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobMasterPriority.High, "lane");
+        var selected = await sut.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobPriority.High, "lane");
 
         selected.Should().NotBeNull();
         selected!.Id.Should().Be("b1");
@@ -645,8 +646,6 @@ public class MasterBucketsServiceTests
     private static Mock<IMasterGenericRecordRepository> NewRepoMock(JobMasterClusterConnectionConfig cfg)
     {
         var m = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
-        m.SetupGet(x => x.ClusterConnConfig).Returns(cfg);
-        m.SetupGet(x => x.MasterRepoTypeId).Returns("fake");
         return m;
     }
 

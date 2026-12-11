@@ -18,11 +18,11 @@ public class JobTests
 
         job.ClusterId.Should().Be(clusterId);
         job.JobDefinitionId.Should().Be("JobHandlerForTest");
-        job.Status.Should().Be(JobMasterJobStatus.PendingSave);
-        job.TriggerSourceType.Should().Be(JobMasterTriggerSourceType.Once);
+        job.Status.Should().Be(JobStatus.PendingSave);
+        job.TriggerSourceType.Should().Be(JobTriggerSourceType.Once);
         job.NextPlanExecutionAt.Should().Be(scheduledAt);
         job.ScheduledAt.Should().Be(scheduledAt);
-        job.Priority.Should().Be(JobMasterPriority.Low);
+        job.Priority.Should().Be(JobPriority.Low);
         job.Timeout.Should().Be(TimeSpan.FromSeconds(10));
         job.MaxNumberOfRetries.Should().Be(10);
         job.WorkerLane.Should().Be("Lane1");
@@ -53,13 +53,13 @@ public class JobTests
             clusterId,
             typeof(JobMasterHandlerForTestAllAttributes),
             scheduledAt: scheduledAt,
-            priority: JobMasterPriority.High,
+            priority: JobPriority.High,
             timeout: TimeSpan.FromSeconds(42),
             maxNumberOfRetries: 2,
             writableMetadata: metadata,
             workerLane: "LaneX");
 
-        job.Priority.Should().Be(JobMasterPriority.High);
+        job.Priority.Should().Be(JobPriority.High);
         job.Timeout.Should().Be(TimeSpan.FromSeconds(42));
         job.MaxNumberOfRetries.Should().Be(2);
         job.WorkerLane.Should().Be("LaneX");
@@ -75,7 +75,7 @@ public class JobTests
         var clusterId = "cluster";
         var job = Job.New(clusterId, typeof(JobMasterHandlerForTestNoAttributes));
 
-        job.Priority.Should().Be(JobMasterPriority.Medium);
+        job.Priority.Should().Be(JobPriority.Medium);
         job.Timeout.Should().Be(JobMasterDefaults.DefaultJobTimeout);
         job.MaxNumberOfRetries.Should().Be(JobMasterDefaults.MaxRetryCount);
         job.WorkerLane.Should().BeNull();
@@ -115,7 +115,7 @@ public class JobTests
             jobDefinitionId: "ignored",
             values: WritableMessageData.New().SetStringValue("k", "v"),
             expression: new NeverRecursCompiledExpr(),
-            priority: JobMasterPriority.High,
+            priority: JobPriority.High,
             timeout: TimeSpan.FromSeconds(9),
             maxNumberOfRetries: 1,
             metadata: recurringMetadata,
@@ -127,11 +127,11 @@ public class JobTests
 
         var job = Job.FromRecurringSchedule(clusterId, typeof(JobMasterHandlerForTestAllAttributes), recurring, scheduleAt);
 
-        job.TriggerSourceType.Should().Be(JobMasterTriggerSourceType.StaticRecurring);
+        job.TriggerSourceType.Should().Be(JobTriggerSourceType.StaticRecurring);
         job.SourceId.Should().Be(recurring.Id);
         job.NextPlanExecutionAt.Should().Be(scheduleAt);
         job.ScheduledAt.Should().Be(scheduleAt);
-        job.Priority.Should().Be(JobMasterPriority.High);
+        job.Priority.Should().Be(JobPriority.High);
         job.Timeout.Should().Be(TimeSpan.FromSeconds(9));
         job.MaxNumberOfRetries.Should().Be(1);
         job.WorkerLane.Should().Be("LaneR");
@@ -194,7 +194,7 @@ public class JobTests
             typeof(JobMasterHandlerForTestAllAttributes),
             data: msg,
             scheduledAt: scheduledAt,
-            priority: JobMasterPriority.High,
+            priority: JobPriority.High,
             timeout: TimeSpan.FromSeconds(7),
             maxNumberOfRetries: 2,
             writableMetadata: metadata,
@@ -307,7 +307,7 @@ public class JobTests
 
         job.ClusterId.Should().Be(clusterId);
         job.JobDefinitionId.Should().Be("orders.process.bare");
-        job.Priority.Should().Be(JobMasterPriority.Medium);
+        job.Priority.Should().Be(JobPriority.Medium);
         job.Timeout.Should().Be(JobMasterDefaults.DefaultJobTimeout);
         job.MaxNumberOfRetries.Should().Be(JobMasterDefaults.MaxRetryCount);
         job.WorkerLane.Should().BeNull();
@@ -339,7 +339,7 @@ public class JobTests
         var metadata = WritableMetadata.New().SetStringValue("k", "v");
         var config = new JobDefinitionConfig(
             "orders.process.overrides",
-            priority: JobMasterPriority.High,
+            priority: JobPriority.High,
             timeout: TimeSpan.FromSeconds(9),
             maxNumberOfRetries: 2,
             workerLane: "orders",
@@ -348,7 +348,7 @@ public class JobTests
         var job = Job.New(clusterId, config);
 
         job.JobDefinitionId.Should().Be("orders.process.overrides");
-        job.Priority.Should().Be(JobMasterPriority.High);
+        job.Priority.Should().Be(JobPriority.High);
         job.Timeout.Should().Be(TimeSpan.FromSeconds(9));
         job.MaxNumberOfRetries.Should().Be(2);
         job.WorkerLane.Should().Be("orders");
@@ -407,7 +407,7 @@ public class JobTests
     }
     
     [JobMasterDefinitionId("JobHandlerForTest")]
-    [JobMasterPriority(JobMasterPriority.Low)]
+    [JobMasterPriority(JobPriority.Low)]
     [JobMasterWorkerLane("Lane1")]
     [JobMasterMaxNumberOfRetries(10)]
     [JobMasterTimeout(10)]

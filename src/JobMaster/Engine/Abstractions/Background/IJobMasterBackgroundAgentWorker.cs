@@ -11,7 +11,7 @@ internal interface IJobMasterBackgroundAgentWorker
     string AgentWorkerId { get; }
     HostId HostId { get; }
     string? WorkerLane { get; }
-    IReadOnlyDictionary<JobMasterPriority, int> BucketQty { get; }
+    IReadOnlyDictionary<JobPriority, int> BucketQty { get; }
     JobMasterClusterConnectionConfig ClusterConnConfig { get; }
     IJobMasterRuntime? Runtime { get; }
     int TransferBatchSize { get; }
@@ -46,7 +46,7 @@ internal interface IJobMasterBackgroundAgentWorker
     SemaphoreSlim MainSemaphoreSlim { get; }
 
     T GetClusterAwareService<T>() where T : class, IJobMasterClusterAwareService;
-    T GetClusterAwareRepository<T>() where T : class, IJobMasterClusterAwareMasterRepository;
+    T GetClusterAwareRepository<T>() where T : class;
     T GetClusterAwareComponent<T>() where T : class, IJobMasterClusterAwareComponent;
     
     double ParallelismFactor { get; }
@@ -57,7 +57,7 @@ internal interface IJobMasterBackgroundAgentWorker
     
     bool IsOnWarmUpTime();
     IJobsExecutionEngine? GetEngine(string bucketId);
-    IJobsExecutionEngine  GetOrCreateEngine(StopControl runnerStopControl, JobMasterPriority priority, string bucketId);
+    IJobsExecutionEngine  GetOrCreateEngine(StopControl runnerStopControl, JobPriority priority, string bucketId);
 
     void RegisterRuntimeBucket(BucketModel bucket);
 

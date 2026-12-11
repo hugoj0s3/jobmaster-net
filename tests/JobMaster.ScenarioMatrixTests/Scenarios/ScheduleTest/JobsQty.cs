@@ -13,6 +13,6 @@ public sealed class JobsQty
     public int QtyJobs { get; set; }
     public string HandlerType { get; set; } = null!;
 
-    /// <summary>Raw JobMasterPriority underlying int value (VeryLow=1 .. Critical=5).</summary>
+    /// <summary>Raw JobPriority underlying int value (VeryLow=1 .. Critical=5).</summary>
     public int Priority { get; set; }
 }

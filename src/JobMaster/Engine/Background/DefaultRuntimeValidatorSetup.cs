@@ -79,7 +79,7 @@ internal class DefaultRuntimeValidatorSetup : IJobMasterRuntimeSetup
         if (handlerTypesMixingDefinitionAttributeFamilies.Any())
         {
             result.Add("Job handlers must not combine a JobDefinitionConfigAttribute with individual classic " +
-                       "attributes (JobMasterDefinitionId/JobMasterTimeout/JobMasterPriority/JobMasterWorkerLane/" +
+                       "attributes (JobMasterDefinitionId/JobMasterTimeout/JobPriority/JobMasterWorkerLane/" +
                        $"JobMasterMaxNumberOfRetries/JobMasterClusterId) — pick one: {string.Join(", ", handlerTypesMixingDefinitionAttributeFamilies.Select(t => t.FullName))}");
         }
 
@@ -215,12 +215,12 @@ internal class DefaultRuntimeValidatorSetup : IJobMasterRuntimeSetup
         var declared = handlerTypes
             .Select(t => (Type: t,
                 ClusterId: JobUtil.GetClusterId(t, clusterId: null) ?? defaultClusterId,
-                Priority: JobUtil.GetJobMasterPriority(t, priority: null)))
+                Priority: JobUtil.GetJobPriority(t, priority: null)))
             .Concat(staticJobDefinitionConfigTypes
                 .Select(t => (Type: t, Config: JobDefinitionConfigAttribute.GetConfig(t)))
                 .Select(x => (x.Type,
                     ClusterId: x.Config.ClusterId ?? defaultClusterId,
-                    Priority: x.Config.Priority ?? JobMasterPriority.Medium)));
+                    Priority: x.Config.Priority ?? JobPriority.Medium)));
 
         var invalid = declared
             .Select(x => (x.Type, x.ClusterId, x.Priority, Cluster: clusterList.FirstOrDefault(c =>

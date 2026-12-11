@@ -13,7 +13,7 @@ public static class TimeSpanIntervalCompiledExprExtensions
         TimeSpan timeSpan,
         IWritableMessageData? data = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -31,14 +31,14 @@ public static class TimeSpanIntervalCompiledExprExtensions
     }
     
     /// <summary>
-    /// Synchronous version of <see cref="RecurringAsync{T}(IJobMasterScheduler, TimeSpan, IWritableMessageData, string, JobMasterPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.
+    /// Synchronous version of <see cref="RecurringAsync{T}(IJobMasterScheduler, TimeSpan, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)"/>.
     /// </summary>
     public static RecurringScheduleReceipt Recurring<T>(
         this IJobMasterScheduler scheduler,
         TimeSpan timeSpan,
         IWritableMessageData? data = null,
         string? clusterId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         string? workerLane = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
@@ -60,7 +60,7 @@ public static class TimeSpanIntervalCompiledExprExtensions
         this RecurringScheduleDefinitionCollection collection,
         TimeSpan timeSpan,
         string? defId = null,
-        JobMasterPriority? priority = null,
+        JobPriority? priority = null,
         TimeSpan? timeout = null,
         int? maxNumberOfRetries = null,
         IWritableMetadata? metadata = null,

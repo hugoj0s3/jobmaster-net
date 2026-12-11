@@ -6,7 +6,7 @@ namespace JobMaster.SampleWeb;
 [JobMasterDefinitionId("HelloJob")]
 [JobMasterTimeout(10)]
 [JobMasterMaxNumberOfRetries(3)]
-[JobMasterPriority(JobMasterPriority.Medium)]
+[JobMasterPriority(JobPriority.Medium)]
 public class HelloJobMasterHandler : IJobMasterHandler
 {
     public static int Counter = 0;

@@ -1,8 +1,10 @@
+using JobMaster.Engine.Models;
 using JobMaster.Api.Endpoints;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Utils;
 using Microsoft.AspNetCore.Mvc;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
@@ -10,11 +12,11 @@ namespace JobMaster.Api.Models;
 public class ApiJobQueryCriteria
 {
     /// <summary>Filter by a single job status.</summary>
-    public JobMasterJobStatus? Status { get; set; }
+    public JobStatus? Status { get; set; }
     /// <summary>Filter by multiple job statuses (OR condition).</summary>
-    public JobMasterJobStatus[]? Statuses { get; set; }
+    public JobStatus[]? Statuses { get; set; }
     /// <summary>Filter by job priority.</summary>
-    public JobMasterPriority? Priority { get; set; }
+    public JobPriority? Priority { get; set; }
     /// <summary>Upper bound for the next planned execution window.</summary>
     public DateTime? NextPlanExecutionAtTo { get; set; }
     /// <summary>Lower bound for the next planned execution window.</summary>
@@ -26,7 +28,7 @@ public class ApiJobQueryCriteria
     /// <summary>Upper bound for the process deadline.</summary>
     public DateTime? ProcessDeadlineTo { get; set; }
     /// <summary>Filter by one or more trigger source types.</summary>
-    public JobMasterTriggerSourceType[]? TriggerSourceTypes { get; set; }
+    public JobTriggerSourceType[]? TriggerSourceTypes { get; set; }
     /// <summary>Filter by multiple source IDs (base64url-encoded or standard GUID format).</summary>
     public string[]? SourceIds { get; set; }
     /// <summary>Filter by a single source ID (base64url-encoded or standard GUID format).</summary>
@@ -62,9 +64,9 @@ public class ApiJobQueryCriteria
 
         var sourceIds = (SourceIds ?? Array.Empty<string>()).Select(GuidBase64Util.ParseFlexible).ToArray();
 
-        var triggerSourceTypes = (TriggerSourceTypes ?? Array.Empty<JobMasterTriggerSourceType>()).ToList();
+        var triggerSourceTypes = (TriggerSourceTypes ?? Array.Empty<JobTriggerSourceType>()).ToList();
         
-        var statuses = (Statuses ?? Array.Empty<JobMasterJobStatus>()).ToList();
+        var statuses = (Statuses ?? Array.Empty<JobStatus>()).ToList();
 
         // Validate sort property if provided
         if (SortBy != null && !string.IsNullOrWhiteSpace(SortBy.Property))
@@ -74,15 +76,15 @@ public class ApiJobQueryCriteria
 
         return new JobQueryCriteria
         {
-            Status = Status,
-            Statuses = statuses,
-            Priority = Priority,
+            Status = Status?.ToRecord(),
+            Statuses = statuses.ToRecord(),
+            Priority = Priority?.ToRecord(),
             NextPlanExecutionAtTo = NextPlanExecutionAtTo,
             NextPlanExecutionAtFrom = NextPlanExecutionAtFrom,
             ScheduledFrom = ScheduledFrom,
             ScheduledTo = ScheduledTo,
             ProcessDeadlineTo = ProcessDeadlineTo,
-            TriggerSourceTypes = triggerSourceTypes,
+            TriggerSourceTypes = triggerSourceTypes.Select(t => t.ToRecord()).ToList(),
             SourceIds = sourceIds,
             SourceId = sourceId,
             MetadataFilters = ApiGenericRecordValueFilterMappings.ParseMetadataFiltersJson(MetadataFiltersJson),

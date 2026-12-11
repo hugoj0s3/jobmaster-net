@@ -14,7 +14,7 @@ internal interface IJobMasterClusterAwareComponentFactory
         where TService : class, IJobMasterClusterAwareService;
     
     TMasterRepo GetMasterRepository<TMasterRepo>()
-        where TMasterRepo : class, IJobMasterClusterAwareMasterRepository;
+        where TMasterRepo : class;
     
     IAgentJobsDispatcherRepository GetRepositoryDispatcher(string agentRepoTypeId);
 

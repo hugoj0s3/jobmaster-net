@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Reflection;
+using JobMaster.Sdk;
 
 namespace JobMaster.SqlBase.Scripts;
 

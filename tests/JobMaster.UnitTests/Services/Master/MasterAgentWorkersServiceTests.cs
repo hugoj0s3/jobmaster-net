@@ -5,11 +5,12 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -176,7 +177,7 @@ public class MasterAgentWorkersServiceTests
         var hostService = new Mock<IMasterHostService>(MockBehavior.Loose);
 
         var workerId = "coordinator-1";
-        var entry = GenericRecordEntry.Create(
+        var entry = GenericRecordEntries.Create(
             clusterId,
             MasterGenericRecordGroupIds.AgentWorker,
             workerId,
@@ -266,7 +267,7 @@ public class MasterAgentWorkersServiceTests
         var createdAt = DateTime.UtcNow.AddHours(-1);
         var workerId = "w1";
 
-        var entry = GenericRecordEntry.Create(
+        var entry = GenericRecordEntries.Create(
             clusterId,
             MasterGenericRecordGroupIds.AgentWorker,
             workerId,

@@ -8,11 +8,12 @@ using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -90,7 +91,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
                 agentConnectionRecord.FingerprintCreatedAt = DateTime.UtcNow;
             }
 
-            var record = GenericRecordEntry
+            var record = GenericRecordEntries
                 .Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.AgentConnection, agentConnectionRecord.Id,
                     agentConnectionRecord);
 

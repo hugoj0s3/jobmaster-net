@@ -1,4 +1,4 @@
-﻿using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
@@ -7,7 +7,6 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Agent;
@@ -16,6 +15,8 @@ using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background;
 
@@ -56,9 +57,9 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
     // bucket and partitioning happen in AssignJobsToBucketsRunner, so a failure here only holds back
     // this one partition instead of the whole tick's batch.
     public async Task BulkDispatchJobsToBucketAsync(IJobMasterBackgroundAgentWorker backgroundAgentWorker,
-        BucketModel bucket, IList<JobRawModel> jobs)
+        BucketModel bucket, IList<JobRecord> jobs)
     {
-        var toBulkDispatch = new List<JobRawModel>();
+        var toBulkDispatch = new List<JobRecord>();
 
         // The bucket's engine can be on another worker of this process (bucket ids are unique runtime-wide, they
         // include the cluster id): short-circuit into it too, saving the publish round-trip.
@@ -69,7 +70,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
 
         foreach (var jobRaw in jobs)
         {
-            if (jobRaw.Status != JobMasterJobStatus.InBucket)
+            if (jobRaw.Status != JobRecordStatus.InBucket)
             {
                 // Skip, don't throw: this job is one of a whole partition batched into this call,
                 // and its bad status isn't the other jobs' problem -- throwing here would abort
@@ -137,7 +138,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
             var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(ClusterConnConfig.ClusterId);
             foreach (var partition in idsToHeldOnMaster.Partition(maxBatchSize))
             {
-                await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequest.HeldOnMaster(partition.ToList()), masterJobsService.AcquireThrottler);
+                await masterJobsService.BulkUpdateAsync(BulkJobUpdateRequests.HeldOnMaster(partition.ToList()), masterJobsService.AcquireThrottler);
             }
             throw;
         }
@@ -165,7 +166,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         }
     }
 
-    public void Upsert(JobRawModel jobRawModel)
+    public void Upsert(JobRecord jobRawModel)
     {
         if (jobRawModel.Version is null)
         {
@@ -183,13 +184,13 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         {
             this.masterJobsService.Add(jobRawModel);
         }
-        catch (JobMasterDuplicationException e)
+        catch (StorageDuplicateException e)
         {
             logger.Error($"Job was added by another process or thread. JobId={jobRawModel.Id.ToBase64()}", JobMasterLogCategory.Job, jobRawModel.Id, exception: e);
         }
     }
 
-    public async Task UpsertAsync(JobRawModel jobRawModel)
+    public async Task UpsertAsync(JobRecord jobRawModel)
     {
         if (jobRawModel.Version is null)
         {
@@ -207,27 +208,27 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         {
             await this.masterJobsService.AddAsync(jobRawModel);
         }
-        catch (JobMasterDuplicationException e)
+        catch (StorageDuplicateException e)
         {
             logger.Error($"Job was added by another process or thread. JobId={jobRawModel.Id.ToBase64()}", JobMasterLogCategory.Job, jobRawModel.Id, exception: e);
         }
     }
-    public void Update(JobRawModel jobRawModel, JobExecution? jobExecution = null, OperationThrottler? throttler = null)
+    public void Update(JobRecord jobRawModel, JobExecutionRecord? jobExecution = null, OperationThrottler? throttler = null)
     {
         masterJobsService.Update(jobRawModel, jobExecution, throttler);
     }
 
-    public async Task UpdateAsync(JobRawModel jobRawModel, JobExecution? jobExecution = null, OperationThrottler? throttler = null)
+    public async Task UpdateAsync(JobRecord jobRawModel, JobExecutionRecord? jobExecution = null, OperationThrottler? throttler = null)
     {
         await masterJobsService.UpdateAsync(jobRawModel, jobExecution, throttler);
     }
 
-    public Task AddJobExecutionAsync(JobExecution jobExecution)
+    public Task AddJobExecutionAsync(JobExecutionRecord jobExecution)
     {
         return masterJobsService.AddJobExecutionAsync(jobExecution);
     }
 
-    public void Upsert(RecurringScheduleRawModel recurringScheduleRawModel)
+    public void Upsert(RecurringScheduleRecord recurringScheduleRawModel)
     {
         if (recurringScheduleRawModel.Version is null)
         {
@@ -245,7 +246,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         {
             this.masterRecurringSchedulesService.Add(recurringScheduleRawModel);
         }
-        catch (JobMasterDuplicationException e)
+        catch (StorageDuplicateException e)
         {
             logger.Error($"Recurring schedule was added by another process or thread. Id={recurringScheduleRawModel.Id.ToBase64()}", JobMasterLogCategory.RecurringSchedule, recurringScheduleRawModel.Id, exception: e);
         }
@@ -380,7 +381,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
             }
             catch (Exception e)
             {
-                if (e is JobMasterDuplicationException or JobMasterVersionConflictException)
+                if (e is StorageDuplicateException or StorageVersionConflictException)
                 {
                     throw;
                 }
@@ -419,7 +420,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
             }
             catch (Exception e)
             {
-                if (e is JobMasterDuplicationException or JobMasterVersionConflictException)
+                if (e is StorageDuplicateException or StorageVersionConflictException)
                 {
                     throw;
                 }
@@ -457,7 +458,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
             }
             catch (Exception e)
             {
-                if (e is JobMasterDuplicationException or JobMasterVersionConflictException) throw;
+                if (e is StorageDuplicateException or StorageVersionConflictException) throw;
 
                 logger.Error($"ExecWithRetry failed on attempt {attempt}/{maxRetries}.", exception: e);
                 if (attempt >= maxRetries) throw;
@@ -477,13 +478,13 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         await masterJobsService.BulkUpdateAsync(request);
     }
 
-    public async Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs)
+    public async Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs)
     {
         var result = await masterJobsService.BulkUpdateAsync(jobs);
         return result;
     }
 
-    public async Task AddAsync(JobRawModel job)
+    public async Task AddAsync(JobRecord job)
     {
         await masterJobsService.AddAsync(job);
     }

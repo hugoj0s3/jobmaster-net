@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Scheduling;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster;
 
@@ -10,19 +11,19 @@ namespace JobMaster;
 /// </summary>
 public sealed class RecurringScheduleReceipt
 {
-    internal readonly RecurringScheduleRawModel model;
+    internal readonly RecurringScheduleRecord model;
     private RecurringScheduleContext? context;
 
     internal RecurringScheduleReceipt(
         ScheduleReceiptStatus status,
-        RecurringScheduleRawModel model)
+        RecurringScheduleRecord model)
     {
         RecurringScheduleId = model.Id;
         Status = status;
         BucketId = model.BucketId;
         AgentWorkerId = model.AgentWorkerId;
         ClusterId = model.ClusterId;
-        AgentConnectionId = model.AgentConnectionId?.IdValue;
+        AgentConnectionId = model.AgentConnectionId;
         this.model = model;
     }
 
@@ -48,7 +49,7 @@ public sealed class RecurringScheduleReceipt
     public string? AgentConnectionId { get; }
 
     /// <summary>The recurring schedule.</summary>
-    public RecurringScheduleContext Context => context ??= RecurringScheduleConvertUtil.ToContext(model);
+    public RecurringScheduleContext Context => context ??= RecurringScheduleMapper.ToContext(model);
 
     /// <summary>
     /// Makes sure the schedule is saved on master, saving it now if it isn't there yet. When it returns, the schedule

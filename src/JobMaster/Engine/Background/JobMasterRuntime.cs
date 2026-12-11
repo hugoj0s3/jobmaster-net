@@ -11,16 +11,16 @@ using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Cancellation;
 using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Background;
 
@@ -443,13 +443,13 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         IMasterRecurringSchedulesRepository recurringRepo,
         IKnownExceptionIdentifier knownExceptionIdentifier)
     {
-        var nonFinalJobStatuses = Enum.GetValues(typeof(JobMasterJobStatus))
-            .Cast<JobMasterJobStatus>()
+        var nonFinalJobStatuses = Enum.GetValues(typeof(JobStatus))
+            .Cast<JobStatus>()
             .Where(s => !s.IsFinalStatus())
             .ToList();
 
         var hasNonFinalJobs = await AnyUnlessSchemaNotProvisionedAsync(knownExceptionIdentifier, async () =>
-            (await jobsRepo.QueryAsync(new JobQueryCriteria { Statuses = nonFinalJobStatuses, CountLimit = 1 })).Any());
+            (await jobsRepo.QueryAsync(new JobQueryCriteria { Statuses = nonFinalJobStatuses.ToRecord(), CountLimit = 1 })).Any());
 
         if (hasNonFinalJobs)
         {
@@ -464,7 +464,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         foreach (var status in nonFinalRecurringStatuses)
         {
             var hasNonFinalSchedules = await AnyUnlessSchemaNotProvisionedAsync(knownExceptionIdentifier, async () =>
-                (await recurringRepo.QueryAsync(new RecurringScheduleQueryCriteria { Status = status, CountLimit = 1 })).Any());
+                (await recurringRepo.QueryAsync(new RecurringScheduleQueryCriteria { Status = status.ToRecord(), CountLimit = 1 })).Any());
 
             if (hasNonFinalSchedules)
             {

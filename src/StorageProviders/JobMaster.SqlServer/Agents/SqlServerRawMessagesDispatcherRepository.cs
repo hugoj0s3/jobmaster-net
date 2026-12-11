@@ -8,6 +8,7 @@ using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Scripts;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.SqlServer.Agents;
 
@@ -25,7 +26,7 @@ internal class SqlServerRawMessagesDispatcherRepository : SqlRawMessagesDispatch
 
     public override string AgentRepoTypeId => SqlServerRepositoryConstants.RepositoryTypeId;
 
-    protected override async Task<IList<JobMasterRawMessage>> DequeueMessagesAsyncCore(
+    protected override async Task<IList<RawMessageRecord>> DequeueMessagesAsyncCore(
         IDbConnection cnn, 
         IDbTransaction tx, 
         string fullBucketAddressId, 
@@ -34,11 +35,11 @@ internal class SqlServerRawMessagesDispatcherRepository : SqlRawMessagesDispatch
     {
         // SQL Server-specific: Use CTE to select TOP (@Limit) IDs in order, then DELETE with JOIN and OUTPUT
         var table = MessageTableName();
-        var colMsgId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
-        var colPayload = sql.ColumnNameFor<JobMasterRawMessage>(x => x.Payload);
-        var colRefTime = sql.ColumnNameFor<JobMasterRawMessage>(x => x.ReferenceTime);
-        var colCorrId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.CorrelationId);
-        var colEnqAt = sql.ColumnNameFor<JobMasterRawMessage>(x => x.EnqueuedAt);
+        var colMsgId = sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
+        var colPayload = sql.ColumnNameFor<RawMessageRecord>(x => x.Payload);
+        var colRefTime = sql.ColumnNameFor<RawMessageRecord>(x => x.ReferenceTime);
+        var colCorrId = sql.ColumnNameFor<RawMessageRecord>(x => x.CorrelationId);
+        var colEnqAt = sql.ColumnNameFor<RawMessageRecord>(x => x.EnqueuedAt);
         var colBucket = "bucket_address_id";
 
         var deleteSql = $@"
@@ -60,7 +61,7 @@ OUTPUT DELETED.{colMsgId}, DELETED.{colPayload}, DELETED.{colRefTime}, DELETED.{
 FROM {table} t
 INNER JOIN cte ON t.{colMsgId} = cte.{colMsgId};";
 
-        var rows = await cnn.QueryAsync<JobMasterRawMessagePersistenceRecord>(deleteSql, new
+        var rows = await cnn.QueryAsync<RawMessageRecord>(deleteSql, new
         {
             Bucket = fullBucketAddressId,
             RefTo = (referenceTimeTo ?? DateTime.UtcNow).ToUniversalTime(),
@@ -72,19 +73,19 @@ INNER JOIN cte ON t.{colMsgId} = cte.{colMsgId};";
             .ThenBy(r => r.MessageId)
             .ToList();
 
-        return ordered.Select(r => JobMasterRawMessage.RecoverFromDb(r)).ToList();
+        return ordered.ToList();
     }
 
     // The database clock (SYSUTCDATETIME, like every timestamp column here) sets and checks the lease, so clock skew
     // between workers can't end one early or late. READPAST skips rows another lease is taking right now.
-    public override async Task<IList<JobMasterRawMessage>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
+    public override async Task<IList<RawMessageRecord>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
     {
         var table = MessageTableName();
-        var colMsgId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
-        var colPayload = sql.ColumnNameFor<JobMasterRawMessage>(x => x.Payload);
-        var colRefTime = sql.ColumnNameFor<JobMasterRawMessage>(x => x.ReferenceTime);
-        var colCorrId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.CorrelationId);
-        var colEnqAt = sql.ColumnNameFor<JobMasterRawMessage>(x => x.EnqueuedAt);
+        var colMsgId = sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
+        var colPayload = sql.ColumnNameFor<RawMessageRecord>(x => x.Payload);
+        var colRefTime = sql.ColumnNameFor<RawMessageRecord>(x => x.ReferenceTime);
+        var colCorrId = sql.ColumnNameFor<RawMessageRecord>(x => x.CorrelationId);
+        var colEnqAt = sql.ColumnNameFor<RawMessageRecord>(x => x.EnqueuedAt);
         var colBucket = "bucket_address_id";
         var colLeasedUntil = AgentTableCreatorScripts.LeasedUntilColumn;
         var colLeaseCount = AgentTableCreatorScripts.LeaseCountColumn;
@@ -103,7 +104,7 @@ SET {colLeasedUntil} = DATEADD(millisecond, @LeaseMilliseconds, SYSUTCDATETIME()
 OUTPUT INSERTED.{colMsgId}, INSERTED.{colPayload}, INSERTED.{colRefTime}, INSERTED.{colCorrId}, INSERTED.{colEnqAt}, INSERTED.{colLeaseCount};";
 
         using var cnn = await connManager.OpenAsync(connString, additionalConnConfig);
-        var rows = await cnn.QueryAsync<JobMasterRawMessagePersistenceRecord>(leaseSql, new
+        var rows = await cnn.QueryAsync<RawMessageRecord>(leaseSql, new
         {
             Bucket = fullBucketAddressId,
             Limit = numberOfJobs,
@@ -113,7 +114,6 @@ OUTPUT INSERTED.{colMsgId}, INSERTED.{colPayload}, INSERTED.{colRefTime}, INSERT
         return rows
             .OrderBy(r => r.ReferenceTime)
             .ThenBy(r => r.MessageId)
-            .Select(r => JobMasterRawMessage.RecoverFromDb(r))
             .ToList();
     }
 

@@ -1,5 +1,6 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Keys;
+using JobMaster.Sdk;
 
 namespace JobMaster.Configuration;
 

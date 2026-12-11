@@ -1,9 +1,9 @@
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Background.Runners.CleanUpData;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -19,8 +19,8 @@ public class DeleteOldLogsRunnerTests
     private static ClusterConfigurationModel ConfigWithTtl(TimeSpan ttl)
         => new("test-cluster") { DataRetentionTtl = ttl };
 
-    private static LogItem LogRecord(string clusterId, DateTime timestampUtc, JobMasterLogCategory? category = null)
-        => new LogItem
+    private static LogRecord LogRecord(string clusterId, DateTime timestampUtc, JobMasterLogCategory? category = null)
+        => new LogRecord
         {
             ClusterId = clusterId,
             Id = JobMasterRandomUtil.NewGuid7(),

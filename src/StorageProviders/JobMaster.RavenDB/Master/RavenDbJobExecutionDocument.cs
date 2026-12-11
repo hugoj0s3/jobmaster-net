@@ -1,4 +1,5 @@
 using JobMaster.Engine.Abstractions.Models.Jobs;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.RavenDB.Master;
 
@@ -16,5 +17,5 @@ internal sealed class RavenDbJobExecutionDocument
     public string? HostDisplayName { get; set; }
     public DateTime? FinalizedAt { get; set; }
     public string? OutcomeMessage { get; set; }
-    public JobExecutionOutcomeStatus Outcome { get; set; }
+    public JobExecutionOutcome Outcome { get; set; }
 }

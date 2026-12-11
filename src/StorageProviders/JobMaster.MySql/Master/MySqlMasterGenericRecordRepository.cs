@@ -5,6 +5,7 @@ using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Master;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.MySql.Master;
 

@@ -4,6 +4,7 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Connections;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk;
 
 namespace JobMaster.SqlBase.Connections;
 

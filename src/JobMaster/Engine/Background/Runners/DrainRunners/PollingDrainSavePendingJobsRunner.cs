@@ -1,3 +1,4 @@
+using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Background.Runners;

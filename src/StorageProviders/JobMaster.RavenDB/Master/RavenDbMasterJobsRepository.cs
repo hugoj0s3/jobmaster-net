@@ -10,9 +10,7 @@ using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background;
 using JobMaster.Engine.Ioc.Markups;
@@ -23,6 +21,10 @@ using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
 using Raven.Client.Documents.Queries;
 using Raven.Client.Exceptions;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.RavenDB.Master;
 
@@ -35,9 +37,9 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
 
     private static readonly TimeSpan ExecutionCleanupNonStaleTimeout = TimeSpan.FromSeconds(10);
     
-    private static readonly JobMasterJobStatus[] FinalStatuses =
+    private static readonly JobRecordStatus[] FinalStatuses =
     {
-        JobMasterJobStatus.Succeeded, JobMasterJobStatus.Failed, JobMasterJobStatus.Cancelled, JobMasterJobStatus.Aborted,
+        JobRecordStatus.Succeeded, JobRecordStatus.Failed, JobRecordStatus.Cancelled, JobRecordStatus.Aborted,
     };
 
     private readonly IDocumentStore store;
@@ -61,7 +63,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
 
     // ==================== Add ====================
 
-    public void Add(JobRawModel jobRaw)
+    public void Add(JobRecord jobRaw)
     {
         using var session = store.OpenSession();
         var doc = ToDocument(jobRaw);
@@ -74,13 +76,13 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         }
         catch (ConcurrencyException ex)
         {
-            throw new JobMasterDuplicationException(jobRaw.Id, "Job", ex);
+            throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
         }
 
         jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
     }
 
-    public async Task AddAsync(JobRawModel jobRaw)
+    public async Task AddAsync(JobRecord jobRaw)
     {
         using var session = store.OpenAsyncSession();
         var doc = ToDocument(jobRaw);
@@ -92,7 +94,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         }
         catch (ConcurrencyException ex)
         {
-            throw new JobMasterDuplicationException(jobRaw.Id, "Job", ex);
+            throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
         }
 
         jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
@@ -100,7 +102,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
 
     // ==================== Update ====================
 
-    public void Update(JobRawModel jobRaw, JobExecution? addJobExecution = null)
+    public void Update(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null)
     {
         using var session = store.OpenSession();
         var existing = session.Load<RavenDbJobDocument>(DocumentId(jobRaw.Id));
@@ -127,13 +129,13 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         }
         catch (ConcurrencyException)
         {
-            throw new JobMasterVersionConflictException(jobRaw.Id, "Job", jobRaw.Version);
+            throw new StorageVersionConflictException(jobRaw.Id, "Job", jobRaw.Version);
         }
 
         jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
     }
 
-    public async Task UpdateAsync(JobRawModel jobRaw, JobExecution? addJobExecution = null)
+    public async Task UpdateAsync(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null)
     {
         using var session = store.OpenAsyncSession();
         var existing = await session.LoadAsync<RavenDbJobDocument>(DocumentId(jobRaw.Id));
@@ -159,7 +161,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         }
         catch (ConcurrencyException)
         {
-            throw new JobMasterVersionConflictException(jobRaw.Id, "Job", jobRaw.Version);
+            throw new StorageVersionConflictException(jobRaw.Id, "Job", jobRaw.Version);
         }
 
         jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
@@ -177,9 +179,9 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         target.MetadataDecimalValues = existing.MetadataDecimalValues;
     }
 
-    // ==================== JobExecution ====================
+    // ==================== JobExecutionRecord ====================
 
-    public async Task AddJobExecutionAsync(JobExecution jobExecution)
+    public async Task AddJobExecutionAsync(JobExecutionRecord jobExecution)
     {
         using var session = store.OpenAsyncSession();
         var doc = ToExecutionDocument(jobExecution);
@@ -188,7 +190,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         await session.SaveChangesAsync();
     }
 
-    public async Task<IList<JobExecution>> QueryJobExecutionsAsync(Guid jobId)
+    public async Task<IList<JobExecutionRecord>> QueryJobExecutionsAsync(Guid jobId)
     {
         using var session = store.OpenAsyncSession();
         var rql = $"from '{ExecutionCollectionName}' as e where e.ClusterId = $clusterId and e.JobId = $jobId order by e.StartedAt desc";
@@ -200,9 +202,9 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         return docs.Select(ToDomain).ToList();
     }
 
-    public async Task<IList<JobExecution>> QueryJobExecutionsForJobsAsync(IList<Guid> jobIds)
+    public async Task<IList<JobExecutionRecord>> QueryJobExecutionsForJobsAsync(IList<Guid> jobIds)
     {
-        if (jobIds.Count == 0) return new List<JobExecution>();
+        if (jobIds.Count == 0) return new List<JobExecutionRecord>();
 
         using var session = store.OpenAsyncSession();
         var rql = $"from '{ExecutionCollectionName}' as e where e.ClusterId = $clusterId and e.JobId in ($jobIds)";
@@ -239,21 +241,21 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
 
     // ==================== Get ====================
 
-    public JobRawModel? Get(Guid jobId)
+    public JobRecord? Get(Guid jobId)
     {
         using var session = store.OpenSession();
         var doc = session.Load<RavenDbJobDocument>(DocumentId(jobId));
         return doc == null ? null : ToDomain(doc, session.Advanced.GetChangeVectorFor(doc));
     }
 
-    public async Task<JobRawModel?> GetAsync(Guid jobId)
+    public async Task<JobRecord?> GetAsync(Guid jobId)
     {
         using var session = store.OpenAsyncSession();
         var doc = await session.LoadAsync<RavenDbJobDocument>(DocumentId(jobId));
         return doc == null ? null : ToDomain(doc, session.Advanced.GetChangeVectorFor(doc));
     }
     
-    public IList<JobRawModel> Query(JobQueryCriteria queryCriteria)
+    public IList<JobRecord> Query(JobQueryCriteria queryCriteria)
     {
         using var session = store.OpenSession();
         var (rql, parameters) = BuildQueryRql(queryCriteria);
@@ -264,7 +266,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         return docs.Select(doc => ToDomain(doc, session.Advanced.GetChangeVectorFor(doc))).ToList();
     }
 
-    public async Task<IList<JobRawModel>> QueryAsync(JobQueryCriteria queryCriteria)
+    public async Task<IList<JobRecord>> QueryAsync(JobQueryCriteria queryCriteria)
     {
         using var session = store.OpenAsyncSession();
         var (rql, parameters) = BuildQueryRql(queryCriteria);
@@ -298,7 +300,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         return (rql, parameters);
     }
 
-    private static string MapSortProperty(string property) => property == nameof(JobRawModel.Id) ? "JobId" : property;
+    private static string MapSortProperty(string property) => property == nameof(JobRecord.Id) ? "JobId" : property;
 
     // ==================== ProbeForAcquireAsync ====================
 
@@ -360,7 +362,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
 
     // ==================== AcquireAndFetchAsync ====================
 
-    public async Task<IList<JobRawModel>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, Guid partitionLockId, DateTime expiresAtUtc)
+    public async Task<IList<JobRecord>> AcquireAndFetchAsync(JobQueryCriteria queryCriteria, Guid partitionLockId, DateTime expiresAtUtc)
     {
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must not be empty", nameof(partitionLockId));
 
@@ -383,7 +385,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
         foreach (var kv in parameters) candidateQuery = candidateQuery.AddParameter(kv.Key, kv.Value);
         var candidateIds = (await candidateQuery.ToListAsync()).Select(p => p.Id).ToArray();
 
-        if (candidateIds.Length == 0) return new List<JobRawModel>();
+        if (candidateIds.Length == 0) return new List<JobRecord>();
 
         // Step 2: Patch unlock documents.
         var patchRql = $@"from '{CollectionName}' as e
@@ -424,7 +426,7 @@ update {{
 
     public async Task BulkUpdateAsync(BulkJobUpdateRequest request)
     {
-        if (request.JobIds.Count == 0 || request.Properties.Count == 0) return;
+        if (request.JobIds.Count == 0 || request.Set.Count == 0) return;
 
         var setStatements = new List<string>();
         var parameters = new Dictionary<string, object?>
@@ -434,9 +436,9 @@ update {{
         };
 
         var paramIndex = 0;
-        foreach (var property in request.Properties)
+        foreach (var field in request.Set)
         {
-            foreach (var (rqlField, value) in BuildBulkUpdateAssignments(property))
+            foreach (var (rqlField, value) in BuildBulkUpdateAssignments(field))
             {
                 var paramName = $"p{paramIndex++}";
                 setStatements.Add($"this.{rqlField} = ${paramName};");
@@ -473,57 +475,18 @@ update {{
         await operation.WaitForCompletionAsync();
     }
 
-    // Maps a JobRawModel property to its RavenDB field(s) -- HostId needs two fields set together since
-    // HostId.IdValue alone doesn't carry HostDisplayName.
-    private static List<(string RqlField, object? Value)> BuildBulkUpdateAssignments(BulkJobUpdateProperty property)
-    {
-        var propertyName = GetPropertyName(property.Expression);
-        switch (propertyName)
-        {
-            case nameof(JobRawModel.Id):
-                return new List<(string, object?)> { ("JobId", property.Value) };
-            case nameof(JobRawModel.AgentConnectionId):
-                var agentConnectionId = property.Value as AgentConnectionId;
-                return new List<(string, object?)> { ("AgentConnectionId", agentConnectionId?.IdValue) };
-            case nameof(JobRawModel.HostId):
-                var hostId = property.Value as HostId;
-                return new List<(string, object?)>
-                {
-                    ("HostId", hostId?.IdValue),
-                    ("HostDisplayName", hostId?.HostDisplayName),
-                };
-            case nameof(JobRawModel.Timeout):
-                var timeout = property.Value is TimeSpan ts ? ts : TimeSpan.Zero;
-                return new List<(string, object?)> { ("TimeoutTicks", timeout.Ticks) };
-            default:
-                return new List<(string, object?)> { (propertyName, property.Value) };
-        }
-    }
-
-    private static string GetPropertyName(Expression<Func<JobRawModel, object?>> expression)
-    {
-        var body = expression.Body;
-        if (body is UnaryExpression { NodeType: ExpressionType.Convert } unary)
-        {
-            body = unary.Operand;
-        }
-
-        if (body is MemberExpression member)
-        {
-            return member.Member.Name;
-        }
-
-        throw new NotSupportedException($"Unsupported BulkJobUpdateProperty expression: {expression}");
-    }
+    // Maps a JobRecord field to its RavenDB document field. The document's field names match JobRecord's.
+    private static List<(string RqlField, object? Value)> BuildBulkUpdateAssignments(BulkJobFieldValue field)
+        => new() { (field.Field.ToString(), field.Value) };
 
     // ==================== BulkUpdateAsync (per-row CAS) ====================
 
     // Single shared session for the common case (bulk Load + one SaveChangesAsync), falling back to
     // per-row sessions only when the batch itself conflicts -- SaveChangesAsync is all-or-nothing per
     // session, so a batch failure means nothing from it was written yet.
-    public async Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobRawModels)
+    public async Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobRawModels)
     {
-        if (jobRawModels.Count == 0) return new List<JobRawModel>();
+        if (jobRawModels.Count == 0) return new List<JobRecord>();
 
         try
         {
@@ -536,7 +499,7 @@ update {{
                 JobMasterLogCategory.Job,
                 exception: ex);
 
-            var result = new List<JobRawModel>();
+            var result = new List<JobRecord>();
             var (succeededJobs, failedJobs) = await BulkUpdateFallbackPerPartitionAsync(jobRawModels);
             result.AddRange(succeededJobs);
 
@@ -549,10 +512,10 @@ update {{
         }
     }
 
-    private async Task<(IList<JobRawModel> SucceededJobs, IList<JobRawModel> FailedJobs)> BulkUpdateFallbackPerPartitionAsync(IList<JobRawModel> jobRawModels)
+    private async Task<(IList<JobRecord> SucceededJobs, IList<JobRecord> FailedJobs)> BulkUpdateFallbackPerPartitionAsync(IList<JobRecord> jobRawModels)
     {
-        var failedJobs = new List<JobRawModel>();
-        var succeededJobs = new List<JobRawModel>();
+        var failedJobs = new List<JobRecord>();
+        var succeededJobs = new List<JobRecord>();
 
         foreach (var partition in jobRawModels.Partition(FallbackPartitionSize))
         {
@@ -577,13 +540,13 @@ update {{
     }
 
     // Pure "save this list" unit, no exception handling -- reusable at any granularity.
-    private async Task<IList<JobRawModel>> InternalBulkUpdateAsync(IList<JobRawModel> jobRawModels)
+    private async Task<IList<JobRecord>> InternalBulkUpdateAsync(IList<JobRecord> jobRawModels)
     {
         using var session = store.OpenAsyncSession();
         var ids = jobRawModels.Select(j => DocumentId(j.Id)).ToArray();
         var existingDocs = await session.LoadAsync<RavenDbJobDocument>(ids);
 
-        var pendingUpdates = new List<(JobRawModel Model, RavenDbJobDocument Document)>();
+        var pendingUpdates = new List<(JobRecord Model, RavenDbJobDocument Document)>();
         foreach (var job in jobRawModels)
         {
             var existing = existingDocs[DocumentId(job.Id)];
@@ -605,7 +568,7 @@ update {{
             pendingUpdates.Add((job, doc));
         }
 
-        if (pendingUpdates.Count == 0) return new List<JobRawModel>();
+        if (pendingUpdates.Count == 0) return new List<JobRecord>();
 
         await session.SaveChangesAsync();
 
@@ -617,19 +580,19 @@ update {{
         return pendingUpdates.Select(x => x.Model).ToList();
     }
 
-    private async Task<IList<JobRawModel>> BulkUpdateFallbackPerRowAsync(IList<JobRawModel> jobRawModels)
+    private async Task<IList<JobRecord>> BulkUpdateFallbackPerRowAsync(IList<JobRecord> jobRawModels)
     {
-        var results = new System.Collections.Concurrent.ConcurrentBag<JobRawModel>();
+        var results = new System.Collections.Concurrent.ConcurrentBag<JobRecord>();
 
         await JobMasterParallelUtil.ForEachAsync(
             jobRawModels,
             new ParallelOptions { MaxDegreeOfParallelism = PerRowSessionMaxDegreeOfParallelism },
             async (job, _) =>
             {
-                IList<JobRawModel> saved;
+                IList<JobRecord> saved;
                 try
                 {
-                    saved = await InternalBulkUpdateAsync(new List<JobRawModel> { job });
+                    saved = await InternalBulkUpdateAsync(new List<JobRecord> { job });
                 }
                 catch (ConcurrencyException)
                 {
@@ -662,7 +625,7 @@ update {{
         return jobIds;
     }
 
-    public async Task<IList<JobRawModel>> QueryFinalizedToPurgeAsync(DateTime cutoffUtc, int limit)
+    public async Task<IList<JobRecord>> QueryFinalizedToPurgeAsync(DateTime cutoffUtc, int limit)
     {
         var cutoff = DateTime.SpecifyKind(cutoffUtc, DateTimeKind.Utc);
         using var session = store.OpenAsyncSession();
@@ -729,7 +692,7 @@ update {{
         return totalDeleted;
     }
     
-    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs, IList<JobExecution> jobExecutions)
+    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs, IList<JobExecutionRecord> jobExecutions)
     {
         if (jobs.Count == 0) return new List<Guid>();
 
@@ -760,16 +723,16 @@ update {{
     }
 
     // Mirrors InternalBulkUpdateAsync -- "insert if not present" unit, reused at every fallback granularity.
-    // Job docs and their JobExecution docs are stored in the same session, so they commit atomically
+    // Job docs and their JobExecutionRecord docs are stored in the same session, so they commit atomically
     // together via one SaveChangesAsync() -- matching how the SQL implementation inserts both in one
     // transaction.
-    private async Task<IList<JobRawModel>> InternalBulkInsertIfNotExistsAsync(IList<JobRawModel> jobs, ILookup<Guid, JobExecution> executionsByJobId)
+    private async Task<IList<JobRecord>> InternalBulkInsertIfNotExistsAsync(IList<JobRecord> jobs, ILookup<Guid, JobExecutionRecord> executionsByJobId)
     {
         using var session = store.OpenAsyncSession();
         var ids = jobs.Select(j => DocumentId(j.Id)).ToArray();
         var existingDocs = await session.LoadAsync<RavenDbJobDocument>(ids);
 
-        var pendingInserts = new List<(JobRawModel Model, RavenDbJobDocument Document)>();
+        var pendingInserts = new List<(JobRecord Model, RavenDbJobDocument Document)>();
         foreach (var job in jobs)
         {
             if (existingDocs[DocumentId(job.Id)] != null) continue; // Already exists -- leave untouched.
@@ -780,7 +743,7 @@ update {{
             pendingInserts.Add((job, doc));
         }
 
-        if (pendingInserts.Count == 0) return new List<JobRawModel>();
+        if (pendingInserts.Count == 0) return new List<JobRecord>();
 
         foreach (var (job, _) in pendingInserts)
         {
@@ -802,10 +765,10 @@ update {{
         return pendingInserts.Select(x => x.Model).ToList();
     }
 
-    private async Task<(IList<JobRawModel> SucceededJobs, IList<JobRawModel> FailedJobs)> BulkInsertFallbackPerPartitionAsync(IList<JobRawModel> jobs, ILookup<Guid, JobExecution> executionsByJobId)
+    private async Task<(IList<JobRecord> SucceededJobs, IList<JobRecord> FailedJobs)> BulkInsertFallbackPerPartitionAsync(IList<JobRecord> jobs, ILookup<Guid, JobExecutionRecord> executionsByJobId)
     {
-        var failedJobs = new List<JobRawModel>();
-        var succeededJobs = new List<JobRawModel>();
+        var failedJobs = new List<JobRecord>();
+        var succeededJobs = new List<JobRecord>();
 
         foreach (var partition in jobs.Partition(FallbackPartitionSize))
         {
@@ -827,7 +790,7 @@ update {{
         return (succeededJobs, failedJobs);
     }
 
-    private async Task<IList<Guid>> BulkInsertFallbackPerRowAsync(IList<JobRawModel> jobs, ILookup<Guid, JobExecution> executionsByJobId)
+    private async Task<IList<Guid>> BulkInsertFallbackPerRowAsync(IList<JobRecord> jobs, ILookup<Guid, JobExecutionRecord> executionsByJobId)
     {
         var insertedIds = new ConcurrentBag<Guid>();
 
@@ -838,7 +801,7 @@ update {{
             {
                 try
                 {
-                    var saved = await InternalBulkInsertIfNotExistsAsync(new List<JobRawModel> { job }, executionsByJobId);
+                    var saved = await InternalBulkInsertIfNotExistsAsync(new List<JobRecord> { job }, executionsByJobId);
                     foreach (var s in saved) insertedIds.Add(s.Id);
                 }
                 catch (ConcurrencyException)
@@ -1017,7 +980,7 @@ update {{
 
     // ==================== Mapping ====================
 
-    private RavenDbJobDocument ToDocument(JobRawModel model)
+    private RavenDbJobDocument ToDocument(JobRecord model)
     {
         var doc = new RavenDbJobDocument
         {
@@ -1027,10 +990,10 @@ update {{
             TriggerSourceType = model.TriggerSourceType,
             SourceId = model.SourceId,
             BucketId = model.BucketId,
-            AgentConnectionId = model.AgentConnectionId?.IdValue,
+            AgentConnectionId = model.AgentConnectionId,
             AgentWorkerId = model.AgentWorkerId,
-            HostId = model.HostId?.IdValue,
-            HostDisplayName = model.HostId?.HostDisplayName,
+            HostId = model.HostId,
+            HostDisplayName = model.HostDisplayName,
             Priority = model.Priority,
             ScheduledAt = DateTime.SpecifyKind(model.ScheduledAt, DateTimeKind.Utc),
             NextPlanExecutionAt = model.NextPlanExecutionAt.HasValue ? DateTime.SpecifyKind(model.NextPlanExecutionAt.Value, DateTimeKind.Utc) : null,
@@ -1066,7 +1029,7 @@ update {{
 
         if (string.IsNullOrEmpty(metadataJson)) return;
 
-        var dict = KeyValueBagUtil.DeserializeMetadata(metadataJson).ToDictionary();
+        var dict = StorageJson.ReadValues(metadataJson);
         foreach (var kv in dict)
         {
             var key = kv.Key.ToLowerInvariant();
@@ -1088,16 +1051,16 @@ update {{
         }
     }
 
-    private static JobRawModel ToDomain(RavenDbJobDocument doc, string? version)
+    private static JobRecord ToDomain(RavenDbJobDocument doc, string? version)
     {
-        var model = new JobRawModel(doc.ClusterId)
+        var model = new JobRecord(doc.ClusterId)
         {
             Id = doc.JobId,
             JobDefinitionId = doc.JobDefinitionId,
             TriggerSourceType = doc.TriggerSourceType,
             SourceId = doc.SourceId,
             BucketId = doc.BucketId,
-            AgentConnectionId = !string.IsNullOrEmpty(doc.AgentConnectionId) ? new AgentConnectionId(doc.AgentConnectionId!) : null,
+            AgentConnectionId = doc.AgentConnectionId,
             AgentWorkerId = doc.AgentWorkerId,
             Priority = doc.Priority,
             ScheduledAt = doc.ScheduledAt,
@@ -1115,51 +1078,41 @@ update {{
             ProcessStartedAt = doc.ProcessStartedAt,
             FinalizedAt = doc.FinalizedAt,
             WorkerLane = doc.WorkerLane,
-            HostId = !string.IsNullOrEmpty(doc.HostId) && !string.IsNullOrEmpty(doc.HostDisplayName)
-                ? HostId.Recover(doc.HostDisplayName!, doc.HostId!)
-                : null,
+            HostId = doc.HostId,
+            HostDisplayName = doc.HostDisplayName,
         };
 
         model.SetVersion(version ?? string.Empty);
         return model;
     }
 
-    private static JobExecution ToDomain(RavenDbJobExecutionDocument doc)
+    private static JobExecutionRecord ToDomain(RavenDbJobExecutionDocument doc) => new()
     {
-        var execution = new JobExecution(doc.ClusterId);
-        execution.Id = doc.ExecutionId;
-        execution.JobId = doc.JobId;
-        execution.StartedAt = doc.StartedAt;
-        execution.AgentWorkerId = doc.AgentWorkerId;
-        execution.BucketId = doc.BucketId;
-        execution.FinalizedAt = doc.FinalizedAt;
-        execution.OutcomeMessage = doc.OutcomeMessage;
-        execution.Outcome = doc.Outcome;
+        ClusterId = doc.ClusterId,
+        Id = doc.ExecutionId,
+        JobId = doc.JobId,
+        StartedAt = doc.StartedAt,
+        AgentConnectionId = doc.AgentConnectionId,
+        AgentWorkerId = doc.AgentWorkerId,
+        BucketId = doc.BucketId,
+        HostId = doc.HostId,
+        HostDisplayName = doc.HostDisplayName,
+        FinalizedAt = doc.FinalizedAt,
+        OutcomeMessage = doc.OutcomeMessage,
+        Outcome = doc.Outcome,
+    };
 
-        if (!string.IsNullOrEmpty(doc.AgentConnectionId))
-        {
-            execution.AgentConnectionId = new AgentConnectionId(doc.AgentConnectionId!);
-        }
-
-        if (!string.IsNullOrEmpty(doc.HostId))
-        {
-            execution.HostId = HostId.Recover(doc.HostDisplayName ?? string.Empty, doc.HostId!);
-        }
-
-        return execution;
-    }
-
-    private RavenDbJobExecutionDocument ToExecutionDocument(JobExecution execution) => new()
+    private RavenDbJobExecutionDocument ToExecutionDocument(JobExecutionRecord execution) => new()
     {
         ExecutionId = execution.Id,
         ClusterId = execution.ClusterId,
         JobId = execution.JobId,
         StartedAt = DateTime.SpecifyKind(execution.StartedAt, DateTimeKind.Utc),
-        AgentConnectionId = execution.AgentConnectionId?.IdValue,
+        AgentConnectionId = execution.AgentConnectionId,
         AgentWorkerId = execution.AgentWorkerId,
         BucketId = execution.BucketId,
-        HostId = execution.HostId?.IdValue,
-        HostDisplayName = execution.HostId?.HostDisplayName,
+        HostId = execution.HostId,
+        HostDisplayName = execution.HostDisplayName,
         FinalizedAt = execution.FinalizedAt.HasValue ? DateTime.SpecifyKind(execution.FinalizedAt.Value, DateTimeKind.Utc) : null,
         OutcomeMessage = execution.OutcomeMessage,
         Outcome = execution.Outcome,

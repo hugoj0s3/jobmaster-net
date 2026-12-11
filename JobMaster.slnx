@@ -11,6 +11,7 @@
     <Project Path="src/JobMaster.Api/JobMaster.Api.csproj" />
     <Project Path="src/JobMaster.Dashboard/JobMaster.Dashboard.csproj" />
     <Project Path="src/JobMaster/JobMaster.csproj" />
+    <Project Path="src/JobMaster.Sdk/JobMaster.Sdk.csproj" />
   </Folder>
   <Folder Name="/src/RecurrenceProviders/">
     <Project Path="src/RecurrenceProviders/JobMaster.Cronos/JobMaster.Cronos.csproj" />

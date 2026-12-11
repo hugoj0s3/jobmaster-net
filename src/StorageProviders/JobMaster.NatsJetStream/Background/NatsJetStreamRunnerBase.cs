@@ -8,7 +8,6 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background;
 using JobMaster.Engine.Background.Runners.DrainRunners;
@@ -16,6 +15,7 @@ using JobMaster.Engine.Repositories;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
 using Nito.AsyncEx;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.NatsJetStream.Background;
 

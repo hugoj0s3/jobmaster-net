@@ -43,13 +43,13 @@ public class JobDefinitionConfigTests
     {
         var config = new JobDefinitionConfig(
             "orders.process",
-            priority: JobMasterPriority.High,
+            priority: JobPriority.High,
             timeout: TimeSpan.FromSeconds(60),
             maxNumberOfRetries: 5,
             workerLane: "orders");
 
         config.JobDefinitionId.Should().Be("orders.process");
-        config.Priority.Should().Be(JobMasterPriority.High);
+        config.Priority.Should().Be(JobPriority.High);
         config.Timeout.Should().Be(TimeSpan.FromSeconds(60));
         config.MaxNumberOfRetries.Should().Be(5);
         config.WorkerLane.Should().Be("orders");

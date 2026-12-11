@@ -11,13 +11,13 @@ public class TaskQueueControlTests
     // ── Create ────────────────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(JobMasterPriority.VeryLow,  2, 10)]
-    [InlineData(JobMasterPriority.Low,      3, 15)]
-    [InlineData(JobMasterPriority.Medium,   5, 25)]
-    [InlineData(JobMasterPriority.High,     8, 40)]
-    [InlineData(JobMasterPriority.Critical, 13, 65)]
+    [InlineData(JobPriority.VeryLow,  2, 10)]
+    [InlineData(JobPriority.Low,      3, 15)]
+    [InlineData(JobPriority.Medium,   5, 25)]
+    [InlineData(JobPriority.High,     8, 40)]
+    [InlineData(JobPriority.Critical, 13, 65)]
     public void Create_WhenDefaultFactor_ShouldSizeQueuesByPriority(
-        JobMasterPriority priority, int expectedRunSlots, int expectedWaitingCapacity)
+        JobPriority priority, int expectedRunSlots, int expectedWaitingCapacity)
     {
         using var sut = TaskQueueControl<string>.Create(priority);
 
@@ -35,7 +35,7 @@ public class TaskQueueControlTests
     public void Create_WhenFactorDoubles_ShouldDoubleCapacities()
     {
         // VeryLow base = 2 slots; factor 2.0 → 4 slots, 20 waiting capacity
-        using var sut = TaskQueueControl<string>.Create(JobMasterPriority.VeryLow, factor: 2.0);
+        using var sut = TaskQueueControl<string>.Create(JobPriority.VeryLow, factor: 2.0);
 
         sut.WaitingQueueCapacity.Should().Be(20);
     }
@@ -44,7 +44,7 @@ public class TaskQueueControlTests
     public void Create_WhenFactorRoundsToZero_ShouldClampRunSlotsToOne()
     {
         // VeryLow base = 2; factor 0.1 → 2 * 0.1 = 0.2 → rounds to 0 → clamped to 1 slot → 5 waiting
-        using var sut = TaskQueueControl<string>.Create(JobMasterPriority.VeryLow, factor: 0.1);
+        using var sut = TaskQueueControl<string>.Create(JobPriority.VeryLow, factor: 0.1);
 
         sut.WaitingQueueCapacity.Should().Be(5);
         sut.Enqueue(MakeItem());
@@ -270,7 +270,7 @@ public class TaskQueueControlTests
     [Fact]
     public void CountRunning_ShouldReflectOccupiedSlots()
     {
-        using var sut = TaskQueueControl<string>.Create(JobMasterPriority.VeryLow); // 2 slots
+        using var sut = TaskQueueControl<string>.Create(JobPriority.VeryLow); // 2 slots
 
         sut.CountRunning().Should().Be(0);
 
@@ -301,7 +301,7 @@ public class TaskQueueControlTests
     {
         // VeryLow: 2 run slots, 10 waiting capacity.
         // Availability tracks *waiting queue* space, not run slot vacancies.
-        using var sut = TaskQueueControl<string>.Create(JobMasterPriority.VeryLow);
+        using var sut = TaskQueueControl<string>.Create(JobPriority.VeryLow);
 
         sut.CountAvailability().Should().Be(10);
 
@@ -417,7 +417,7 @@ public class TaskQueueControlTests
     [Fact]
     public void GetRunningTimeouts_ShouldReturnTimeoutsOfOccupiedSlotsOnly()
     {
-        using var sut = TaskQueueControl<string>.Create(JobMasterPriority.VeryLow); // 2 slots
+        using var sut = TaskQueueControl<string>.Create(JobPriority.VeryLow); // 2 slots
         var timeout1 = TimeSpan.FromMinutes(2);
         var timeout2 = TimeSpan.FromMinutes(7);
         var item1 = MakeItem(timeout: timeout1);
@@ -589,7 +589,7 @@ public class TaskQueueControlTests
     /// rounds to 1 slot, 5 waiting capacity). Keeps slot-boundary tests deterministic.
     /// </summary>
     private static TaskQueueControl<string> CreateSingleSlot(Func<string, bool>? preEnqueueAction = null)
-        => TaskQueueControl<string>.Create(JobMasterPriority.VeryLow, factor: 0.5, preEnqueueAction);
+        => TaskQueueControl<string>.Create(JobPriority.VeryLow, factor: 0.5, preEnqueueAction);
 
     private static FakeTaskQueueItem<string> MakeItem(
         string value = "job",

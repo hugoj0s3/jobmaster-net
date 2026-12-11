@@ -8,6 +8,7 @@ using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Scripts;
 using Microsoft.Extensions.DependencyInjection;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.MySql.Agents;
 
@@ -25,7 +26,7 @@ internal class MySqlRawMessagesDispatcherRepository : SqlRawMessagesDispatcherRe
 
     public override string AgentRepoTypeId => MySqlRepositoryConstants.RepositoryTypeId;
     
-    protected override async Task<IList<JobMasterRawMessage>> DequeueMessagesAsyncCore(
+    protected override async Task<IList<RawMessageRecord>> DequeueMessagesAsyncCore(
         IDbConnection cnn, 
         IDbTransaction tx, 
         string fullBucketAddressId, 
@@ -34,11 +35,11 @@ internal class MySqlRawMessagesDispatcherRepository : SqlRawMessagesDispatcherRe
     {
         // MySQL-specific: SELECT FOR UPDATE SKIP LOCKED + DELETE (2 operations but with row-level locking)
         var table = MessageTableName();
-        var colMsgId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
-        var colPayload = sql.ColumnNameFor<JobMasterRawMessage>(x => x.Payload);
-        var colRefTime = sql.ColumnNameFor<JobMasterRawMessage>(x => x.ReferenceTime);
-        var colCorrId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.CorrelationId);
-        var colEnqAt = sql.ColumnNameFor<JobMasterRawMessage>(x => x.EnqueuedAt);
+        var colMsgId = sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
+        var colPayload = sql.ColumnNameFor<RawMessageRecord>(x => x.Payload);
+        var colRefTime = sql.ColumnNameFor<RawMessageRecord>(x => x.ReferenceTime);
+        var colCorrId = sql.ColumnNameFor<RawMessageRecord>(x => x.CorrelationId);
+        var colEnqAt = sql.ColumnNameFor<RawMessageRecord>(x => x.EnqueuedAt);
         var colBucket = "bucket_address_id";
 
         var selectSql = $@"
@@ -56,7 +57,7 @@ ORDER BY {colRefTime} ASC, {colMsgId} ASC
 LIMIT @Limit
 FOR UPDATE SKIP LOCKED;";
 
-        var rows = await cnn.QueryAsync<JobMasterRawMessagePersistenceRecord>(selectSql, new
+        var rows = await cnn.QueryAsync<RawMessageRecord>(selectSql, new
         {
             Bucket = fullBucketAddressId,
             RefTo = (referenceTimeTo ?? DateTime.UtcNow).ToUniversalTime(),
@@ -72,19 +73,19 @@ FOR UPDATE SKIP LOCKED;";
             await cnn.ExecuteAsync(deleteSql, new { Bucket = fullBucketAddressId, Ids = ids }, tx);
         }
 
-        return picked.Select(r => JobMasterRawMessage.RecoverFromDb(r)).ToList();
+        return picked.ToList();
     }
 
     // The database clock (UTC_TIMESTAMP, like every timestamp column here) sets and checks the lease, so clock skew
     // between workers can't end one early or late.
-    public override async Task<IList<JobMasterRawMessage>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
+    public override async Task<IList<RawMessageRecord>> LeaseMessagesAsync(string fullBucketAddressId, int numberOfJobs, TimeSpan lease)
     {
         var table = MessageTableName();
-        var colMsgId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.MessageId);
-        var colPayload = sql.ColumnNameFor<JobMasterRawMessage>(x => x.Payload);
-        var colRefTime = sql.ColumnNameFor<JobMasterRawMessage>(x => x.ReferenceTime);
-        var colCorrId = sql.ColumnNameFor<JobMasterRawMessage>(x => x.CorrelationId);
-        var colEnqAt = sql.ColumnNameFor<JobMasterRawMessage>(x => x.EnqueuedAt);
+        var colMsgId = sql.ColumnNameFor<RawMessageRecord>(x => x.MessageId);
+        var colPayload = sql.ColumnNameFor<RawMessageRecord>(x => x.Payload);
+        var colRefTime = sql.ColumnNameFor<RawMessageRecord>(x => x.ReferenceTime);
+        var colCorrId = sql.ColumnNameFor<RawMessageRecord>(x => x.CorrelationId);
+        var colEnqAt = sql.ColumnNameFor<RawMessageRecord>(x => x.EnqueuedAt);
         var colBucket = "bucket_address_id";
         var colLeasedUntil = AgentTableCreatorScripts.LeasedUntilColumn;
         var colLeaseCount = AgentTableCreatorScripts.LeaseCountColumn;
@@ -108,7 +109,7 @@ WHERE {colBucket} = @Bucket AND {sql.InClauseFor(colMsgId, "@Ids")};";
         using var tx = cnn.BeginTransaction(IsolationLevel.ReadCommitted);
         try
         {
-            var rows = (await cnn.QueryAsync<JobMasterRawMessagePersistenceRecord>(selectSql, new
+            var rows = (await cnn.QueryAsync<RawMessageRecord>(selectSql, new
             {
                 Bucket = fullBucketAddressId,
                 Limit = numberOfJobs,
@@ -132,7 +133,7 @@ WHERE {colBucket} = @Bucket AND {sql.InClauseFor(colMsgId, "@Ids")};";
                 row.LeaseCount++;
             }
 
-            return rows.Select(r => JobMasterRawMessage.RecoverFromDb(r)).ToList();
+            return rows.ToList();
         }
         catch
         {

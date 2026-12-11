@@ -4,11 +4,11 @@ using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 
@@ -140,7 +140,7 @@ internal class PollingJobsExecutionRunner : BucketAwareRunner, IJobsExecutionRun
         }
     }
 
-    public JobMasterPriority Priority { get; private set; }
+    public JobPriority Priority { get; private set; }
     
     public override async Task OnStopAsync()
     {
@@ -152,7 +152,7 @@ internal class PollingJobsExecutionRunner : BucketAwareRunner, IJobsExecutionRun
         await jobExecutionEngine.FlushToMasterAsync();
     }
     
-    public void DefineBucketId(string bucketId, JobMasterPriority priority)
+    public void DefineBucketId(string bucketId, JobPriority priority)
     {
         this.BucketId = bucketId;
         this.Priority = priority;

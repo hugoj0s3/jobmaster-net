@@ -6,6 +6,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -38,11 +39,11 @@ public class PollingSavePendingJobsRunnerTests
     /// A pending-save job whose NextPlanExecutionAt is far in the future, placing it in the
     /// transient path (held-on-master without touching the dispatcher service).
     /// </summary>
-    private static JobRawModel TransientJob(string bucketId)
+    private static JobRecord TransientJob(string bucketId)
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.PendingSave,
+            Status = JobRecordStatus.PendingSave,
             BucketId = bucketId,
             NextPlanExecutionAt = DateTime.UtcNow.AddHours(1), // beyond any transient threshold
         };
@@ -112,7 +113,7 @@ public class PollingSavePendingJobsRunnerTests
         var result = await runner.OnTickAsync(CancellationToken.None);
 
         result.Status.Should().Be(TicketResultStatus.Success);
-        f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobMasterJobStatus.OnMaster);
+        f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.OnMaster);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
         f.JobsDispatcher.LeasedJobs.Should().BeEmpty();
         f.JobsDispatcher.PublishedForProcessing.Should().BeEmpty();
@@ -143,11 +144,11 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         await runner.OnTickAsync(CancellationToken.None);
 
-        f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobMasterJobStatus.InBucket);
+        f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.InBucket);
         f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
             It.IsAny<IJobMasterBackgroundAgentWorker>(),
             It.Is<BucketModel>(b => b.Id == TestBucketId),
-            It.Is<IList<JobRawModel>>(jobs => jobs.Count == 1 && jobs[0].Id == job.Id)), Times.Once);
+            It.Is<IList<JobRecord>>(jobs => jobs.Count == 1 && jobs[0].Id == job.Id)), Times.Once);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
     }
 
@@ -158,7 +159,7 @@ public class PollingSavePendingJobsRunnerTests
         var f = RunnerFixture.Create();
         f.Buckets.Buckets.Add(RunnerFixture.ActiveBucket(f.ClusterId, TestBucketId));
         var job = DueSoonJob(TestBucketId);
-        f.JobsService.Jobs.Add(new JobRawModel { Id = job.Id, Status = JobMasterJobStatus.InBucket });
+        f.JobsService.Jobs.Add(new JobRecord { Id = job.Id, Status = JobRecordStatus.InBucket });
         f.JobsDispatcher.PendingQueue.Add(job);
 
         var runner = CreateRunner(f);
@@ -166,7 +167,7 @@ public class PollingSavePendingJobsRunnerTests
 
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
         f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
-            It.IsAny<IJobMasterBackgroundAgentWorker>(), It.IsAny<BucketModel>(), It.IsAny<IList<JobRawModel>>()), Times.Never);
+            It.IsAny<IJobMasterBackgroundAgentWorker>(), It.IsAny<BucketModel>(), It.IsAny<IList<JobRecord>>()), Times.Never);
     }
 
     [Fact]
@@ -212,10 +213,10 @@ public class PollingSavePendingJobsRunnerTests
         f.Buckets.Buckets.Add(RunnerFixture.ActiveBucket(f.ClusterId, TestBucketId));
         var job = TransientJob(TestBucketId);
         f.JobsDispatcher.PendingQueue.Add(job);
-        f.JobsDispatcher.PendingQueue.Add(new JobRawModel
+        f.JobsDispatcher.PendingQueue.Add(new JobRecord
         {
             Id = job.Id,
-            Status = JobMasterJobStatus.PendingSave,
+            Status = JobRecordStatus.PendingSave,
             BucketId = TestBucketId,
             NextPlanExecutionAt = job.NextPlanExecutionAt,
         });
@@ -230,11 +231,11 @@ public class PollingSavePendingJobsRunnerTests
     }
 
     /// <summary>A pending-save job due now: within the transient threshold, so it goes to a bucket.</summary>
-    private static JobRawModel DueSoonJob(string bucketId)
+    private static JobRecord DueSoonJob(string bucketId)
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.PendingSave,
+            Status = JobRecordStatus.PendingSave,
             BucketId = bucketId,
             NextPlanExecutionAt = DateTime.UtcNow,
         };

@@ -2,11 +2,11 @@ using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Runners.Migration;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -22,11 +22,11 @@ public class MigrateRunnersTests
     private static ClusterConfigurationModel Config(ClusterMode mode, string? target = null)
         => new("test") { ClusterMode = mode, TargetActiveClusterId = target };
 
-    private static JobRawModel OnMasterJob()
+    private static JobRecord OnMasterJob()
         => new()
         {
             Id = JobMasterRandomUtil.NewGuid4(),
-            Status = JobMasterJobStatus.OnMaster,
+            Status = JobRecordStatus.OnMaster,
             NextPlanExecutionAt = DateTime.UtcNow,
         };
 

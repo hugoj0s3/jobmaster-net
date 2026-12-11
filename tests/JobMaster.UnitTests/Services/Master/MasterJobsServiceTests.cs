@@ -1,12 +1,14 @@
+using JobMaster.Engine.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Services.Master;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.UnitTests.Services.Master;
 
@@ -14,7 +16,7 @@ public class MasterJobsServiceTests
 {
     // ── ValidateJobExecutionOutcome: only Succeeded/Failed status are outcome-restricted ─────────────
     // A Failed execution outcome is valid alongside any status except Succeeded -- e.g. TryRetry()
-    // (JobRawModel.cs) sets Status back to OnMaster, not Failed, when retries remain, so recording
+    // (JobRecord.cs) sets Status back to OnMaster, not Failed, when retries remain, so recording
     // that attempt's Failed execution alongside OnMaster status must be accepted. The only two
     // invariants actually enforced: Succeeded status requires a Succeeded outcome, and Failed status
     // requires a Failed outcome.
@@ -24,7 +26,7 @@ public class MasterJobsServiceTests
     {
         var clusterId = NewClusterId();
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
-        var job = NewJob(clusterId, JobMasterJobStatus.OnMaster);
+        var job = NewJob(clusterId, JobStatus.OnMaster);
         var execution = NewFailedExecution(clusterId);
 
         repo.Setup(x => x.UpdateAsync(job, execution)).Returns(Task.CompletedTask);
@@ -42,7 +44,7 @@ public class MasterJobsServiceTests
     {
         var clusterId = NewClusterId();
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
-        var job = NewJob(clusterId, JobMasterJobStatus.OnMaster);
+        var job = NewJob(clusterId, JobStatus.OnMaster);
         var execution = NewFailedExecution(clusterId);
 
         repo.Setup(x => x.Update(job, execution));
@@ -60,7 +62,7 @@ public class MasterJobsServiceTests
     {
         var clusterId = NewClusterId();
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
-        var job = NewJob(clusterId, JobMasterJobStatus.InBucket);
+        var job = NewJob(clusterId, JobStatus.InBucket);
         var execution = NewFailedExecution(clusterId);
 
         repo.Setup(x => x.UpdateAsync(job, execution)).Returns(Task.CompletedTask);
@@ -78,7 +80,7 @@ public class MasterJobsServiceTests
     {
         var clusterId = NewClusterId();
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
-        var job = NewJob(clusterId, JobMasterJobStatus.Succeeded);
+        var job = NewJob(clusterId, JobStatus.Succeeded);
         var execution = NewFailedExecution(clusterId);
 
         var sut = CreateSut(clusterId, repo.Object);
@@ -137,13 +139,13 @@ public class MasterJobsServiceTests
     {
         var clusterId = NewClusterId();
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
-        var job = NewJob(clusterId, JobMasterJobStatus.OnMaster);
-        IList<JobRawModel>? sent = null;
-        repo.Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRawModel>>(), It.IsAny<IList<JobExecution>>()))
-            .Callback<IList<JobRawModel>, IList<JobExecution>>((jobs, _) => sent = jobs)
+        var job = NewJob(clusterId, JobStatus.OnMaster);
+        IList<JobRecord>? sent = null;
+        repo.Setup(x => x.BulkInsertIfNotExistsAsync(It.IsAny<IList<JobRecord>>(), It.IsAny<IList<JobExecutionRecord>>()))
+            .Callback<IList<JobRecord>, IList<JobExecutionRecord>>((jobs, _) => sent = jobs)
             .ReturnsAsync(new List<Guid> { job.Id });
 
-        await CreateSut(clusterId, repo.Object).BulkInsertIfNotExistsAsync(new List<JobRawModel> { job, job });
+        await CreateSut(clusterId, repo.Object).BulkInsertIfNotExistsAsync(new List<JobRecord> { job, job });
 
         sent!.Select(j => j.Id).Should().Equal(job.Id);
     }
@@ -156,17 +158,17 @@ public class MasterJobsServiceTests
     private static MasterJobsService CreateSut(string clusterId, IMasterJobsRepository repo, IKnownExceptionIdentifier? exceptionIdentifier = null)
         => new(CreateClusterConfig(clusterId), repo, new Mock<IJobMasterLogger>().Object, exceptionIdentifier ?? new Mock<IKnownExceptionIdentifier>().Object);
 
-    private static JobRawModel NewJob(string clusterId, JobMasterJobStatus status) => new(clusterId)
+    private static JobRecord NewJob(string clusterId, JobStatus status) => new(clusterId)
     {
         Id = JobMasterRandomUtil.NewGuid7(),
         JobDefinitionId = "job-def",
-        Status = status,
+        Status = status.ToRecord(),
         MaxNumberOfRetries = 3,
     };
 
-    private static JobExecution NewFailedExecution(string clusterId)
+    private static JobExecutionRecord NewFailedExecution(string clusterId)
     {
-        var execution = new JobExecution(clusterId) { JobId = JobMasterRandomUtil.NewGuid7() };
+        var execution = new JobExecutionRecord { ClusterId = clusterId, Id = JobMasterRandomUtil.NewGuid7(), JobId = JobMasterRandomUtil.NewGuid7() };
         execution.Fail("simulated failure");
         return execution;
     }

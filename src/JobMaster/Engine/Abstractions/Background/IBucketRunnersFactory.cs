@@ -26,7 +26,7 @@ internal interface IBucketRunnersFactory : IJobMasterClusterAwareComponent
         IJobMasterBackgroundAgentWorker backgroundAgentWorker,
         AgentConnectionId agentConnectionId,
         string bucketId,
-        JobMasterPriority priority);
+        JobPriority priority);
 
     ISavePendingJobsRunner NewSavePendingJobsRunner(
         IJobMasterBackgroundAgentWorker backgroundAgentWorker,

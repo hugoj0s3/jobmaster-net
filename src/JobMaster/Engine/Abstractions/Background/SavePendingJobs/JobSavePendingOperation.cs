@@ -1,18 +1,19 @@
-﻿using JobMaster.Engine.Abstractions.Extensions;
+using JobMaster.Engine.Models;
+using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 
 /// <summary>
-/// Saves <see cref="JobRawModel"/>s that arrive in the <c>PendingSave</c> state on master, for normal ingestion and
+/// Saves <see cref="JobRecord"/>s that arrive in the <c>PendingSave</c> state on master, for normal ingestion and
 /// bucket drains. A job is held on master or assigned to a bucket (<see cref="AssignAsync"/>); once inserted, an
 /// assigned job is dispatched through <see cref="IWorkerClusterOperations.BulkDispatchJobsToBucketAsync"/> (this
 /// process's engine for that bucket, or a publish). Polling runners save leased batches
@@ -69,7 +70,7 @@ internal class JobSavePendingOperation
     /// the master batch size; a failed partition is logged and the others still run. Returns false when a partition
     /// failed; the job is still on master either way, and the deadline check brings back one left in this bucket.
     /// </summary>
-    public async Task<bool> HoldDrainedJobsOnMasterAsync(IList<JobRawModel> jobs)
+    public async Task<bool> HoldDrainedJobsOnMasterAsync(IList<JobRecord> jobs)
     {
         var allSucceed = true;
         var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(backgroundAgentWorker.ClusterConnConfig.ClusterId);
@@ -108,7 +109,7 @@ internal class JobSavePendingOperation
     /// has room: it then starts from memory, with no processing message to write and pull. Otherwise the bucket
     /// <c>SelectBucketAsync</c> picks. Which engine or queue then runs it is the dispatch's choice.
     /// </summary>
-    public async Task<BucketModel?> AssignAsync(BucketModel? currentRunnerBucket, JobRawModel job, DateTime cutOffDate)
+    public async Task<BucketModel?> AssignAsync(BucketModel? currentRunnerBucket, JobRecord job, DateTime cutOffDate)
     {
         if (job.GetSafeNextPlanExecutionAt() > cutOffDate)
         {
@@ -127,7 +128,7 @@ internal class JobSavePendingOperation
 
         var selectedBucket = await masterBucketsService.SelectBucketAsync(
             JobMasterConstants.BucketFastAllowDiscrepancy,
-            job.Priority,
+            job.Priority.ToPublic(),
             job.WorkerLane);
 
         if (selectedBucket is null)
@@ -145,9 +146,9 @@ internal class JobSavePendingOperation
     /// it into a bucket, dispatches it. Returns whether the job is on master now (inserted or already there); false
     /// means not saved, so the caller keeps its message.
     /// </summary>
-    public async Task<bool> SaveAndDispatchAsync(JobRawModel job, BucketModel? targetBucket)
+    public async Task<bool> SaveAndDispatchAsync(JobRecord job, BucketModel? targetBucket)
     {
-        var result = await masterJobsService.BulkInsertIfNotExistsAsync(new List<JobRawModel> { job });
+        var result = await masterJobsService.BulkInsertIfNotExistsAsync(new List<JobRecord> { job });
         if (result[BulkInsertStatus.Unknow].Contains(job.Id))
         {
             return false;
@@ -159,7 +160,7 @@ internal class JobSavePendingOperation
             try
             {
                 await workerClusterOperations
-                    .BulkDispatchJobsToBucketAsync(backgroundAgentWorker, targetBucket, new List<JobRawModel> { job });
+                    .BulkDispatchJobsToBucketAsync(backgroundAgentWorker, targetBucket, new List<JobRecord> { job });
             }
             catch (Exception e)
             {
@@ -180,7 +181,7 @@ internal class JobSavePendingOperation
     /// </summary>
     public async Task<bool> SaveAndAckAsync(
         BucketModel currentRunnerBucket,
-        IList<(JobRawModel Job, string AckKey)> leasedJobs,
+        IList<(JobRecord Job, string AckKey)> leasedJobs,
         IDictionary<Guid, BucketModel> bucketAssignments)
     {
         var allSaved = true;
@@ -213,7 +214,7 @@ internal class JobSavePendingOperation
     // Returns whether every job of the partition is on master (none Unknow).
     private async Task<bool> SaveAndAckPartitionAsync(
         BucketModel currentRunnerBucket,
-        IList<JobRawModel> jobs,
+        IList<JobRecord> jobs,
         IDictionary<Guid, BucketModel> bucketAssignments,
         ILookup<Guid, string> ackKeysByJobId)
     {

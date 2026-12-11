@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
@@ -12,7 +13,7 @@ public class ApiJobModel : ApiClusterBaseModel
     /// <summary>Handler definition ID that processes this job.</summary>
     public string JobDefinitionId { get; set; } = string.Empty;
     /// <summary>What triggered this job (once, static recurring, or dynamic recurring).</summary>
-    public JobMasterTriggerSourceType TriggerSourceType { get; set; }
+    public JobTriggerSourceType TriggerSourceType { get; set; }
     /// <summary>Bucket that owns this job, if assigned.</summary>
     public string? BucketId { get; set; }
     /// <summary>Agent connection id that dispatched this job, if assigned.</summary>
@@ -28,7 +29,7 @@ public class ApiJobModel : ApiClusterBaseModel
     /// <summary>Display name of the host running the assigned worker, if known.</summary>
     public string? HostDisplayName { get; set; } = string.Empty;
     /// <summary>Execution priority of the job.</summary>
-    public JobMasterPriority Priority { get; set; }
+    public JobPriority Priority { get; set; }
     /// <summary>UTC timestamp when the job is scheduled to execute.</summary>
     public DateTime ScheduledAt { get; set; }
     /// <summary>UTC timestamp of the next planned execution window, if applicable.</summary>
@@ -38,7 +39,7 @@ public class ApiJobModel : ApiClusterBaseModel
     /// <summary>Key-value metadata attached to this job.</summary>
     public IDictionary<string, object?> Metadata { get; set; } = new Dictionary<string, object?>();
     /// <summary>Current lifecycle status of the job.</summary>
-    public JobMasterJobStatus Status { get; set; }
+    public JobStatus Status { get; set; }
     /// <summary>Number of previous failed execution attempts.</summary>
     public int NumberOfFailures { get; set; }
     /// <summary>Maximum allowed execution time for this job.</summary>
@@ -58,7 +59,7 @@ public class ApiJobModel : ApiClusterBaseModel
     /// <summary>Worker lane this job is routed to, or <c>null</c> for the default lane.</summary>
     public string? WorkerLane { get; set; }
 
-    internal static ApiJobModel FromDomain(JobRawModel jobRawModel)
+    internal static ApiJobModel FromDomain(JobRecord jobRawModel)
     {
         return FromDto(Job.FromModel(jobRawModel));
     }

@@ -3,9 +3,9 @@ using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Utils;
 using Moq;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.UnitTests.Background.Runners;
 
@@ -29,7 +29,7 @@ public class JobSavePendingOperationTests
         var target = await Sut(f).AssignAsync(currentRunnerBucket: null, job, DateTime.UtcNow.AddMinutes(1));
 
         target.Should().BeNull();
-        job.Status.Should().Be(JobMasterJobStatus.OnMaster);
+        job.Status.Should().Be(JobRecordStatus.OnMaster);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class JobSavePendingOperationTests
         var target = await Sut(f).AssignAsync(current, job, DateTime.UtcNow.AddMinutes(1));
 
         target!.Id.Should().Be(OtherBucketId);
-        job.Status.Should().Be(JobMasterJobStatus.InBucket);
+        job.Status.Should().Be(JobRecordStatus.InBucket);
         job.BucketId.Should().Be(OtherBucketId);
     }
 
@@ -79,7 +79,7 @@ public class JobSavePendingOperationTests
 
         f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id);
         f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
-            It.IsAny<IJobMasterBackgroundAgentWorker>(), bucket, It.Is<IList<JobRawModel>>(l => l.Single().Id == job.Id)), Times.Once);
+            It.IsAny<IJobMasterBackgroundAgentWorker>(), bucket, It.Is<IList<JobRecord>>(l => l.Single().Id == job.Id)), Times.Once);
     }
 
     [Fact]
@@ -89,12 +89,12 @@ public class JobSavePendingOperationTests
         var bucket = RunnerFixture.ActiveBucket(f.ClusterId, BucketId);
         var job = PendingSaveJob(f.ClusterId, DateTime.UtcNow);
         job.AssignToBucket(bucket);
-        f.JobsService.Jobs.Add(new JobRawModel(f.ClusterId) { Id = job.Id, Status = JobMasterJobStatus.Cancelled });
+        f.JobsService.Jobs.Add(new JobRecord(f.ClusterId) { Id = job.Id, Status = JobRecordStatus.Cancelled });
 
         (await Sut(f).SaveAndDispatchAsync(job, bucket)).Should().BeTrue();
 
         f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
-            It.IsAny<IJobMasterBackgroundAgentWorker>(), It.IsAny<BucketModel>(), It.IsAny<IList<JobRawModel>>()), Times.Never);
+            It.IsAny<IJobMasterBackgroundAgentWorker>(), It.IsAny<BucketModel>(), It.IsAny<IList<JobRecord>>()), Times.Never);
     }
 
     [Fact]
@@ -117,16 +117,16 @@ public class JobSavePendingOperationTests
         var unchanged = InBucketJob(f.ClusterId);
         var changedOnMaster = InBucketJob(f.ClusterId);
         f.WorkerClusterOps
-            .Setup(x => x.ExecWithRetryAsync(It.IsAny<Func<IWorkerClusterOperations, Task<IList<JobRawModel>>>>(), It.IsAny<int>(), It.IsAny<int>()))
-            .Returns<Func<IWorkerClusterOperations, Task<IList<JobRawModel>>>, int, int>((func, _, _) => func(f.WorkerClusterOps.Object));
+            .Setup(x => x.ExecWithRetryAsync(It.IsAny<Func<IWorkerClusterOperations, Task<IList<JobRecord>>>>(), It.IsAny<int>(), It.IsAny<int>()))
+            .Returns<Func<IWorkerClusterOperations, Task<IList<JobRecord>>>, int, int>((func, _, _) => func(f.WorkerClusterOps.Object));
         f.WorkerClusterOps
-            .Setup(x => x.BulkUpdateAsync(It.IsAny<IList<JobRawModel>>()))
-            .ReturnsAsync(new List<JobRawModel> { unchanged });
+            .Setup(x => x.BulkUpdateAsync(It.IsAny<IList<JobRecord>>()))
+            .ReturnsAsync(new List<JobRecord> { unchanged });
 
-        (await Sut(f).HoldDrainedJobsOnMasterAsync(new List<JobRawModel> { unchanged, changedOnMaster })).Should().BeTrue();
+        (await Sut(f).HoldDrainedJobsOnMasterAsync(new List<JobRecord> { unchanged, changedOnMaster })).Should().BeTrue();
 
-        f.WorkerClusterOps.Verify(x => x.BulkUpdateAsync(It.Is<IList<JobRawModel>>(l =>
-            l.Count == 2 && l.All(j => j.Status == JobMasterJobStatus.OnMaster && j.BucketId == null))), Times.Once);
+        f.WorkerClusterOps.Verify(x => x.BulkUpdateAsync(It.Is<IList<JobRecord>>(l =>
+            l.Count == 2 && l.All(j => j.Status == JobRecordStatus.OnMaster && j.BucketId == null))), Times.Once);
         f.WorkerClusterOps.Verify(x => x.BulkUpdateAsync(It.IsAny<BulkJobUpdateRequest>()), Times.Never);
         f.Logger.Verify(x => x.Log(JobMasterLogLevel.Warning, It.IsAny<string>(), It.IsAny<JobMasterLogCategory?>(),
             changedOnMaster.Id.ToString("N"), It.IsAny<Exception?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Once);
@@ -134,7 +134,7 @@ public class JobSavePendingOperationTests
             unchanged.Id.ToString("N"), It.IsAny<Exception?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Never);
     }
 
-    private static JobRawModel InBucketJob(string clusterId)
+    private static JobRecord InBucketJob(string clusterId)
     {
         var job = PendingSaveJob(clusterId, DateTime.UtcNow);
         job.AssignToBucket(RunnerFixture.ActiveBucket(clusterId, BucketId));
@@ -143,15 +143,15 @@ public class JobSavePendingOperationTests
 
     private static JobSavePendingOperation Sut(RunnerFixture f) => new(f.Worker.Object, BucketId);
 
-    private static JobRawModel PendingSaveJob(string clusterId, DateTime scheduledAt) => new(clusterId)
+    private static JobRecord PendingSaveJob(string clusterId, DateTime scheduledAt) => new(clusterId)
     {
         Id = JobMasterRandomUtil.NewGuid4(),
         JobDefinitionId = "def",
-        TriggerSourceType = JobMasterTriggerSourceType.Once,
-        Priority = JobMasterPriority.Medium,
+        TriggerSourceType = JobRecordTriggerSourceType.Once,
+        Priority = JobRecordPriority.Medium,
         ScheduledAt = scheduledAt,
         NextPlanExecutionAt = scheduledAt,
-        Status = JobMasterJobStatus.PendingSave,
+        Status = JobRecordStatus.PendingSave,
         Timeout = TimeSpan.FromSeconds(5),
         MsgData = "{}",
         CreatedAt = DateTime.UtcNow,

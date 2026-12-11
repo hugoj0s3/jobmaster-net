@@ -19,7 +19,7 @@ public class JobContext
     public DateTime ScheduledAt { get; internal set; }
 
     /// <summary>Execution priority of this job.</summary>
-    public JobMasterPriority Priority { get; internal set;}
+    public JobPriority Priority { get; internal set;}
 
     /// <summary>Identifier of the handler type responsible for this job.</summary>
     public string JobDefinitionId { get; internal set; } = string.Empty;
@@ -54,7 +54,7 @@ public class JobContext
     public Guid? SourceId { get; internal set; }
 
     /// <summary>Indicates what triggered this job.</summary>
-    public JobMasterTriggerSourceType TriggerSourceType { get; internal set; }
+    public JobTriggerSourceType TriggerSourceType { get; internal set; }
 
     /// <summary>The recurring schedule that produced this job, populated when <see cref="TriggerSourceType"/> is a recurring schedule.</summary>
     public RecurringScheduleContext? RecurringSchedule { get; internal set; }

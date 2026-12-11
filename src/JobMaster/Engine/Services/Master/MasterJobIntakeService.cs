@@ -1,10 +1,10 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Models.Logs;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -25,7 +25,7 @@ internal class MasterJobIntakeService : JobMasterClusterAwareComponent, IMasterJ
         this.masterClusterConfigurationService = masterClusterConfigurationService;
     }
 
-    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRawModel> jobs, IList<JobExecution> jobExecutions, IList<LogItem> jobExecutionLogs)
+    public async Task<IList<Guid>> BulkInsertIfNotExistsAsync(IList<JobRecord> jobs, IList<JobExecutionRecord> jobExecutions, IList<LogRecord> jobExecutionLogs)
     {
         var clusterMode = masterClusterConfigurationService.Get()?.ClusterMode;
 
@@ -45,7 +45,7 @@ internal class MasterJobIntakeService : JobMasterClusterAwareComponent, IMasterJ
             }
             case ClusterMode.Active:
             {
-                var notOnMaster = jobs.Where(j => j.Status != JobMasterJobStatus.OnMaster).ToList();
+                var notOnMaster = jobs.Where(j => j.Status != JobRecordStatus.OnMaster).ToList();
                 if (notOnMaster.Count > 0)
                 {
                     throw new InvalidOperationException(

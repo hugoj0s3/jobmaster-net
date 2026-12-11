@@ -1,4 +1,5 @@
 using JobMaster.Engine.Abstractions.Repositories.Agent;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.Engine.Repositories;
 

@@ -1,14 +1,14 @@
 using JobMaster.RavenDB.Connections;
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Master;
 using JobMaster.Engine.Ioc.Markups;
 using Raven.Client;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
 using Raven.Client.Documents.Queries;
 using Raven.Client.Json;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Repositories;
 
 namespace JobMaster.RavenDB.Master;
 
@@ -29,7 +29,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
 
     private string DocumentId(Guid id) => RavenDbDocumentNaming.DocumentId(ClusterConnConfig, RavenDbCollectionNames.Logs, id.ToString("N"));
 
-    public async Task BulkInsertAsync(IList<LogItem> items)
+    public async Task BulkInsertAsync(IList<LogRecord> items)
     {
         if (items.Count == 0) return;
 
@@ -42,7 +42,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         }
     }
 
-    public async Task<List<LogItem>> QueryAsync(LogItemQueryCriteria criteria)
+    public async Task<List<LogRecord>> QueryAsync(LogQueryCriteria criteria)
     {
         using var session = store.OpenAsyncSession();
         var (rql, parameters) = BuildQueryRql(criteria);
@@ -59,7 +59,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         return docs.Select(ToDomain).ToList();
     }
 
-    public async Task<int> CountAsync(LogItemQueryCriteria criteria)
+    public async Task<int> CountAsync(LogQueryCriteria criteria)
     {
         using var session = store.OpenAsyncSession();
         var (rql, parameters) = BuildQueryRql(criteria, forCount: true);
@@ -74,7 +74,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         return (int)stats.TotalResults;
     }
 
-    public async Task<LogItem?> GetAsync(Guid id)
+    public async Task<LogRecord?> GetAsync(Guid id)
     {
         using var session = store.OpenAsyncSession();
         var doc = await session.LoadAsync<RavenDbLogDocument>(DocumentId(id));
@@ -106,9 +106,9 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         return (int)result.Total;
     }
 
-    public async Task<IList<LogItem>> QueryForReferenceIdsAsync(JobMasterLogCategory category, IList<string> referenceIds)
+    public async Task<IList<LogRecord>> QueryForReferenceIdsAsync(JobMasterLogCategory category, IList<string> referenceIds)
     {
-        if (referenceIds.Count == 0) return new List<LogItem>();
+        if (referenceIds.Count == 0) return new List<LogRecord>();
 
         using var session = store.OpenAsyncSession();
         var rql = $"from '{CollectionName}' as e where e.ClusterId = $clusterId and e.Category = $category and e.ReferenceId in ($referenceIds)";
@@ -144,7 +144,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         return totalDeleted;
     }
 
-    private (string Rql, Dictionary<string, object?> Parameters) BuildQueryRql(LogItemQueryCriteria criteria, bool forCount = false)
+    private (string Rql, Dictionary<string, object?> Parameters) BuildQueryRql(LogQueryCriteria criteria, bool forCount = false)
     {
         var parameters = new Dictionary<string, object?> { ["clusterId"] = ClusterConnConfig.ClusterId };
         var where = new List<string> { "e.ClusterId = $clusterId" };
@@ -189,7 +189,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         }
 
         var whereClause = "where " + string.Join(" and ", where);
-        // No OrderBy field on LogItemQueryCriteria -- most-recent-first is the natural default for logs.
+        // No OrderBy field on LogQueryCriteria -- most-recent-first is the natural default for logs.
         const string orderByClause = "order by TimestampUtc desc";
 
         var limitClause = forCount
@@ -200,7 +200,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         return (rql, parameters);
     }
 
-    private static RavenDbLogDocument ToDocument(LogItem item) => new()
+    private static RavenDbLogDocument ToDocument(LogRecord item) => new()
     {
         LogId = item.Id,
         ClusterId = item.ClusterId,
@@ -215,7 +215,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         SourceLine = item.SourceLine,
     };
 
-    private static LogItem ToDomain(RavenDbLogDocument doc) => new()
+    private static LogRecord ToDomain(RavenDbLogDocument doc) => new()
     {
         Id = doc.LogId,
         ClusterId = doc.ClusterId,

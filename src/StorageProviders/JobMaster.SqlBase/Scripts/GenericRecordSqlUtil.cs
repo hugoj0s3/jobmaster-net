@@ -3,7 +3,9 @@ using System.Text;
 using Dapper;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Serialization;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
+using JobMaster.Sdk;
 
 namespace JobMaster.SqlBase.Scripts;
 
@@ -776,10 +778,7 @@ VALUES (@RecordUniqueId, @KeyName, @ValueText, @ValueBinary, @ValueInt64, @Value
     
     public GenericRecordEntry MapToEntry(SqlGenericRecordEntry src)
     {
-        var e = GenericRecordEntry.Create<object>( // payload reconstructed via Values later if needed
-            src.ClusterId, src.GroupId, src.EntryId, (object)new { } // dummy to satisfy Create; values are separate
-        );
-        
+        var e = GenericRecordEntry.FromValues(src.ClusterId, src.GroupId, src.EntryId, new Dictionary<string, object?>());
         e.CreatedAt = src.CreatedAt;
         e.ExpiresAt = src.ExpiresAt;
 
@@ -850,7 +849,7 @@ VALUES (@RecordUniqueId, @KeyName, @ValueText, @ValueBinary, @ValueInt64, @Value
                 default:
                     try
                     {
-                        var json = InternalJobMasterSerializer.Serialize(val);
+                        var json = StorageJson.Serialize(val);
                         row.ValueText = json;
                     }
                     catch

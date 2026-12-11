@@ -10,6 +10,9 @@ using System.Diagnostics;
 using Xunit;
 using Xunit.Abstractions;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
+using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 
 namespace JobMaster.IntegrationTests.RepoConformance.Jobs;
 
@@ -41,12 +44,12 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         var job = NewJob(
             jobDefinitionId: "job-def-rt-" + JobMasterRandomUtil.NewGuid4(),
-            status: JobMasterJobStatus.InBucket,
+            status: JobStatus.InBucket,
             scheduledAt: now.AddMinutes(1),
             workerLane: "LANE_RT");
 
         job.BucketId = "bucket-1";
-        job.AgentConnectionId = Fixture.AgentConnectionId;
+        job.SetAgentConnectionId(Fixture.AgentConnectionId);
         job.AgentWorkerId = "worker-1";
         job.NumberOfFailures = 2;
         job.MaxNumberOfRetries = 7;
@@ -59,7 +62,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         job.FinalizedAt = now.AddMinutes(-1);
         job.MsgData = "{\"a\":1,\"b\":\"x\"}";
         job.Metadata = "{\"meta_k\":\"meta_v\",\"n\":5}";
-        job.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        job.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
 
         await Fixture.MasterJobs.AddAsync(job);
 
@@ -125,11 +128,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var updated = Clone(job);
         var originalVersion = job.Version;
         updated.JobDefinitionId = job.JobDefinitionId + "-updated";
-        updated.Status = JobMasterJobStatus.Succeeded;
+        updated.Status = JobRecordStatus.Succeeded;
         updated.NextPlanExecutionAt = job.NextPlanExecutionAt?.AddMinutes(5);
         updated.WorkerLane = "LANE_UPDATE";
         updated.BucketId = "bucket-updated";
-        updated.AgentConnectionId = Fixture.AgentConnectionId;
+        updated.SetAgentConnectionId(Fixture.AgentConnectionId);
         updated.AgentWorkerId = "worker-updated";
         updated.NumberOfFailures = 3;
         updated.MaxNumberOfRetries = 9;
@@ -142,7 +145,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         updated.FinalizedAt = DateTime.UtcNow.AddMinutes(-1);
         updated.MsgData = "{\"x\":\"y\"}";
         updated.Metadata = "{\"should\":\"not-persist\"}";
-        updated.HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N"));
+        updated.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
 
         await Fixture.MasterJobs.UpdateAsync(updated);
 
@@ -181,7 +184,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         // Second upsert uses stale version — should throw
         copyB!.JobDefinitionId = copyB.JobDefinitionId + "-B";
-        await Assert.ThrowsAsync<JobMasterVersionConflictException>(() =>
+        await Assert.ThrowsAsync<StorageVersionConflictException>(() =>
             Fixture.MasterJobs.UpdateAsync(copyB));
     }
 
@@ -198,7 +201,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         stale.Version = JobMasterRandomUtil.NewGuid4().ToString("N");
         stale.JobDefinitionId = stale.JobDefinitionId + "-STALE";
 
-        await Assert.ThrowsAsync<JobMasterVersionConflictException>(() =>
+        await Assert.ThrowsAsync<StorageVersionConflictException>(() =>
             Fixture.MasterJobs.UpdateAsync(stale));
     }
 
@@ -206,15 +209,15 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     public async Task Query_ShouldSupport_Status_Filter()
     {
         var def = "defStatus-" + JobMasterRandomUtil.NewGuid4();
-        await Fixture.MasterJobs.AddAsync(NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster));
-        await Fixture.MasterJobs.AddAsync(NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Succeeded));
+        await Fixture.MasterJobs.AddAsync(NewJob(jobDefinitionId: def, status: JobStatus.OnMaster));
+        await Fixture.MasterJobs.AddAsync(NewJob(jobDefinitionId: def, status: JobStatus.Succeeded));
 
-        var c = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.Succeeded, CountLimit = 100 };
+        var c = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.Succeeded, CountLimit = 100 };
         await SettleAsync();
         var queried = await Fixture.MasterJobs.QueryAsync(c);
 
         Assert.NotEmpty(queried);
-        Assert.All(queried, j => Assert.Equal(JobMasterJobStatus.Succeeded, j.Status));
+        Assert.All(queried, j => Assert.Equal(JobRecordStatus.Succeeded, j.Status));
     }
 
     [Fact]
@@ -323,8 +326,8 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defLane-" + JobMasterRandomUtil.NewGuid4();
         var baseTime = DateTime.UtcNow;
 
-        var lane1 = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(1), workerLane: "LANE_A");
-        var lane2 = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(2), workerLane: "LANE_B");
+        var lane1 = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(1), workerLane: "LANE_A");
+        var lane2 = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(2), workerLane: "LANE_B");
 
         await Fixture.MasterJobs.AddAsync(lane1);
         await Fixture.MasterJobs.AddAsync(lane2);
@@ -351,7 +354,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defPaging-" + JobMasterRandomUtil.NewGuid4();
         var baseTime = DateTime.UtcNow;
 
-        var jobs = new List<JobRawModel>();
+        var jobs = new List<JobRecord>();
         for (var i = 0; i < 5; i++)
         {
             var j = NewJob(jobDefinitionId: def, scheduledAt: baseTime.AddMinutes(i));
@@ -490,24 +493,24 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         Assert.Equal(expectedIds.OrderBy(x => x).ToList(), ids.OrderBy(x => x).ToList());
     }
 
-    internal virtual JobRawModel NewJob(
+    internal virtual JobRecord NewJob(
         string? jobDefinitionId = null,
-        JobMasterJobStatus status = JobMasterJobStatus.OnMaster,
+        JobStatus status = JobStatus.OnMaster,
         DateTime? scheduledAt = null,
         string? workerLane = null)
     {
         var now = DateTime.UtcNow;
         var sched = scheduledAt ?? now;
 
-        var job = new JobRawModel(Fixture.ClusterId)
+        var job = new JobRecord(Fixture.ClusterId)
         {
             Id = JobMasterRandomUtil.NewGuid4(),
             JobDefinitionId = jobDefinitionId ?? ("job-def-" + JobMasterRandomUtil.NewGuid4()),
-            TriggerSourceType = JobMasterTriggerSourceType.Once,
-            Priority = JobMasterPriority.Medium,
+            TriggerSourceType = JobRecordTriggerSourceType.Once,
+            Priority = JobRecordPriority.Medium,
             ScheduledAt = sched,
             NextPlanExecutionAt = sched,
-            Status = status,
+            Status = status.ToRecord(),
             Timeout = TimeSpan.FromSeconds(10),
             MaxNumberOfRetries = 0,
             MsgData = "{}",
@@ -524,7 +527,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         return job;
     }
 
-    private static void AssertJobEquivalent(JobRawModel expected, JobRawModel actual)
+    private static void AssertJobEquivalent(JobRecord expected, JobRecord actual)
     {
         Assert.Equal(expected.ClusterId, actual.ClusterId);
 
@@ -533,7 +536,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         Assert.Equal(expected.TriggerSourceType, actual.TriggerSourceType);
 
         Assert.Equal(expected.BucketId, actual.BucketId);
-        Assert.Equal(expected.AgentConnectionId?.IdValue, actual.AgentConnectionId?.IdValue);
+        Assert.Equal(expected.AgentConnectionId, actual.AgentConnectionId);
         Assert.Equal(expected.AgentWorkerId, actual.AgentWorkerId);
 
         Assert.Equal(expected.Priority, actual.Priority);
@@ -558,8 +561,8 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         AssertDateTimeEquivalent(ToUtcN(expected.ProcessStartedAt), ToUtcN(actual.ProcessStartedAt));
         AssertDateTimeEquivalent(ToUtcN(expected.FinalizedAt), ToUtcN(actual.FinalizedAt));
         Assert.Equal(expected.WorkerLane, actual.WorkerLane);
-        Assert.Equal(expected.HostId?.IdValue, actual.HostId?.IdValue);
-        Assert.Equal(expected.HostId?.HostDisplayName, actual.HostId?.HostDisplayName);
+        Assert.Equal(expected.HostId, actual.HostId);
+        Assert.Equal(expected.HostDisplayName, actual.HostDisplayName);
     }
 
     private static DateTime ToUtc(DateTime dt) => DateTime.SpecifyKind(dt, DateTimeKind.Utc);
@@ -607,29 +610,30 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var baseTime = DateTime.UtcNow.AddHours(-10);
         var cutoff = baseTime.AddMinutes(5);
 
-        var oldSucceeded = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(1));
+        var oldSucceeded = NewJob(jobDefinitionId: def, status: JobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(1));
         oldSucceeded.FinalizedAt = baseTime.AddMinutes(1);
 
-        var oldFailed = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Failed, scheduledAt: baseTime.AddMinutes(3));
+        var oldFailed = NewJob(jobDefinitionId: def, status: JobStatus.Failed, scheduledAt: baseTime.AddMinutes(3));
         oldFailed.FinalizedAt = baseTime.AddMinutes(3);
 
-        var recentSucceeded = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(10));
+        var recentSucceeded = NewJob(jobDefinitionId: def, status: JobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(10));
         recentSucceeded.FinalizedAt = baseTime.AddMinutes(10);
 
-        var heldOnMaster = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(1));
+        var heldOnMaster = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(1));
 
         await Fixture.MasterJobs.AddAsync(oldSucceeded);
         await Fixture.MasterJobs.AddAsync(oldFailed);
         await Fixture.MasterJobs.AddAsync(recentSucceeded);
         await Fixture.MasterJobs.AddAsync(heldOnMaster);
 
-        var execution = new JobExecution(Fixture.ClusterId)
+        var execution = new JobExecutionRecord
         {
+            ClusterId = Fixture.ClusterId,
             Id = JobMasterRandomUtil.NewGuid4(),
             JobId = oldSucceeded.Id,
             StartedAt = baseTime.AddMinutes(1),
             FinalizedAt = baseTime.AddMinutes(1),
-            Outcome = JobExecutionOutcomeStatus.Succeeded
+            Outcome = JobExecutionOutcome.Succeeded
         };
         await Fixture.MasterJobs.AddJobExecutionAsync(execution);
 
@@ -661,7 +665,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         for (var i = 0; i < 10; i++)
         {
-            var j = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(i));
+            var j = NewJob(jobDefinitionId: def, status: JobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(i));
             j.FinalizedAt = baseTime.AddMinutes(i);
             await Fixture.MasterJobs.AddAsync(j);
         }
@@ -686,10 +690,10 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var baseTime = DateTime.UtcNow.AddHours(-10);
         var cutoff = baseTime.AddMinutes(50);
 
-        var heldOnMaster = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(1));
-        var assignedToBucket = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.InBucket, scheduledAt: baseTime.AddMinutes(2));
-        var processing = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Processing, scheduledAt: baseTime.AddMinutes(3));
-        var pendingRetry = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Queued, scheduledAt: baseTime.AddMinutes(4));
+        var heldOnMaster = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: baseTime.AddMinutes(1));
+        var assignedToBucket = NewJob(jobDefinitionId: def, status: JobStatus.InBucket, scheduledAt: baseTime.AddMinutes(2));
+        var processing = NewJob(jobDefinitionId: def, status: JobStatus.Processing, scheduledAt: baseTime.AddMinutes(3));
+        var pendingRetry = NewJob(jobDefinitionId: def, status: JobStatus.Queued, scheduledAt: baseTime.AddMinutes(4));
 
         await Fixture.MasterJobs.AddAsync(heldOnMaster);
         await Fixture.MasterJobs.AddAsync(assignedToBucket);
@@ -718,9 +722,9 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var baseTime = DateTime.UtcNow.AddHours(-10);
         var cutoff = baseTime.AddMinutes(50);
 
-        var succeeded = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(1));
-        var failed = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Failed, scheduledAt: baseTime.AddMinutes(2));
-        var canceled = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Cancelled, scheduledAt: baseTime.AddMinutes(3));
+        var succeeded = NewJob(jobDefinitionId: def, status: JobStatus.Succeeded, scheduledAt: baseTime.AddMinutes(1));
+        var failed = NewJob(jobDefinitionId: def, status: JobStatus.Failed, scheduledAt: baseTime.AddMinutes(2));
+        var canceled = NewJob(jobDefinitionId: def, status: JobStatus.Cancelled, scheduledAt: baseTime.AddMinutes(3));
 
         succeeded.FinalizedAt = succeeded.ScheduledAt;
         failed.FinalizedAt = failed.ScheduledAt;
@@ -752,11 +756,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defQueryLocked-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var locked = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster);
+        var locked = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster);
         locked.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         locked.PartitionLockExpiresAt = now.AddMinutes(30);
 
-        var unlocked = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster);
+        var unlocked = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster);
 
         await Fixture.MasterJobs.AddAsync(locked);
         await Fixture.MasterJobs.AddAsync(unlocked);
@@ -774,7 +778,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defQueryExpiredLock-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var expiredLock = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster);
+        var expiredLock = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster);
         expiredLock.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         expiredLock.PartitionLockExpiresAt = now.AddMinutes(-10);
 
@@ -794,7 +798,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defSucceededLock-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var job = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster);
+        var job = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster);
         job.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         job.PartitionLockExpiresAt = now.AddMinutes(30);
         await Fixture.MasterJobs.AddAsync(job);
@@ -806,7 +810,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var queried = await Fixture.MasterJobs.QueryAsync(new JobQueryCriteria { JobDefinitionId = def, CountLimit = 100 });
 
         var fromDb = Assert.Single(queried, j => j.Id == job.Id);
-        Assert.Equal(JobMasterJobStatus.Succeeded, fromDb.Status);
+        Assert.Equal(JobRecordStatus.Succeeded, fromDb.Status);
         Assert.Null(fromDb.PartitionLockId);
         Assert.Null(fromDb.PartitionLockExpiresAt);
     }
@@ -817,12 +821,12 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defAcquire-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var j1 = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
-        var j2 = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(2));
+        var j1 = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
+        var j2 = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(2));
         await Fixture.MasterJobs.AddAsync(j1);
         await Fixture.MasterJobs.AddAsync(j2);
 
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 100 };
         var lockId = JobMasterRandomUtil.NewGuid4();
         var expiresAt = now.AddMinutes(30);
 
@@ -847,11 +851,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defAcquireSkipLocked-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var locked = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
+        var locked = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
         locked.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         locked.PartitionLockExpiresAt = now.AddMinutes(30);
 
-        var unlocked = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(2));
+        var unlocked = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(2));
         unlocked.PartitionLockId = null;
         unlocked.PartitionLockExpiresAt = null;
 
@@ -859,7 +863,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         await Fixture.MasterJobs.AddAsync(unlocked);
 
         var partitionLockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterJobs.AcquireAndFetchAsync(criteria, partitionLockId, now.AddMinutes(30));
 
@@ -875,14 +879,14 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var now = DateTime.UtcNow;
         var partitionLockIdExpired = JobMasterRandomUtil.NewGuid4();
 
-        var expiredLock = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
+        var expiredLock = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
         expiredLock.PartitionLockId = partitionLockIdExpired;
         expiredLock.PartitionLockExpiresAt = now.AddMinutes(-10);
 
         await Fixture.MasterJobs.AddAsync(expiredLock);
         
         var partitionLockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterJobs.AcquireAndFetchAsync(criteria, partitionLockId, now.AddMinutes(30));
 
@@ -897,12 +901,12 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defAcquireNoOverlap-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var j1 = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
-        var j2 = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(2));
+        var j1 = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
+        var j2 = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(2));
         await Fixture.MasterJobs.AddAsync(j1);
         await Fixture.MasterJobs.AddAsync(j2);
 
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 100 };
         var partitionLockId1 = JobMasterRandomUtil.NewGuid4();
         await SettleAsync();
         var first = await Fixture.MasterJobs.AcquireAndFetchAsync(criteria, partitionLockId1, now.AddMinutes(30));
@@ -919,15 +923,15 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defAcquireFilter-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var match = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
-        var noMatch = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.Succeeded, scheduledAt: now.AddMinutes(2));
+        var match = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
+        var noMatch = NewJob(jobDefinitionId: def, status: JobStatus.Succeeded, scheduledAt: now.AddMinutes(2));
         noMatch.FinalizedAt = now;
 
         await Fixture.MasterJobs.AddAsync(match);
         await Fixture.MasterJobs.AddAsync(noMatch);
 
         var partitionLockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterJobs.AcquireAndFetchAsync(criteria, partitionLockId, now.AddMinutes(30));
 
@@ -941,14 +945,14 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defAcquireVersion-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var job = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
+        var job = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(1));
         await Fixture.MasterJobs.AddAsync(job);
 
         var beforeAcquire = await Fixture.MasterJobs.GetAsync(job.Id);
         var originalVersion = beforeAcquire!.Version;
 
         var partitionLockId = JobMasterRandomUtil.NewGuid4();
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 100 };
         await SettleAsync();
         var acquired = await Fixture.MasterJobs.AcquireAndFetchAsync(criteria, partitionLockId, now.AddMinutes(30));
 
@@ -967,12 +971,12 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         for (var i = 0; i < jobCount; i++)
         {
-            var j = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(i + 1));
+            var j = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(i + 1));
             await Fixture.MasterJobs.AddAsync(j);
         }
 
         var lockIds = Enumerable.Range(0, callers).Select(_ => JobMasterRandomUtil.NewGuid4()).ToArray();
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = jobCount };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = jobCount };
 
         var tasks = lockIds.Select(id => Fixture.MasterJobs.AcquireAndFetchAsync(criteria, id, now.AddMinutes(30))).ToArray();
         var results = await Task.WhenAll(tasks);
@@ -1003,11 +1007,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         for (var i = 0; i < 5; i++)
         {
-            var j = NewJob(jobDefinitionId: def, status: JobMasterJobStatus.OnMaster, scheduledAt: now.AddMinutes(i + 1));
+            var j = NewJob(jobDefinitionId: def, status: JobStatus.OnMaster, scheduledAt: now.AddMinutes(i + 1));
             await Fixture.MasterJobs.AddAsync(j);
         }
 
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 2 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 2 };
         await SettleAsync();
         var acquired = await Fixture.MasterJobs.AcquireAndFetchAsync(criteria, partitionLockId1, now.AddMinutes(30));
 
@@ -1036,18 +1040,18 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defBulkReq-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var j1 = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
-        var j2 = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(2), "LANE_A");
-        var j3 = NewJob(def, JobMasterJobStatus.InBucket, now.AddMinutes(3), "LANE_B");
+        var j1 = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
+        var j2 = NewJob(def, JobStatus.OnMaster, now.AddMinutes(2), "LANE_A");
+        var j3 = NewJob(def, JobStatus.InBucket, now.AddMinutes(3), "LANE_B");
         j3.BucketId = "bucket-x";
-        j3.AgentConnectionId = Fixture.AgentConnectionId;
+        j3.SetAgentConnectionId(Fixture.AgentConnectionId);
         j3.AgentWorkerId = "worker-x";
 
         await Fixture.MasterJobs.AddAsync(j1);
         await Fixture.MasterJobs.AddAsync(j2);
         await Fixture.MasterJobs.AddAsync(j3);
 
-        var request = BulkJobUpdateRequest.Cancel(new[] { j1.Id, j2.Id });
+        var request = BulkJobUpdateRequests.Cancel(new[] { j1.Id, j2.Id });
         await SettleAsync();
         await Fixture.MasterJobs.BulkUpdateAsync(request);
 
@@ -1055,10 +1059,10 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var fromDb2 = await Fixture.MasterJobs.GetAsync(j2.Id);
         var fromDb3 = await Fixture.MasterJobs.GetAsync(j3.Id);
 
-        Assert.Equal(JobMasterJobStatus.Cancelled, fromDb1!.Status);
-        Assert.Equal(JobMasterJobStatus.Cancelled, fromDb2!.Status);
+        Assert.Equal(JobRecordStatus.Cancelled, fromDb1!.Status);
+        Assert.Equal(JobRecordStatus.Cancelled, fromDb2!.Status);
         // j3 was not in the target set — must be unchanged
-        Assert.Equal(JobMasterJobStatus.InBucket, fromDb3!.Status);
+        Assert.Equal(JobRecordStatus.InBucket, fromDb3!.Status);
         Assert.Equal("bucket-x", fromDb3!.BucketId);
     }
 
@@ -1068,25 +1072,23 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defBulkReqFields-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var job = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1), "LANE_KEEP");
-        job.Priority = JobMasterPriority.Critical;
+        var job = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1), "LANE_KEEP");
+        job.Priority = JobRecordPriority.Critical;
         job.Timeout = TimeSpan.FromSeconds(77);
         job.MaxNumberOfRetries = 5;
         job.NumberOfFailures = 2;
         await Fixture.MasterJobs.AddAsync(job);
 
         // Only update Status; all other fields must survive untouched
-        var request = BulkJobUpdateRequest.For(
-            new[] { job.Id },
-            BulkJobUpdateProperty.For(j => j.Status, JobMasterJobStatus.Cancelled));
+        var request = new BulkJobUpdateRequest(new[] { job.Id }, [new(JobRecordField.Status, JobStatus.Cancelled)]);
         await SettleAsync();
         await Fixture.MasterJobs.BulkUpdateAsync(request);
 
         var fromDb = await Fixture.MasterJobs.GetAsync(job.Id);
 
-        Assert.Equal(JobMasterJobStatus.Cancelled, fromDb!.Status);
+        Assert.Equal(JobRecordStatus.Cancelled, fromDb!.Status);
         Assert.Equal("LANE_KEEP", fromDb.WorkerLane);
-        Assert.Equal(JobMasterPriority.Critical, fromDb.Priority);
+        Assert.Equal(JobRecordPriority.Critical, fromDb.Priority);
         Assert.Equal(TimeSpan.FromSeconds(77), fromDb.Timeout);
         Assert.Equal(5, fromDb.MaxNumberOfRetries);
         Assert.Equal(2, fromDb.NumberOfFailures);
@@ -1098,10 +1100,10 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defBulkExclude-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var onMaster  = NewJob(def, JobMasterJobStatus.OnMaster,   now.AddMinutes(1));
-        var succeeded = NewJob(def, JobMasterJobStatus.Succeeded,  now.AddMinutes(2));
-        var failed    = NewJob(def, JobMasterJobStatus.Failed,     now.AddMinutes(3));
-        var cancelled = NewJob(def, JobMasterJobStatus.Cancelled,  now.AddMinutes(4));
+        var onMaster  = NewJob(def, JobStatus.OnMaster,   now.AddMinutes(1));
+        var succeeded = NewJob(def, JobStatus.Succeeded,  now.AddMinutes(2));
+        var failed    = NewJob(def, JobStatus.Failed,     now.AddMinutes(3));
+        var cancelled = NewJob(def, JobStatus.Cancelled,  now.AddMinutes(4));
 
         await Fixture.MasterJobs.AddAsync(onMaster);
         await Fixture.MasterJobs.AddAsync(succeeded);
@@ -1109,14 +1111,14 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         await Fixture.MasterJobs.AddAsync(cancelled);
 
         // Cancel excludes all final statuses (Succeeded, Failed, Cancelled)
-        var request = BulkJobUpdateRequest.Cancel(new[] { onMaster.Id, succeeded.Id, failed.Id, cancelled.Id });
+        var request = BulkJobUpdateRequests.Cancel(new[] { onMaster.Id, succeeded.Id, failed.Id, cancelled.Id });
         await SettleAsync();
         await Fixture.MasterJobs.BulkUpdateAsync(request);
 
-        Assert.Equal(JobMasterJobStatus.Cancelled,  (await Fixture.MasterJobs.GetAsync(onMaster.Id))!.Status);
-        Assert.Equal(JobMasterJobStatus.Succeeded,  (await Fixture.MasterJobs.GetAsync(succeeded.Id))!.Status);
-        Assert.Equal(JobMasterJobStatus.Failed,     (await Fixture.MasterJobs.GetAsync(failed.Id))!.Status);
-        Assert.Equal(JobMasterJobStatus.Cancelled,  (await Fixture.MasterJobs.GetAsync(cancelled.Id))!.Status);
+        Assert.Equal(JobRecordStatus.Cancelled,  (await Fixture.MasterJobs.GetAsync(onMaster.Id))!.Status);
+        Assert.Equal(JobRecordStatus.Succeeded,  (await Fixture.MasterJobs.GetAsync(succeeded.Id))!.Status);
+        Assert.Equal(JobRecordStatus.Failed,     (await Fixture.MasterJobs.GetAsync(failed.Id))!.Status);
+        Assert.Equal(JobRecordStatus.Cancelled,  (await Fixture.MasterJobs.GetAsync(cancelled.Id))!.Status);
     }
 
     [Fact]
@@ -1124,13 +1126,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     {
         var def = "defBulkVersion-" + JobMasterRandomUtil.NewGuid4();
 
-        var job = NewJob(def, JobMasterJobStatus.OnMaster);
+        var job = NewJob(def, JobStatus.OnMaster);
         await Fixture.MasterJobs.AddAsync(job);
         var versionBefore = (await Fixture.MasterJobs.GetAsync(job.Id))!.Version;
 
-        var request = BulkJobUpdateRequest.For(
-            new[] { job.Id },
-            BulkJobUpdateProperty.For(j => j.Status, JobMasterJobStatus.Cancelled));
+        var request = new BulkJobUpdateRequest(new[] { job.Id }, [new(JobRecordField.Status, JobStatus.Cancelled)]);
         await SettleAsync();
         await Fixture.MasterJobs.BulkUpdateAsync(request);
 
@@ -1146,34 +1146,34 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var now = DateTime.UtcNow;
 
         // j1 InBucket — should be moved to OnMaster and have fields cleared
-        var j1 = NewJob(def, JobMasterJobStatus.InBucket, now.AddMinutes(1));
+        var j1 = NewJob(def, JobStatus.InBucket, now.AddMinutes(1));
         j1.BucketId = "bucket-held";
-        j1.AgentConnectionId = Fixture.AgentConnectionId;
+        j1.SetAgentConnectionId(Fixture.AgentConnectionId);
         j1.AgentWorkerId = "worker-held";
         j1.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         j1.PartitionLockExpiresAt = now.AddMinutes(30);
         j1.ProcessDeadline = now.AddMinutes(10);
 
         // j2 OnMaster with a ProcessDeadline set — should NOT be touched (excluded by HeldOnMaster)
-        var j2 = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(2));
+        var j2 = NewJob(def, JobStatus.OnMaster, now.AddMinutes(2));
         j2.ProcessDeadline = now.AddMinutes(20);
 
         // j3 Succeeded (final) — should NOT be revived
-        var j3 = NewJob(def, JobMasterJobStatus.Succeeded, now.AddMinutes(3));
+        var j3 = NewJob(def, JobStatus.Succeeded, now.AddMinutes(3));
 
         await Fixture.MasterJobs.AddAsync(j1);
         await Fixture.MasterJobs.AddAsync(j2);
         await Fixture.MasterJobs.AddAsync(j3);
         var j2VersionBefore = (await Fixture.MasterJobs.GetAsync(j2.Id))!.Version;
 
-        var request = BulkJobUpdateRequest.HeldOnMaster(new[] { j1.Id, j2.Id, j3.Id });
+        var request = BulkJobUpdateRequests.HeldOnMaster(new[] { j1.Id, j2.Id, j3.Id });
         await SettleAsync();
         await Fixture.MasterJobs.BulkUpdateAsync(request);
 
         var fromDb1 = await Fixture.MasterJobs.GetAsync(j1.Id);
         var fromDb2 = await Fixture.MasterJobs.GetAsync(j2.Id);
 
-        Assert.Equal(JobMasterJobStatus.OnMaster, fromDb1!.Status);
+        Assert.Equal(JobRecordStatus.OnMaster, fromDb1!.Status);
         Assert.Null(fromDb1.BucketId);
         Assert.Null(fromDb1.AgentConnectionId);
         Assert.Null(fromDb1.AgentWorkerId);
@@ -1185,11 +1185,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         Assert.Equal(j2VersionBefore, fromDb2!.Version);
         Assert.NotNull(fromDb2.ProcessDeadline);
 
-        Assert.Equal(JobMasterJobStatus.Succeeded, (await Fixture.MasterJobs.GetAsync(j3.Id))!.Status);
+        Assert.Equal(JobRecordStatus.Succeeded, (await Fixture.MasterJobs.GetAsync(j3.Id))!.Status);
     }
 
     // -----------------------------------------------------------------------
-    // BulkUpdate (IList<JobRawModel>) conformance tests
+    // BulkUpdate (IList<JobRecord>) conformance tests
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -1197,20 +1197,20 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     {
         var def = "defBulkModels-" + JobMasterRandomUtil.NewGuid4();
 
-        var j1 = NewJob(def, JobMasterJobStatus.OnMaster);
+        var j1 = NewJob(def, JobStatus.OnMaster);
         j1.Metadata = "{\"original\":\"meta\"}";
-        var j2 = NewJob(def, JobMasterJobStatus.OnMaster);
+        var j2 = NewJob(def, JobStatus.OnMaster);
         j2.Metadata = "{\"original\":\"meta2\"}";
 
         await Fixture.MasterJobs.AddAsync(j1);
         await Fixture.MasterJobs.AddAsync(j2);
 
-        j1.Status = JobMasterJobStatus.Succeeded;
+        j1.Status = JobRecordStatus.Succeeded;
         j1.WorkerLane = "LANE_UPD";
         j1.NumberOfFailures = 1;
         j1.Metadata = "{\"should\":\"not-persist\"}";
 
-        j2.Status = JobMasterJobStatus.Failed;
+        j2.Status = JobRecordStatus.Failed;
         j2.WorkerLane = "LANE_FAIL";
         j2.Metadata = "{\"should\":\"not-persist2\"}";
 
@@ -1224,11 +1224,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var fromDb1 = await Fixture.MasterJobs.GetAsync(j1.Id);
         var fromDb2 = await Fixture.MasterJobs.GetAsync(j2.Id);
 
-        Assert.Equal(JobMasterJobStatus.Succeeded, fromDb1!.Status);
+        Assert.Equal(JobRecordStatus.Succeeded, fromDb1!.Status);
         Assert.Equal("LANE_UPD", fromDb1.WorkerLane);
         Assert.Equal(1, fromDb1.NumberOfFailures);
 
-        Assert.Equal(JobMasterJobStatus.Failed, fromDb2!.Status);
+        Assert.Equal(JobRecordStatus.Failed, fromDb2!.Status);
         Assert.Equal("LANE_FAIL", fromDb2.WorkerLane);
 
         // Metadata is immutable through BulkUpdateAsync(models) — original must be preserved
@@ -1249,8 +1249,8 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var verBefore1 = (await Fixture.MasterJobs.GetAsync(j1.Id))!.Version;
         var verBefore2 = (await Fixture.MasterJobs.GetAsync(j2.Id))!.Version;
 
-        j1.Status = JobMasterJobStatus.Cancelled;
-        j2.Status = JobMasterJobStatus.Cancelled;
+        j1.Status = JobRecordStatus.Cancelled;
+        j2.Status = JobRecordStatus.Cancelled;
 
         var returned = await Fixture.MasterJobs.BulkUpdateAsync(new[] { j1, j2 });
 
@@ -1273,8 +1273,8 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var ghost = NewJob(def);
         ghost.Id = JobMasterRandomUtil.NewGuid4();
 
-        real.Status = JobMasterJobStatus.Cancelled;
-        ghost.Status = JobMasterJobStatus.Cancelled;
+        real.Status = JobRecordStatus.Cancelled;
+        ghost.Status = JobRecordStatus.Cancelled;
 
         var returned = await Fixture.MasterJobs.BulkUpdateAsync(new[] { real, ghost });
 
@@ -1287,8 +1287,8 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     {
         var def = "defBulkModelsVerMismatch-" + JobMasterRandomUtil.NewGuid4();
 
-        var matching = new List<JobRawModel> { NewJob(def), NewJob(def), NewJob(def) };
-        var mismatched = new List<JobRawModel> { NewJob(def), NewJob(def), NewJob(def) };
+        var matching = new List<JobRecord> { NewJob(def), NewJob(def), NewJob(def) };
+        var mismatched = new List<JobRecord> { NewJob(def), NewJob(def), NewJob(def) };
         foreach (var job in matching.Concat(mismatched))
         {
             await Fixture.MasterJobs.AddAsync(job);
@@ -1298,7 +1298,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         foreach (var job in matching.Concat(mismatched))
         {
-            job.Status = JobMasterJobStatus.Cancelled;
+            job.Status = JobRecordStatus.Cancelled;
         }
         // Simulate concurrently-modified rows: each carries a version that no longer matches the DB.
         foreach (var job in mismatched)
@@ -1314,13 +1314,13 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         foreach (var job in matching)
         {
             var fromDb = await Fixture.MasterJobs.GetAsync(job.Id);
-            Assert.Equal(JobMasterJobStatus.Cancelled, fromDb!.Status);
+            Assert.Equal(JobRecordStatus.Cancelled, fromDb!.Status);
         }
 
         foreach (var job in mismatched)
         {
             var fromDb = await Fixture.MasterJobs.GetAsync(job.Id);
-            Assert.Equal(JobMasterJobStatus.OnMaster, fromDb!.Status);
+            Assert.Equal(JobRecordStatus.OnMaster, fromDb!.Status);
             Assert.Equal(mismatchedOriginalVersions[job.Id], fromDb.Version);
         }
     }
@@ -1328,7 +1328,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     [Fact]
     public async Task BulkUpdate_Models_ShouldHandle_EmptyList()
     {
-        var returned = await Fixture.MasterJobs.BulkUpdateAsync(Array.Empty<JobRawModel>());
+        var returned = await Fixture.MasterJobs.BulkUpdateAsync(Array.Empty<JobRecord>());
         Assert.Empty(returned);
     }
 
@@ -1338,19 +1338,19 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
     private sealed record QueryDataset(
         string Def,
-        JobRawModel Unlocked,
-        JobRawModel ActiveLock,
-        JobRawModel ExpiredLock,
-        JobRawModel InBucketHigh,
-        JobRawModel ProcessingLow,
-        JobRawModel Succeeded,
-        JobRawModel Failed,
-        JobRawModel Cancelled,
-        JobRawModel CriticalA,
-        JobRawModel OnMasterB,
-        JobRawModel WithSource,
-        JobRawModel FarFuture,
-        JobRawModel WithDeadline,
+        JobRecord Unlocked,
+        JobRecord ActiveLock,
+        JobRecord ExpiredLock,
+        JobRecord InBucketHigh,
+        JobRecord ProcessingLow,
+        JobRecord Succeeded,
+        JobRecord Failed,
+        JobRecord Cancelled,
+        JobRecord CriticalA,
+        JobRecord OnMasterB,
+        JobRecord WithSource,
+        JobRecord FarFuture,
+        JobRecord WithDeadline,
         Guid SpecificSourceId);
 
     private async Task<QueryDataset> CreateQueryDatasetAsync()
@@ -1359,50 +1359,50 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var now = DateTime.UtcNow;
         var specificSourceId = JobMasterRandomUtil.NewGuid4();
 
-        var unlocked = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
+        var unlocked = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
 
-        var activeLock = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(2), "LANE_A");
+        var activeLock = NewJob(def, JobStatus.OnMaster, now.AddMinutes(2), "LANE_A");
         activeLock.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         activeLock.PartitionLockExpiresAt = now.AddMinutes(30);
 
-        var expiredLock = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(3), "LANE_A");
+        var expiredLock = NewJob(def, JobStatus.OnMaster, now.AddMinutes(3), "LANE_A");
         expiredLock.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         expiredLock.PartitionLockExpiresAt = now.AddMinutes(-10);
 
-        var inBucketHigh = NewJob(def, JobMasterJobStatus.InBucket, now.AddMinutes(1), "LANE_A");
-        inBucketHigh.Priority = JobMasterPriority.High;
+        var inBucketHigh = NewJob(def, JobStatus.InBucket, now.AddMinutes(1), "LANE_A");
+        inBucketHigh.Priority = JobRecordPriority.High;
         inBucketHigh.BucketId = "bucket-q1";
-        inBucketHigh.AgentConnectionId = Fixture.AgentConnectionId;
+        inBucketHigh.SetAgentConnectionId(Fixture.AgentConnectionId);
         inBucketHigh.AgentWorkerId = "worker-q1";
 
-        var processingLow = NewJob(def, JobMasterJobStatus.Processing, now.AddMinutes(1), "LANE_B");
-        processingLow.Priority = JobMasterPriority.Low;
+        var processingLow = NewJob(def, JobStatus.Processing, now.AddMinutes(1), "LANE_B");
+        processingLow.Priority = JobRecordPriority.Low;
         processingLow.BucketId = "bucket-q1";
-        processingLow.AgentConnectionId = Fixture.AgentConnectionId;
+        processingLow.SetAgentConnectionId(Fixture.AgentConnectionId);
         processingLow.AgentWorkerId = "worker-q1";
         processingLow.ProcessDeadline = now.AddMinutes(5);
 
-        var succeeded = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
+        var succeeded = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
         succeeded.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         succeeded.PartitionLockExpiresAt = now.AddMinutes(30);
         succeeded.MarkAsSucceeded();
 
-        var failed = NewJob(def, JobMasterJobStatus.Failed, now.AddMinutes(1), "LANE_A");
-        var cancelled = NewJob(def, JobMasterJobStatus.Cancelled, now.AddMinutes(1), "LANE_A");
+        var failed = NewJob(def, JobStatus.Failed, now.AddMinutes(1), "LANE_A");
+        var cancelled = NewJob(def, JobStatus.Cancelled, now.AddMinutes(1), "LANE_A");
 
-        var criticalA = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
-        criticalA.Priority = JobMasterPriority.Critical;
+        var criticalA = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
+        criticalA.Priority = JobRecordPriority.Critical;
 
-        var onMasterB = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1), "LANE_B");
+        var onMasterB = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1), "LANE_B");
 
-        var withSource = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
+        var withSource = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1), "LANE_A");
         withSource.SourceId = specificSourceId;
 
-        var farFuture = NewJob(def, JobMasterJobStatus.OnMaster, now.AddHours(2), "LANE_A");
+        var farFuture = NewJob(def, JobStatus.OnMaster, now.AddHours(2), "LANE_A");
 
-        var withDeadline = NewJob(def, JobMasterJobStatus.Processing, now.AddMinutes(1), "LANE_B");
+        var withDeadline = NewJob(def, JobStatus.Processing, now.AddMinutes(1), "LANE_B");
         withDeadline.BucketId = "bucket-q2";
-        withDeadline.AgentConnectionId = Fixture.AgentConnectionId;
+        withDeadline.SetAgentConnectionId(Fixture.AgentConnectionId);
         withDeadline.AgentWorkerId = "worker-q2";
         withDeadline.ProcessDeadline = now.AddMinutes(2);
 
@@ -1445,47 +1445,47 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
                 Array.Empty<Guid>()),
 
             "Status_OnMaster" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobRecordStatus.OnMaster, CountLimit = 100 },
                 new[] { d.Unlocked.Id, d.ActiveLock.Id, d.ExpiredLock.Id, d.CriticalA.Id, d.OnMasterB.Id },
                 new[] { d.InBucketHigh.Id, d.ProcessingLow.Id, d.Succeeded.Id, d.Failed.Id, d.Cancelled.Id }),
 
             "Status_InBucket" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobMasterJobStatus.InBucket, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobRecordStatus.InBucket, CountLimit = 100 },
                 new[] { d.InBucketHigh.Id },
                 new[] { d.Unlocked.Id, d.ProcessingLow.Id, d.Succeeded.Id }),
 
             "Status_Processing" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobMasterJobStatus.Processing, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobRecordStatus.Processing, CountLimit = 100 },
                 new[] { d.ProcessingLow.Id, d.WithDeadline.Id },
                 new[] { d.Unlocked.Id, d.InBucketHigh.Id, d.Succeeded.Id }),
 
             "Status_Succeeded" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobMasterJobStatus.Succeeded, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobRecordStatus.Succeeded, CountLimit = 100 },
                 new[] { d.Succeeded.Id },
                 new[] { d.Unlocked.Id, d.Failed.Id, d.Cancelled.Id }),
 
             "Status_Failed" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobMasterJobStatus.Failed, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobRecordStatus.Failed, CountLimit = 100 },
                 new[] { d.Failed.Id },
                 new[] { d.Unlocked.Id, d.Succeeded.Id, d.Cancelled.Id }),
 
             "Status_Cancelled" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobMasterJobStatus.Cancelled, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Status = JobRecordStatus.Cancelled, CountLimit = 100 },
                 new[] { d.Cancelled.Id },
                 new[] { d.Unlocked.Id, d.Succeeded.Id, d.Failed.Id }),
 
             "Priority_High" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Priority = JobMasterPriority.High, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Priority = JobRecordPriority.High, CountLimit = 100 },
                 new[] { d.InBucketHigh.Id },
                 new[] { d.Unlocked.Id, d.CriticalA.Id, d.ProcessingLow.Id }),
 
             "Priority_Critical" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Priority = JobMasterPriority.Critical, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Priority = JobRecordPriority.Critical, CountLimit = 100 },
                 new[] { d.CriticalA.Id },
                 new[] { d.Unlocked.Id, d.InBucketHigh.Id, d.ProcessingLow.Id }),
 
             "Priority_Low" => (
-                new JobQueryCriteria { JobDefinitionId = d.Def, Priority = JobMasterPriority.Low, CountLimit = 100 },
+                new JobQueryCriteria { JobDefinitionId = d.Def, Priority = JobRecordPriority.Low, CountLimit = 100 },
                 new[] { d.ProcessingLow.Id },
                 new[] { d.Unlocked.Id, d.InBucketHigh.Id, d.CriticalA.Id }),
 
@@ -1543,11 +1543,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defProbe-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var unlocked = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(1));
-        var activeLock = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(2));
+        var unlocked = NewJob(def, JobStatus.OnMaster, now.AddMinutes(1));
+        var activeLock = NewJob(def, JobStatus.OnMaster, now.AddMinutes(2));
         activeLock.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         activeLock.PartitionLockExpiresAt = now.AddMinutes(30);
-        var expiredLock = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(3));
+        var expiredLock = NewJob(def, JobStatus.OnMaster, now.AddMinutes(3));
         expiredLock.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         expiredLock.PartitionLockExpiresAt = now.AddMinutes(-10);
 
@@ -1555,7 +1555,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         await Fixture.MasterJobs.AddAsync(activeLock);
         await Fixture.MasterJobs.AddAsync(expiredLock);
 
-        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = 100 };
+        var criteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = 100 };
         await SettleAsync();
         var probe = await Fixture.MasterJobs.ProbeForAcquireAsync(criteria);
 
@@ -1572,8 +1572,8 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var def = "defProbeNullNpe-" + JobMasterRandomUtil.NewGuid4();
         var now = DateTime.UtcNow;
 
-        var withValue = NewJob(def, JobMasterJobStatus.OnMaster, now.AddMinutes(5));
-        var finalized = NewJob(def, JobMasterJobStatus.Succeeded, now.AddMinutes(1));
+        var withValue = NewJob(def, JobStatus.OnMaster, now.AddMinutes(5));
+        var finalized = NewJob(def, JobStatus.Succeeded, now.AddMinutes(1));
         Assert.Null(finalized.NextPlanExecutionAt);
 
         await Fixture.MasterJobs.AddAsync(withValue);
@@ -1602,14 +1602,14 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     {
         var def = "defBulkInsertNew-" + JobMasterRandomUtil.NewGuid4();
 
-        var j1 = NewJob(def, JobMasterJobStatus.Succeeded);
+        var j1 = NewJob(def, JobStatus.Succeeded);
         j1.Metadata = "{\"testIdentifier\":\"bulk-insert-j1\"}";
-        var j2 = NewJob(def, JobMasterJobStatus.Failed);
+        var j2 = NewJob(def, JobStatus.Failed);
         j2.Metadata = "{\"testIdentifier\":\"bulk-insert-j2\"}";
         // Receipt cancel inserts a not-yet-saved job already cancelled.
-        var j3 = NewJob(def, JobMasterJobStatus.Cancelled);
+        var j3 = NewJob(def, JobStatus.Cancelled);
 
-        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { j1, j2, j3 }, Array.Empty<JobExecution>());
+        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { j1, j2, j3 }, Array.Empty<JobExecutionRecord>());
 
         var fromDb1 = await Fixture.MasterJobs.GetAsync(j1.Id);
         var fromDb2 = await Fixture.MasterJobs.GetAsync(j2.Id);
@@ -1617,9 +1617,9 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         Assert.NotNull(fromDb1);
         Assert.NotNull(fromDb2);
-        Assert.Equal(JobMasterJobStatus.Succeeded, fromDb1!.Status);
-        Assert.Equal(JobMasterJobStatus.Failed, fromDb2!.Status);
-        Assert.Equal(JobMasterJobStatus.Cancelled, Assert.IsType<JobRawModel>(fromDb3).Status);
+        Assert.Equal(JobRecordStatus.Succeeded, fromDb1!.Status);
+        Assert.Equal(JobRecordStatus.Failed, fromDb2!.Status);
+        Assert.Equal(JobRecordStatus.Cancelled, Assert.IsType<JobRecord>(fromDb3).Status);
         Assert.False(string.IsNullOrEmpty(fromDb1.Version));
         Assert.False(string.IsNullOrEmpty(fromDb2.Version));
 
@@ -1652,7 +1652,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var guid2 = Guid.Parse("9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d");
         var dt2 = new DateTime(2025, 03, 10, 08, 15, 0, DateTimeKind.Utc);
 
-        var j1 = NewJob(def, JobMasterJobStatus.Succeeded);
+        var j1 = NewJob(def, JobStatus.Succeeded);
         j1.Metadata = KeyValueBagUtil.Serialize(WritableMetadata.New()
             .SetStringValue("str", "j1-meta")
             .SetIntValue("int", 1)
@@ -1672,7 +1672,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
             .SetDateTimeValue("mdt", dt1)
             .SetGuidValue("mguid", guid1));
 
-        var j2 = NewJob(def, JobMasterJobStatus.Failed);
+        var j2 = NewJob(def, JobStatus.Failed);
         j2.Metadata = KeyValueBagUtil.Serialize(WritableMetadata.New()
             .SetStringValue("str", "j2-meta")
             .SetIntValue("int", 2)
@@ -1692,7 +1692,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
             .SetDateTimeValue("mdt", dt2)
             .SetGuidValue("mguid", guid2));
 
-        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { j1, j2 }, Array.Empty<JobExecution>());
+        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { j1, j2 }, Array.Empty<JobExecutionRecord>());
 
         var fromDb1 = await Fixture.MasterJobs.GetAsync(j1.Id);
         var fromDb2 = await Fixture.MasterJobs.GetAsync(j2.Id);
@@ -1745,7 +1745,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     {
         var def = "defBulkInsertExisting-" + JobMasterRandomUtil.NewGuid4();
 
-        var existing = NewJob(def, JobMasterJobStatus.Succeeded);
+        var existing = NewJob(def, JobStatus.Succeeded);
         await Fixture.MasterJobs.AddAsync(existing);
         var originalVersion = (await Fixture.MasterJobs.GetAsync(existing.Id))!.Version;
 
@@ -1756,9 +1756,9 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         conflicting.WorkerLane = "SHOULD_NOT_PERSIST";
         conflicting.Metadata = "{\"should\":\"not-persist\"}";
 
-        var brandNew = NewJob(def, JobMasterJobStatus.Cancelled);
+        var brandNew = NewJob(def, JobStatus.Cancelled);
 
-        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { conflicting, brandNew }, Array.Empty<JobExecution>());
+        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { conflicting, brandNew }, Array.Empty<JobExecutionRecord>());
 
         var fromDbExisting = await Fixture.MasterJobs.GetAsync(existing.Id);
         Assert.NotNull(fromDbExisting);
@@ -1770,14 +1770,14 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
         var fromDbNew = await Fixture.MasterJobs.GetAsync(brandNew.Id);
         Assert.NotNull(fromDbNew);
-        Assert.Equal(JobMasterJobStatus.Cancelled, fromDbNew!.Status);
+        Assert.Equal(JobRecordStatus.Cancelled, fromDbNew!.Status);
     }
 
     [Fact]
     public async Task BulkInsertIfNotExists_EmptyList_ShouldNoOp()
     {
         // Should not throw and should not touch anything else in the same cluster.
-        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(Array.Empty<JobRawModel>(), Array.Empty<JobExecution>());
+        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(Array.Empty<JobRecord>(), Array.Empty<JobExecutionRecord>());
     }
 
     [Fact]
@@ -1786,18 +1786,18 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         // ConfirmOnMaster path: non-final (held on master) rows, and the return value must tell which were inserted.
         var def = "defBulkInsertOnMaster-" + JobMasterRandomUtil.NewGuid4();
 
-        var existing = NewJob(def, JobMasterJobStatus.OnMaster);
+        var existing = NewJob(def, JobStatus.OnMaster);
         await Fixture.MasterJobs.AddAsync(existing);
 
-        var new1 = NewJob(def, JobMasterJobStatus.OnMaster);
-        var new2 = NewJob(def, JobMasterJobStatus.OnMaster);
+        var new1 = NewJob(def, JobStatus.OnMaster);
+        var new2 = NewJob(def, JobStatus.OnMaster);
 
         var inserted = await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(
-            new[] { Clone(existing), new1, new2 }, Array.Empty<JobExecution>());
+            new[] { Clone(existing), new1, new2 }, Array.Empty<JobExecutionRecord>());
 
         Assert.Equal(new[] { new1.Id, new2.Id }.OrderBy(x => x), inserted.OrderBy(x => x));
-        Assert.Equal(JobMasterJobStatus.OnMaster, (await Fixture.MasterJobs.GetAsync(new1.Id))!.Status);
-        Assert.Equal(JobMasterJobStatus.OnMaster, (await Fixture.MasterJobs.GetAsync(new2.Id))!.Status);
+        Assert.Equal(JobRecordStatus.OnMaster, (await Fixture.MasterJobs.GetAsync(new1.Id))!.Status);
+        Assert.Equal(JobRecordStatus.OnMaster, (await Fixture.MasterJobs.GetAsync(new2.Id))!.Status);
     }
 
     [Fact]
@@ -1805,12 +1805,12 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     {
         // The save path dispatches the models it just inserted; the engine's version-checked update must match them.
         var def = "defBulkInsertThenUpdate-" + JobMasterRandomUtil.NewGuid4();
-        var job1 = NewJob(def, JobMasterJobStatus.OnMaster);
-        var job2 = NewJob(def, JobMasterJobStatus.OnMaster);
+        var job1 = NewJob(def, JobStatus.OnMaster);
+        var job2 = NewJob(def, JobStatus.OnMaster);
 
-        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { job1, job2 }, Array.Empty<JobExecution>());
+        await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { job1, job2 }, Array.Empty<JobExecutionRecord>());
 
-        var updated = await Fixture.MasterJobs.BulkUpdateAsync(new List<JobRawModel> { job1, job2 });
+        var updated = await Fixture.MasterJobs.BulkUpdateAsync(new List<JobRecord> { job1, job2 });
 
         Assert.Equal(new[] { job1.Id, job2.Id }.OrderBy(x => x), updated.Select(x => x.Id).OrderBy(x => x));
     }
@@ -1830,7 +1830,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
 
             var results = await Task.WhenAll(Enumerable.Range(0, writers).Select(_ => Task.Run(() =>
                 Fixture.MasterJobs.BulkInsertIfNotExistsAsync(
-                    jobs.Select(j => Clone(j)).OrderBy(_ => Guid.NewGuid()).ToList(), Array.Empty<JobExecution>()))));
+                    jobs.Select(j => Clone(j)).OrderBy(_ => Guid.NewGuid()).ToList(), Array.Empty<JobExecutionRecord>()))));
 
             var reportedInserted = results.SelectMany(r => r).ToList();
             var ids = jobs.Select(j => j.Id).ToList();
@@ -1839,9 +1839,9 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         }
     }
 
-    private JobRawModel NewJobWithMetadata(string def)
+    private JobRecord NewJobWithMetadata(string def)
     {
-        var job = NewJob(def, JobMasterJobStatus.OnMaster);
+        var job = NewJob(def, JobStatus.OnMaster);
         job.Metadata = "{\"race\":\"yes\"}";
         return job;
     }
@@ -1850,8 +1850,8 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     public async Task QueryExistingIds_ShouldReturnOnlyIdsOnMaster()
     {
         var def = "defQueryExistingIds-" + JobMasterRandomUtil.NewGuid4();
-        var j1 = NewJob(def, JobMasterJobStatus.OnMaster);
-        var j2 = NewJob(def, JobMasterJobStatus.Succeeded);
+        var j1 = NewJob(def, JobStatus.OnMaster);
+        var j2 = NewJob(def, JobStatus.Succeeded);
         await Fixture.MasterJobs.AddAsync(j1);
         await Fixture.MasterJobs.AddAsync(j2);
         var missing = JobMasterRandomUtil.NewGuid4();
@@ -1866,11 +1866,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     {
         // Same database and tables, another cluster: its rows must not count as existing here.
         var def = "defQueryExistingIdsOther-" + JobMasterRandomUtil.NewGuid4();
-        var mine = NewJob(def, JobMasterJobStatus.OnMaster);
+        var mine = NewJob(def, JobStatus.OnMaster);
         await Fixture.MasterJobs.AddAsync(mine);
 
-        var otherClusterId = Fixture.OtherClusterMasterJobs.ClusterConnConfig.ClusterId;
-        var others = Clone(NewJob(def, JobMasterJobStatus.OnMaster), otherClusterId);
+        var otherClusterId = ((JobMaster.Engine.Abstractions.Ioc.Markups.IJobMasterClusterAwareComponent)Fixture.OtherClusterMasterJobs).ClusterConnConfig.ClusterId;
+        var others = Clone(NewJob(def, JobStatus.OnMaster), otherClusterId);
         await Fixture.OtherClusterMasterJobs.AddAsync(others);
         Assert.NotNull(await Fixture.OtherClusterMasterJobs.GetAsync(others.Id));
 
@@ -1891,29 +1891,31 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     public async Task BulkInsertIfNotExists_ShouldCopy_JobExecutions_ForNewlyInsertedJobs()
     {
         var def = "defBulkInsertExec-" + JobMasterRandomUtil.NewGuid4();
-        var job = NewJob(def, JobMasterJobStatus.Succeeded);
+        var job = NewJob(def, JobStatus.Succeeded);
         var now = DateTime.UtcNow;
 
-        var execution1 = new JobExecution(Fixture.ClusterId)
+        var execution1 = new JobExecutionRecord
         {
+            ClusterId = Fixture.ClusterId,
             Id = JobMasterRandomUtil.NewGuid4(),
             JobId = job.Id,
             StartedAt = now.AddMinutes(-2),
             FinalizedAt = now.AddMinutes(-1),
-            AgentConnectionId = Fixture.AgentConnectionId,
+            AgentConnectionId = Fixture.AgentConnectionId.IdValue,
             AgentWorkerId = "worker-1",
             BucketId = "bucket-1",
             OutcomeMessage = "attempt 1 failed",
-            Outcome = JobExecutionOutcomeStatus.Failed,
+            Outcome = JobExecutionOutcome.Failed,
         };
-        var execution2 = new JobExecution(Fixture.ClusterId)
+        var execution2 = new JobExecutionRecord
         {
+            ClusterId = Fixture.ClusterId,
             Id = JobMasterRandomUtil.NewGuid4(),
             JobId = job.Id,
             StartedAt = now.AddSeconds(-30),
             FinalizedAt = now,
             OutcomeMessage = "Job execution completed successfully.",
-            Outcome = JobExecutionOutcomeStatus.Succeeded,
+            Outcome = JobExecutionOutcome.Succeeded,
         };
 
         await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(new[] { job }, new[] { execution1, execution2 });
@@ -1936,18 +1938,19 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     public async Task BulkInsertIfNotExists_ShouldNotDuplicate_JobExecutions_ForExistingJobs()
     {
         var def = "defBulkInsertExecExisting-" + JobMasterRandomUtil.NewGuid4();
-        var job = NewJob(def, JobMasterJobStatus.Succeeded);
+        var job = NewJob(def, JobStatus.Succeeded);
 
         // Job already exists on this cluster, with no executions.
         await Fixture.MasterJobs.AddAsync(job);
 
-        var fabricatedExecution = new JobExecution(Fixture.ClusterId)
+        var fabricatedExecution = new JobExecutionRecord
         {
+            ClusterId = Fixture.ClusterId,
             Id = JobMasterRandomUtil.NewGuid4(),
             JobId = job.Id,
             StartedAt = DateTime.UtcNow,
             FinalizedAt = DateTime.UtcNow,
-            Outcome = JobExecutionOutcomeStatus.Succeeded,
+            Outcome = JobExecutionOutcome.Succeeded,
         };
 
         // Same job id, already exists -- BulkInsertIfNotExistsAsync must skip it, and skip its execution too.
@@ -1962,13 +1965,13 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
     public async Task QueryJobExecutionsForJobsAsync_ShouldReturnExecutions_AcrossMultipleJobs()
     {
         var def = "defQueryExecMulti-" + JobMasterRandomUtil.NewGuid4();
-        var job1 = NewJob(def, JobMasterJobStatus.Succeeded);
-        var job2 = NewJob(def, JobMasterJobStatus.Failed);
-        var unrelatedJob = NewJob(def, JobMasterJobStatus.Succeeded);
+        var job1 = NewJob(def, JobStatus.Succeeded);
+        var job2 = NewJob(def, JobStatus.Failed);
+        var unrelatedJob = NewJob(def, JobStatus.Succeeded);
 
-        var exec1 = new JobExecution(Fixture.ClusterId) { Id = JobMasterRandomUtil.NewGuid4(), JobId = job1.Id, Outcome = JobExecutionOutcomeStatus.Succeeded };
-        var exec2 = new JobExecution(Fixture.ClusterId) { Id = JobMasterRandomUtil.NewGuid4(), JobId = job2.Id, Outcome = JobExecutionOutcomeStatus.Failed };
-        var execUnrelated = new JobExecution(Fixture.ClusterId) { Id = JobMasterRandomUtil.NewGuid4(), JobId = unrelatedJob.Id, Outcome = JobExecutionOutcomeStatus.Succeeded };
+        var exec1 = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = job1.Id, Outcome = JobExecutionOutcome.Succeeded };
+        var exec2 = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = job2.Id, Outcome = JobExecutionOutcome.Failed };
+        var execUnrelated = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = unrelatedJob.Id, Outcome = JobExecutionOutcome.Succeeded };
 
         await Fixture.MasterJobs.AddJobExecutionAsync(exec1);
         await Fixture.MasterJobs.AddJobExecutionAsync(exec2);
@@ -1983,9 +1986,9 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         Assert.DoesNotContain(results, e => e.Id == execUnrelated.Id);
     }
 
-    private static JobRawModel Clone(JobRawModel job, string? clusterId = null)
+    private static JobRecord Clone(JobRecord job, string? clusterId = null)
     {
-        return new JobRawModel(clusterId ?? job.ClusterId)
+        return new JobRecord(clusterId ?? job.ClusterId)
         {
             Id = job.Id,
             JobDefinitionId = job.JobDefinitionId,
@@ -2072,18 +2075,18 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         const int poolMultiplier = 10;
         var poolSize = jobCount * poolMultiplier;
 
-        var jobs = new List<JobRawModel>(poolSize);
+        var jobs = new List<JobRecord>(poolSize);
         for (var i = 0; i < poolSize; i++)
         {
-            jobs.Add(new JobRawModel(Fixture.ClusterId)
+            jobs.Add(new JobRecord(Fixture.ClusterId)
             {
                 Id = JobMasterRandomUtil.NewGuid4(),
                 JobDefinitionId = def,
-                TriggerSourceType = JobMasterTriggerSourceType.Once,
-                Priority = JobMasterPriority.Medium,
+                TriggerSourceType = JobRecordTriggerSourceType.Once,
+                Priority = JobRecordPriority.Medium,
                 ScheduledAt = now,
                 NextPlanExecutionAt = now.AddTicks(i), // stable, distinct ordering
-                Status = JobMasterJobStatus.OnMaster,
+                Status = JobRecordStatus.OnMaster,
                 Timeout = TimeSpan.FromSeconds(10),
                 MaxNumberOfRetries = 0,
                 MsgData = "{}",
@@ -2110,10 +2113,10 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         await Parallel.ForEachAsync(
             jobs.Partition(seedPartitionSize),
             new ParallelOptions { MaxDegreeOfParallelism = seedMaxDegreeOfParallelism },
-            async (partition, _) => await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(partition.ToList(), Array.Empty<JobExecution>()));
+            async (partition, _) => await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(partition.ToList(), Array.Empty<JobExecutionRecord>()));
 
-        var probeCriteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = poolSize };
-        var acquireCriteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = jobCount };
+        var probeCriteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = poolSize };
+        var acquireCriteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = jobCount };
 
         // Poll for the FULL pool (not just jobCount) via ProbeForAcquireAsync (read-only, same
         // isLocked:false WHERE-building and index selection as AcquireAndFetchAsync's own candidate
@@ -2153,18 +2156,18 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         const int sampleIterations = 5;
         var now = DateTime.UtcNow;
 
-        var jobs = new List<JobRawModel>(totalRecords);
+        var jobs = new List<JobRecord>(totalRecords);
         for (var i = 0; i < totalRecords; i++)
         {
-            jobs.Add(new JobRawModel(Fixture.ClusterId)
+            jobs.Add(new JobRecord(Fixture.ClusterId)
             {
                 Id = JobMasterRandomUtil.NewGuid4(),
                 JobDefinitionId = def,
-                TriggerSourceType = JobMasterTriggerSourceType.Once,
-                Priority = JobMasterPriority.Medium,
+                TriggerSourceType = JobRecordTriggerSourceType.Once,
+                Priority = JobRecordPriority.Medium,
                 ScheduledAt = now,
                 NextPlanExecutionAt = now.AddTicks(i),
-                Status = JobMasterJobStatus.OnMaster,
+                Status = JobRecordStatus.OnMaster,
                 Timeout = TimeSpan.FromSeconds(10),
                 MaxNumberOfRetries = 0,
                 MsgData = "{}",
@@ -2180,11 +2183,11 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         await Parallel.ForEachAsync(
             jobs.Partition(partitionSize),
             new ParallelOptions { MaxDegreeOfParallelism = 10 },
-            async (partition, _) => await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(partition.ToList(), Array.Empty<JobExecution>()));
+            async (partition, _) => await Fixture.MasterJobs.BulkInsertIfNotExistsAsync(partition.ToList(), Array.Empty<JobExecutionRecord>()));
         insertSw.Stop();
         Output.WriteLine($"BulkInsertIfNotExistsAsync: {totalRecords} jobs via {totalRecords / partitionSize} partitions of {partitionSize}, {insertSw.Elapsed.TotalMilliseconds:F1}ms total");
 
-        var poolCriteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobMasterJobStatus.OnMaster, CountLimit = totalRecords };
+        var poolCriteria = new JobQueryCriteria { JobDefinitionId = def, Status = JobRecordStatus.OnMaster, CountLimit = totalRecords };
         var deadline = DateTime.UtcNow.AddSeconds(120);
         while ((await Fixture.MasterJobs.ProbeForAcquireAsync(poolCriteria)).Count < totalRecords)
         {
@@ -2204,7 +2207,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var workingSet = await Fixture.MasterJobs.QueryAsync(new JobQueryCriteria
         {
             JobDefinitionId = def,
-            Status = JobMasterJobStatus.OnMaster,
+            Status = JobRecordStatus.OnMaster,
             CountLimit = workingSetSize,
         });
         Assert.Equal(workingSetSize, workingSet.Count);
@@ -2215,7 +2218,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         for (var i = 0; i < sampleIterations; i++)
         {
             var idsPartition = workingSet.Skip(i * partitionSize).Take(partitionSize).Select(j => j.Id).ToList();
-            var request = BulkJobUpdateRequest.For(idsPartition, BulkJobUpdateProperty.For(j => j.Priority, JobMasterPriority.High));
+            var request = new BulkJobUpdateRequest(idsPartition, [new(JobRecordField.Priority, JobPriority.High)]);
 
             var sw = Stopwatch.StartNew();
             await Fixture.MasterJobs.BulkUpdateAsync(request);

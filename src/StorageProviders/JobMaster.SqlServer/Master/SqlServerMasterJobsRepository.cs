@@ -7,7 +7,6 @@ using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Logs;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
@@ -17,6 +16,7 @@ using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Master;
 using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Scripts;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.SqlServer.Master;
 
@@ -45,9 +45,9 @@ internal class SqlServerMasterJobsRepository : SqlMasterJobsRepository
     // Every call shuffles row order and adds a small jitter delay afterward (on every call, not
     // as a retry/fallback) to desynchronize concurrent buckets' lock-acquisition order and
     // request timing under burst load.
-    public override async Task<IList<JobRawModel>> BulkUpdateAsync(IList<JobRawModel> jobs)
+    public override async Task<IList<JobRecord>> BulkUpdateAsync(IList<JobRecord> jobs)
     {
-        if (jobs.Count == 0) return Array.Empty<JobRawModel>();
+        if (jobs.Count == 0) return Array.Empty<JobRecord>();
 
         var shuffled = jobs.ToList();
         JobMasterRandomUtil.Shuffle(shuffled);
@@ -57,7 +57,7 @@ internal class SqlServerMasterJobsRepository : SqlMasterJobsRepository
         return result;
     }
 
-    // Same reasoning as the BulkUpdateAsync(IList<JobRawModel>) override above: shuffle JobIds order
+    // Same reasoning as the BulkUpdateAsync(IList<JobRecord>) override above: shuffle JobIds order
     // and add a small jitter delay afterward, on every call, to desynchronize concurrent buckets'
     // lock-acquisition order and request timing under burst load. This overload's UPDATE ... WHERE
     // Id IN (...) touches the same shared, GUID v7-keyed job table as the other overload.
@@ -77,7 +77,7 @@ internal class SqlServerMasterJobsRepository : SqlMasterJobsRepository
     private static Task JitterDelayAsync() => Task.Delay(JobMasterRandomUtil.GetInt(10, 26));
 
     // Pure "attempt this batch" unit, no exception handling -- reusable at any fallback granularity.
-    private async Task<IList<JobRawModel>> InternalBulkUpdateAsync(IList<JobRawModel> jobs)
+    private async Task<IList<JobRecord>> InternalBulkUpdateAsync(IList<JobRecord> jobs)
     {
         var newVersions = jobs.ToDictionary(j => j.Id, _ => JobMasterRandomUtil.NewGuid4().ToString("N").ToLowerInvariant());
 
