@@ -1,7 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
 using JobMaster.Configuration;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Ioc.Selectors;
 using JobMaster.Sdk;
 
 namespace JobMaster.RavenDB;
@@ -45,11 +43,12 @@ public static class ConfigExtensions
         TimeSpan? pooledConnectionIdleTimeout = null)
         where T : IBaseClusterConfigSelector<IClusterConfigSelector>
     {
-        clusterConfigSelector.ClusterConnString(connectionString);
-        clusterConfigSelector.ClusterRepoType(RavenDbRepositoryConstants.RepositoryTypeId);
+        var target = ProviderConfiguration.From(clusterConfigSelector);
+        target.SetConnectionString(connectionString);
+        target.SetRepoType(RavenDbRepositoryConstants.RepoType);
 
         AppendConnectionOptions(
-            (key, value) => clusterConfigSelector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, key, value),
+            (key, value) => target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, key, value),
             certificate,
             collectionPrefix,
             requestTimeout,
@@ -58,12 +57,12 @@ public static class ConfigExtensions
 
         if (enableDocumentExpiration)
         {
-            clusterConfigSelector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.EnableDocumentExpirationKey, true);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.EnableDocumentExpirationKey, true);
         }
 
         if (documentExpirationFrequency.HasValue)
         {
-            clusterConfigSelector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.DocumentExpirationFrequencyKey, (long)documentExpirationFrequency.Value.TotalSeconds);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.DocumentExpirationFrequencyKey, (long)documentExpirationFrequency.Value.TotalSeconds);
         }
 
         return clusterConfigSelector;
@@ -84,11 +83,12 @@ public static class ConfigExtensions
         TimeSpan? pooledConnectionLifetime = null,
         TimeSpan? pooledConnectionIdleTimeout = null)
     {
-        standaloneConfigSelector.ClusterConnString(connectionString);
-        standaloneConfigSelector.ClusterRepoType(RavenDbRepositoryConstants.RepositoryTypeId);
+        var target = ProviderConfiguration.From(standaloneConfigSelector);
+        target.SetConnectionString(connectionString);
+        target.SetRepoType(RavenDbRepositoryConstants.RepoType);
 
         AppendConnectionOptions(
-            (key, value) => standaloneConfigSelector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, key, value),
+            (key, value) => target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, key, value),
             certificate,
             collectionPrefix,
             requestTimeout,
@@ -97,12 +97,12 @@ public static class ConfigExtensions
 
         if (enableDocumentExpiration)
         {
-            standaloneConfigSelector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.EnableDocumentExpirationKey, true);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.EnableDocumentExpirationKey, true);
         }
 
         if (documentExpirationFrequency.HasValue)
         {
-            standaloneConfigSelector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.DocumentExpirationFrequencyKey, (long)documentExpirationFrequency.Value.TotalSeconds);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.DocumentExpirationFrequencyKey, (long)documentExpirationFrequency.Value.TotalSeconds);
         }
 
         return standaloneConfigSelector;
@@ -123,11 +123,12 @@ public static class ConfigExtensions
         TimeSpan? pooledConnectionIdleTimeout = null)
         where T : IAgentConnectionProviderSelector
     {
-        agentConfigSelector.AgentConnString(connectionString);
-        agentConfigSelector.AgentRepoType(RavenDbRepositoryConstants.RepositoryTypeId);
+        var target = ProviderConfiguration.From(agentConfigSelector);
+        target.SetConnectionString(connectionString);
+        target.SetRepoType(RavenDbRepositoryConstants.RepoType);
 
         AppendConnectionOptions(
-            (key, value) => agentConfigSelector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, key, value),
+            (key, value) => target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, key, value),
             certificate,
             collectionPrefix,
             requestTimeout,
@@ -203,13 +204,13 @@ public static class ConfigExtensions
     }
 
     // Cluster-only: document expiration applies to the master database.
-    internal static bool IsDocumentExpirationEnabled(this JobMasterClusterConnectionConfig clusterConnectionConfig)
+    internal static bool IsDocumentExpirationEnabled(this IClusterConnectionConfig clusterConnectionConfig)
     {
         return clusterConnectionConfig.AdditionalConnConfig.TryGetValue<bool?>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.EnableDocumentExpirationKey)
                ?? false;
     }
 
-    internal static TimeSpan GetDocumentExpirationFrequency(this JobMasterClusterConnectionConfig clusterConnectionConfig)
+    internal static TimeSpan GetDocumentExpirationFrequency(this IClusterConnectionConfig clusterConnectionConfig)
     {
         var seconds = clusterConnectionConfig.AdditionalConnConfig.TryGetValue<long?>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.DocumentExpirationFrequencyKey);
         return seconds.HasValue ? TimeSpan.FromSeconds(seconds.Value) : RavenDbConfigKeys.DefaultDocumentExpirationFrequency;

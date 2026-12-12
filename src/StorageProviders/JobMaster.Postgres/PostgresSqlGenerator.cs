@@ -80,7 +80,7 @@ internal class PostgresSqlGenerator : SqlGenerator
 
     public override string GetDbBool(bool value) => value ? "true" : "false";
 
-    public override string RepositoryTypeId => PostgresRepositoryConstants.RepositoryTypeId;
+    public override string RepoType => PostgresRepositoryConstants.RepoType;
     protected override IDictionary<Type, string> TypeToSqlTypeMap => new Dictionary<Type, string>
     {
         { typeof(string), "varchar" },

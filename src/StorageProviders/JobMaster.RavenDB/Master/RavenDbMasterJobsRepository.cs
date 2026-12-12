@@ -1,21 +1,7 @@
+using JobMaster.Sdk.Utils;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using JobMaster.RavenDB.Connections;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.Agents;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils;
-using JobMaster.Engine.Utils.Extensions;
 using Raven.Client;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
@@ -43,18 +29,18 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
     };
 
     private readonly IDocumentStore store;
-    private readonly IJobMasterLogger logger;
+    private readonly IJobMasterLogWriter logger;
 
     public RavenDbMasterJobsRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IRavenDbDocumentStoreManager storeManager,
-        IJobMasterLogger logger) : base(clusterConnectionConfig)
+        IJobMasterLogWriter logger) : base(clusterConnectionConfig)
     {
         store = storeManager.GetOrCreateStore(clusterConnectionConfig.ConnectionString, clusterConnectionConfig.GetCertificate(), clusterConnectionConfig.GetRequestTimeout(), clusterConnectionConfig.GetPooledConnectionLifetime(), clusterConnectionConfig.GetPooledConnectionIdleTimeout());
         this.logger = logger;
     }
 
-    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepoType;
 
     private string CollectionName => RavenDbDocumentNaming.CollectionName(ClusterConnConfig, RavenDbCollectionNames.Job);
     private string ExecutionCollectionName => RavenDbDocumentNaming.CollectionName(ClusterConnConfig, RavenDbCollectionNames.JobExecution);
@@ -79,7 +65,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
             throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
         }
 
-        jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        jobRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     public async Task AddAsync(JobRecord jobRaw)
@@ -97,7 +83,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
             throw new StorageDuplicateException(jobRaw.Id, "Job", ex);
         }
 
-        jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        jobRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     // ==================== Update ====================
@@ -132,7 +118,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
             throw new StorageVersionConflictException(jobRaw.Id, "Job", jobRaw.Version);
         }
 
-        jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        jobRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     public async Task UpdateAsync(JobRecord jobRaw, JobExecutionRecord? addJobExecution = null)
@@ -164,7 +150,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
             throw new StorageVersionConflictException(jobRaw.Id, "Job", jobRaw.Version);
         }
 
-        jobRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        jobRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     // Metadata is immutable after insert (conformance-verified) -- Update/BulkUpdate(per-row) must never
@@ -366,7 +352,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
     {
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must not be empty", nameof(partitionLockId));
 
-        var lockNow = JobMasterConstants.NowUtcWithSkewTolerance();
+        var lockNow = JobMasterClock.NowUtcWithSkewTolerance();
         var lockExpiresAt = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
 
         // Step 1: Select candidates to acquire
@@ -574,7 +560,7 @@ update {{
 
         foreach (var (job, doc) in pendingUpdates)
         {
-            job.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+            job.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
         }
 
         return pendingUpdates.Select(x => x.Model).ToList();
@@ -660,7 +646,7 @@ update {{
         if (ids.Count == 0) return 0;
 
         var totalDeleted = 0;
-        var maxBatchSize = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatchSize = RavenDbRepositoryConstants.MaxBatchSize;
         for (var i = 0; i < ids.Count; i += maxBatchSize)
         {
             var batch = ids.Skip(i).Take(maxBatchSize).ToArray();
@@ -759,7 +745,7 @@ update {{
 
         foreach (var (job, doc) in pendingInserts)
         {
-            job.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+            job.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
         }
 
         return pendingInserts.Select(x => x.Model).ToList();
@@ -941,7 +927,7 @@ update {{
         if (isLocked == false)
         {
             where.Add("(e.PartitionLockId = null or e.PartitionLockExpiresAt < $lockNow)");
-            parameters["lockNow"] = JobMasterConstants.NowUtcWithSkewTolerance();
+            parameters["lockNow"] = JobMasterClock.NowUtcWithSkewTolerance();
         }
 
         return (string.Join(" and ", where), parameters);
@@ -1082,7 +1068,7 @@ update {{
             HostDisplayName = doc.HostDisplayName,
         };
 
-        model.SetVersion(version ?? string.Empty);
+        model.Version = version ?? string.Empty;
         return model;
     }
 

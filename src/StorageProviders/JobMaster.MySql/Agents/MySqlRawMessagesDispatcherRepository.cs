@@ -1,8 +1,6 @@
+using JobMaster.Sdk;
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.SqlBase.Agents;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
@@ -15,16 +13,16 @@ namespace JobMaster.MySql.Agents;
 internal class MySqlRawMessagesDispatcherRepository : SqlRawMessagesDispatcherRepositoryBase
 {
     public MySqlRawMessagesDispatcherRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IServiceProvider serviceProvider,
-        IJobMasterLogger logger) : base(
+        IJobMasterLogWriter logger) : base(
             clusterConnectionConfig,
-            serviceProvider.GetRequiredKeyedService<IDbConnectionManager>(MySqlRepositoryConstants.RepositoryTypeId),
+            serviceProvider.GetRequiredKeyedService<IDbConnectionManager>(MySqlRepositoryConstants.RepoType),
             logger)
     {
     }
 
-    public override string AgentRepoTypeId => MySqlRepositoryConstants.RepositoryTypeId;
+    public override string AgentRepoTypeId => MySqlRepositoryConstants.RepoType;
     
     protected override async Task<IList<RawMessageRecord>> DequeueMessagesAsyncCore(
         IDbConnection cnn, 

@@ -1,6 +1,4 @@
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Models;
 
 namespace JobMaster.SqlBase.Scripts;

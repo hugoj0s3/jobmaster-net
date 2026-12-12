@@ -1,8 +1,6 @@
+using JobMaster.Sdk;
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.SqlBase.Agents;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
@@ -14,16 +12,16 @@ namespace JobMaster.Postgres.Agents;
 internal class PostgresRawMessagesDispatcherRepository : SqlRawMessagesDispatcherRepositoryBase
 {
     public PostgresRawMessagesDispatcherRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IServiceProvider serviceProvider,
-        IJobMasterLogger logger) : base(
+        IJobMasterLogWriter logger) : base(
             clusterConnectionConfig,
-            serviceProvider.GetRequiredKeyedService<IDbConnectionManager>(PostgresRepositoryConstants.RepositoryTypeId),
+            serviceProvider.GetRequiredKeyedService<IDbConnectionManager>(PostgresRepositoryConstants.RepoType),
             logger)
     {
     }
 
-    public override string AgentRepoTypeId => PostgresRepositoryConstants.RepositoryTypeId;
+    public override string AgentRepoTypeId => PostgresRepositoryConstants.RepoType;
     
     protected override async Task<IList<RawMessageRecord>> DequeueMessagesAsyncCore(
         IDbConnection cnn, 

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Background.Cancellation;
 using System.Reflection;
 using FluentAssertions;
@@ -23,8 +24,8 @@ namespace JobMaster.UnitTests.Background.Runners;
 /// </summary>
 public class AssignJobsToBucketsRunnerTests
 {
-    private static ClusterConfigurationModel ActiveClusterConfig()
-        => new("test") { ClusterMode = ClusterMode.Active };
+    private static ClusterConfigurationRecord ActiveClusterConfig()
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test") { ClusterMode = ClusterMode.Active });
 
     private static JobRecord OnMasterJob()
         => new()
@@ -53,7 +54,7 @@ public class AssignJobsToBucketsRunnerTests
     public async Task OnTickAsync_WhenClusterModeIsNotActive_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        f.ClusterConfig.Config = new ClusterConfigurationModel("test") { ClusterMode = ClusterMode.Migrating };
+        f.ClusterConfig.Config = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test") { ClusterMode = ClusterMode.Migrating });
 
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);

@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -135,7 +138,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             var clusterDefinition = BootstrapBlueprintDefinitions.Clusters.Single(c =>
                 string.Equals(c.ClusterId, clusterCnnCfg.ClusterId, StringComparison.OrdinalIgnoreCase));
 
-            var modelToSave = masterConfigService.GetFresh() ?? new ClusterConfigurationModel(clusterCnnCfg.ClusterId);
+            var modelToSave = masterConfigService.GetFresh() ?? ClusterConfigurationMapper.Default(clusterCnnCfg.ClusterId);
             var isStandalone = clusterDefinition.IsStandalone ?? modelToSave.IsStandalone;
 
             var agentDefinitions = clusterDefinition.AgentConnections;
@@ -156,31 +159,29 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
                         $"Agent connection {agentDefinition.AgentConnectionName} fingerprint has changed, updating...");
                 }
 
-                await masterAgentConnectionService.SaveConnectionAsync(new AgentConnectionId(agentConfig.Id),
-                    agentConfig.RepositoryTypeId, fingerprint.AgentFingerprint, agentDefinition.ProtectConnectionChanges);
+                await masterAgentConnectionService.SaveConnectionAsync(agentConfig.Id,
+                    agentConfig.RepoType, fingerprint.AgentFingerprint, agentDefinition.ProtectConnectionChanges);
             }
 
             // An archived standalone cluster has no agent connection (ClusterConfigBuilder.Finish); the lookup below
             // would create it on demand.
-            if (isStandalone && (clusterDefinition.ClusterMode ?? modelToSave.ClusterMode) != ClusterMode.Archived)
+            if (isStandalone && (clusterDefinition.ClusterMode ?? modelToSave.ClusterMode.ToPublic()) != ClusterMode.Archived)
             {
                 var standaloneConfig = clusterCnnCfg.TryGetAgentConnectionConfig(JobMasterConstants.StandaloneAgentConnName);
                 if (standaloneConfig != null)
                 {
-                    var standaloneId = new AgentConnectionId(standaloneConfig.Id);
                     var fingerprintResolver = agentComponentFactory.GetFingerprintResolver(standaloneConfig.Id);
                     var fingerprint = await fingerprintResolver.GiveYourFingerprintAsync(clusterDefinition.ClusterId!, standaloneConfig.Id);
-                    await masterAgentConnectionService.SaveConnectionAsync(standaloneId, standaloneConfig.RepositoryTypeId, fingerprint, protectChanges: false);
+                    await masterAgentConnectionService.SaveConnectionAsync(standaloneConfig.Id, standaloneConfig.RepoType, fingerprint, protectChanges: false);
                 }
             }
 
             if (clusterDefinition.Workers.Any(w => w.Mode.IsFullOr(AgentWorkerMode.Coordinator)))
             {
                 var fallbackConfig = clusterCnnCfg.GetAgentConnectionConfig(JobMasterConstants.MasterFallbackAgentConnName);
-                var fallbackId = new AgentConnectionId(fallbackConfig.Id);
                 var fingerprintResolver = agentComponentFactory.GetFingerprintResolver(fallbackConfig.Id);
                 var fingerprint = await fingerprintResolver.GiveYourFingerprintAsync(clusterDefinition.ClusterId!, fallbackConfig.Id);
-                await masterAgentConnectionService.SaveConnectionAsync(fallbackId, fallbackConfig.RepositoryTypeId, fingerprint, protectChanges: false);
+                await masterAgentConnectionService.SaveConnectionAsync(fallbackConfig.Id, fallbackConfig.RepoType, fingerprint, protectChanges: false);
             }
 
             var workerDefinitions = clusterDefinition.Workers;
@@ -209,7 +210,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             modelToSave.TargetArchivedClusterId = clusterDefinition.TargetArchivedClusterId ?? modelToSave.TargetArchivedClusterId;
             // Never cleared, only replaced: an archived cluster moves late jobs/schedules there.
             modelToSave.TargetActiveClusterId = clusterDefinition.TargetActiveClusterId ?? modelToSave.TargetActiveClusterId;
-            modelToSave.ClusterMode = clusterDefinition.ClusterMode ?? modelToSave.ClusterMode;
+            modelToSave.ClusterMode = clusterDefinition.ClusterMode?.ToRecord() ?? modelToSave.ClusterMode;
             modelToSave.IsStandalone = isStandalone;
 
             if (clusterCnnCfg.MirrorLog == JsonlFileLogger.LogMirror)
@@ -221,7 +222,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             // Archived without a target holding unfinished data already failed in ValidateArchivedStorageAsync.
             masterConfigService.Save(modelToSave);
 
-            if (modelToSave.ClusterMode == ClusterMode.Archived && !string.IsNullOrEmpty(modelToSave.TargetActiveClusterId))
+            if (modelToSave.ClusterMode == ClusterConfigurationRecordMode.Archived && !string.IsNullOrEmpty(modelToSave.TargetActiveClusterId))
             {
                 // Every worker allowed on an Archived cluster acts as its Coordinator.
                 if (!workerDefinitions.Any())
@@ -375,15 +376,15 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             {
                 var agentConfig = clusterCnnCfg.GetAgentConnectionConfig(agentDefinition.AgentConnectionName);
                 var masterConnection = await masterAgentConnectionService.GetConnectionAsync(
-                    new AgentConnectionId(agentConfig.Id), useCache: false);
+                    agentConfig.Id, useCache: false);
 
                 var fingerprintResolver = agentComponentFactory.GetFingerprintResolver(agentConfig.Id);
                 var agentFingerprint = await fingerprintResolver.GiveYourFingerprintAsync(agentDefinition.ClusterId, agentConfig.Id);
 
-                if (!RepoTypeAndFingerprintUtil.IsValid(agentConfig.RepositoryTypeId, agentFingerprint))
+                if (!RepoTypeAndFingerprintUtil.IsValid(agentConfig.RepoType, agentFingerprint))
                 {
                     throw new InvalidOperationException(
-                        $"Agent connection '{agentDefinition.AgentConnectionName}' has an invalid repository type ('{agentConfig.RepositoryTypeId}') or fingerprint ('{agentFingerprint}').");
+                        $"Agent connection '{agentDefinition.AgentConnectionName}' has an invalid repository type ('{agentConfig.RepoType}') or fingerprint ('{agentFingerprint}').");
                 }
 
                 State.AgentFingerprints[agentConfig.Id] 
@@ -420,7 +421,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
             // Same resolution as the save that follows.
             var stored = GetFreshClusterConfig(componentFactory, masterConfigService);
-            var clusterMode = clusterDefinition.ClusterMode ?? stored?.ClusterMode;
+            var clusterMode = clusterDefinition.ClusterMode ?? stored?.ClusterMode.ToPublic();
             var targetActiveClusterId = clusterDefinition.TargetActiveClusterId ?? stored?.TargetActiveClusterId;
             if (clusterMode == ClusterMode.Archived && string.IsNullOrEmpty(targetActiveClusterId))
             {
@@ -817,7 +818,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
     /// same as a genuinely empty table instead of letting the provider-specific SQL exception abort
     /// startup before provisioning ever gets a chance to run.
     /// </summary>
-    private static ClusterConfigurationModel? GetFreshClusterConfig(
+    private static ClusterConfigurationRecord? GetFreshClusterConfig(
         IJobMasterClusterAwareComponentFactory componentFactory,
         IMasterClusterConfigurationService masterConfigService)
     {
@@ -890,7 +891,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
                 try
                 {
-                    masterRecurringService.UpsertStatic(config);
+                    masterRecurringService.UpsertStatic(StaticRecurringScheduleDefinitionMapper.ToRecord(config));
                     StaticRecurringDefinitionIdsKeeper.Add(clusterId, config.Id);
                 }
                 finally

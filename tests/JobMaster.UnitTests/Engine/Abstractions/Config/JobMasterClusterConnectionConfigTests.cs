@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
@@ -27,7 +28,7 @@ public class JobMasterClusterConnectionConfigTests
 
         fallbackConfig.Should().NotBeNull();
         fallbackConfig!.TransportConfig.ConnectionString.Should().Be(config.ConnectionString);
-        fallbackConfig.RepositoryTypeId.Should().Be(config.RepositoryTypeId);
+        fallbackConfig.RepoType.Should().Be(config.RepoType);
         fallbackConfig.Id.Should().Be($"{config.ClusterId}:{JobMasterConstants.MasterFallbackAgentConnName}");
     }
 

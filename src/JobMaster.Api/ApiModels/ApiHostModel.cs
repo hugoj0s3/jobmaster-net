@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 
 namespace JobMaster.Api.Models;
@@ -32,21 +33,21 @@ public class ApiHostModel
     /// <summary>Whether the host is currently alive (sending heartbeats).</summary>
     public bool IsAlive { get; set; }
 
-    internal static ApiHostModel FromDomain(HostModel host)
+    internal static ApiHostModel FromDomain(HostRecord host)
     {
         return new ApiHostModel
         {
-            Id = host.Id.IdValue,
-            HostDisplayName = host.Id.HostDisplayName,
+            Id = host.Id,
+            HostDisplayName = host.HostDisplayName,
             ProcessId = host.ProcessId,
             OsDescription = host.OsDescription,
             LastHeartbeat = host.LastHeartbeat,
             CreatedAt = host.CreatedAt,
-            StatisticsAt = host.StatisticsAt == default ? host.LastStats?.StatisticsAt : host.StatisticsAt,
-            CpuUsagePercent = host.CpuUsagePercent ?? host.LastStats?.CpuUsagePercent,
-            MemoryTotalBytes = host.MemoryTotalBytes ?? host.LastStats?.MemoryTotalBytes,
-            MemoryUsedBytes = host.MemoryUsedBytes ?? host.LastStats?.MemoryUsedBytes,
-            DiskAvailableBytes = host.DiskAvailableBytes ?? host.LastStats?.DiskAvailableBytes,
+            StatisticsAt = host.StatisticsAt == default ? null : host.StatisticsAt,
+            CpuUsagePercent = host.CpuUsagePercent,
+            MemoryTotalBytes = host.MemoryTotalBytes,
+            MemoryUsedBytes = host.MemoryUsedBytes,
+            DiskAvailableBytes = host.DiskAvailableBytes,
             ProcessorCount = host.ProcessorCount,
             IsAlive = host.IsAlive(),
         };

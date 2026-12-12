@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Sdk;
 
@@ -9,6 +10,8 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
 
     public JobMasterClusterConnectionConfig ClusterConnConfig { get; }
 
+    IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
+
     public KnownExceptionIdentifier(
         JobMasterClusterConnectionConfig clusterConnConfig,
         IEnumerable<IStorageExceptionClassifier> strategies)
@@ -19,7 +22,7 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
         // registration per repo type instead of throwing, since every registration for a given
         // repo type is the same stateless strategy implementation anyway.
         this.byRepoType = strategies
-            .GroupBy(s => s.RepositoryTypeId, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(s => s.RepoType, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     }
 

@@ -1,7 +1,5 @@
 using JobMaster.RavenDB.Connections;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk;
 using Raven.Client;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
@@ -17,13 +15,13 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
     private readonly IDocumentStore store;
 
     public RavenDbMasterLogsRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IRavenDbDocumentStoreManager storeManager) : base(clusterConnectionConfig)
     {
         store = storeManager.GetOrCreateStore(clusterConnectionConfig.ConnectionString, clusterConnectionConfig.GetCertificate(), clusterConnectionConfig.GetRequestTimeout(), clusterConnectionConfig.GetPooledConnectionLifetime(), clusterConnectionConfig.GetPooledConnectionIdleTimeout());
     }
 
-    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepoType;
 
     private string CollectionName => RavenDbDocumentNaming.CollectionName(ClusterConnConfig, RavenDbCollectionNames.Logs);
 
@@ -126,7 +124,7 @@ internal sealed class RavenDbMasterLogsRepository : JobMasterClusterAwareReposit
         if (ids.Count == 0) return 0;
 
         var totalDeleted = 0;
-        var maxBatchSize = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatchSize = RavenDbRepositoryConstants.MaxBatchSize;
         for (var i = 0; i < ids.Count; i += maxBatchSize)
         {
             var batch = ids.Skip(i).Take(maxBatchSize).ToArray();

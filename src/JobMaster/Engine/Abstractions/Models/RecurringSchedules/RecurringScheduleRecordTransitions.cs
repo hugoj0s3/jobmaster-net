@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -149,7 +150,7 @@ internal static class RecurringScheduleRecordTransitions
         return schedule.StaticDefinitionLastEnsured < afterAt;
     }
 
-    public static void UpdateStaticFromDefinition(this RecurringScheduleRecord schedule, StaticRecurringScheduleDefinition definition)
+    public static void UpdateStaticFromDefinition(this RecurringScheduleRecord schedule, StaticRecurringScheduleDefinitionRecord definition)
     {
         if (string.IsNullOrEmpty(schedule.StaticDefinitionId))
         {
@@ -166,16 +167,16 @@ internal static class RecurringScheduleRecordTransitions
             throw new ArgumentException("Invalid configId", nameof(definition));
         }
 
-        schedule.ExpressionTypeId = definition.CompiledExpr.ExpressionTypeId;
-        schedule.Expression = definition.CompiledExpr.Expression;
+        schedule.ExpressionTypeId = definition.ExpressionTypeId;
+        schedule.Expression = definition.Expression;
         schedule.JobDefinitionId = definition.JobDefinitionId;
         schedule.MaxNumberOfRetries = definition.MaxNumberOfRetries;
-        schedule.Priority = definition.Priority?.ToRecord();
+        schedule.Priority = definition.Priority;
         schedule.Timeout = definition.Timeout;
         schedule.StartAfter = definition.StartAfter;
         schedule.EndBefore = definition.EndBefore;
 
-        schedule.Metadata = KeyValueBagUtil.Serialize(definition.Metadata);
+        schedule.Metadata = definition.Metadata;
 
         schedule.Status = (schedule.EndBefore is null || schedule.EndBefore > DateTime.UtcNow)
             ? RecurringScheduleRecordStatus.Active

@@ -7,8 +7,13 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Ioc.Setup.Selectors;
 
-internal sealed class AgentConnectionProviderSelector : IAgentConnectionProviderSelector
+internal sealed class AgentConnectionProviderSelector : IAgentConnectionProviderSelector, IProviderConfigTarget
 {
+    void IProviderConfigTarget.SetRepoType(string repoType) => AgentRepoType(repoType);
+    void IProviderConfigTarget.SetConnectionString(string connectionString) => AgentConnString(connectionString);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
+        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+
     private readonly AgentProviderDefinition provider;
 
     public AgentConnectionProviderSelector(AgentProviderDefinition provider)
@@ -76,8 +81,13 @@ internal sealed class HybridAgentConnectionConfigSelector : IHybridAgentConnecti
     }
 }
 
-internal sealed class AgentConnectionConfigSelector : IAgentConnectionConfigSelector
+internal sealed class AgentConnectionConfigSelector : IAgentConnectionConfigSelector, IProviderConfigTarget
 {
+    void IProviderConfigTarget.SetRepoType(string repoType) => AgentRepoType(repoType);
+    void IProviderConfigTarget.SetConnectionString(string connectionString) => AgentConnString(connectionString);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
+        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+
     private readonly AgentConnectionDefinition def;
 
     public AgentConnectionConfigSelector(AgentConnectionDefinition def)

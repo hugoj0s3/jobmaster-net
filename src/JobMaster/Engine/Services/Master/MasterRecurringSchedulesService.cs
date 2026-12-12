@@ -1,3 +1,7 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Extensibility;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
@@ -9,7 +13,6 @@ using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils.Extensions;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Models;
 using JobMaster.Sdk;
@@ -45,7 +48,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
 
         jobMasterLockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
         operationThrottler = OperationThrottlerSettingsFactory.GetMasterThrottler(clusterConnConfig.ClusterId);
-        retryDeadlockPolicy = new RetryDeadlockPolicy(this.exceptionIdentifier, TimeSpan.FromMilliseconds(250), 3);
+        retryDeadlockPolicy = new RetryDeadlockPolicy(this.exceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
     }
 
     public async Task AddAsync(RecurringScheduleRecord scheduleRaw)
@@ -98,7 +101,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
             {
                 [BulkInsertStatus.Inserted] = new List<Guid>(),
                 [BulkInsertStatus.AlreadyInserted] = new List<Guid>(),
-                [BulkInsertStatus.Unknow] = new List<Guid>(),
+                [BulkInsertStatus.Unknown] = new List<Guid>(),
             };
         }
 
@@ -137,7 +140,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         }
     }
 
-    public void UpsertStatic(StaticRecurringScheduleDefinition definition)
+    public void UpsertStatic(StaticRecurringScheduleDefinitionRecord definition)
     {
         operationThrottler.Exec(() =>
         {
@@ -148,8 +151,8 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
                     ClusterConnConfig.ClusterId,
                     definition.JobDefinitionId,
                     MessageData.Empty,
-                    definition.CompiledExpr,
-                    definition.Priority,
+                    RecurrenceExprCompilers.Compile(definition.ExpressionTypeId, definition.Expression),
+                    definition.Priority?.ToPublic(),
                     definition.Timeout,
                     definition.MaxNumberOfRetries,
                     Metadata.Empty,
@@ -261,7 +264,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         {
             [BulkInsertStatus.Inserted] = insertedIds.ToList(),
             [BulkInsertStatus.AlreadyInserted] = notInsertedIds.Where(id => existingIds.Contains(id)).ToList(),
-            [BulkInsertStatus.Unknow] = unknownIds,
+            [BulkInsertStatus.Unknown] = unknownIds,
         };
     }
 }

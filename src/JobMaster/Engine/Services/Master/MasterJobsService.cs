@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using System.Diagnostics;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
@@ -7,7 +9,6 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Sdk;
@@ -94,7 +95,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
             {
                 [BulkInsertStatus.Inserted] = new List<Guid>(),
                 [BulkInsertStatus.AlreadyInserted] = new List<Guid>(),
-                [BulkInsertStatus.Unknow] = new List<Guid>(),
+                [BulkInsertStatus.Unknown] = new List<Guid>(),
             };
         }
 
@@ -262,7 +263,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         {
             [BulkInsertStatus.Inserted] = insertedJobIds.ToList(),
             [BulkInsertStatus.AlreadyInserted] = notInsertedIds.Where(id => existingIds.Contains(id)).ToList(),
-            [BulkInsertStatus.Unknow] = unknownIds,
+            [BulkInsertStatus.Unknown] = unknownIds,
         };
     }
 

@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Reflection;
+using JobMaster.Sdk.Utils;
 using System.Reflection;
 
 namespace JobMaster.Engine.Reflection;
@@ -9,7 +11,7 @@ namespace JobMaster.Engine.Reflection;
 /// </summary>
 internal static class ProviderAssemblies
 {
-    // Kept in sync with each provider's RepositoryTypeId (ProviderAssembliesTests checks it).
+    // Kept in sync with each provider's RepoType (ProviderAssembliesTests checks it).
     internal static readonly IReadOnlyDictionary<string, string> AssemblyNameByRepositoryType = new Dictionary<string, string>
     {
         ["Postgres"] = "JobMaster.Postgres",
@@ -62,4 +64,8 @@ internal static class ProviderAssemblies
             ? $"Install the {assemblyName} package."
             : $"The built-in repository types are: {string.Join(", ", AssemblyNameByRepositoryType.Keys)}.";
     }
+
+    /// <summary>The hybrid repository type of two providers, each with its built-in casing.</summary>
+    public static string FormatHybridRepoType(string transportRepoType, string executionRepoType) =>
+        RepoTypeAndFingerprintUtil.FormatHybridRepoType(ToKnownRepositoryType(transportRepoType), ToKnownRepositoryType(executionRepoType));
 }

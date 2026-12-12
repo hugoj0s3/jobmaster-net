@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using System.Text;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
@@ -17,7 +18,7 @@ internal sealed class NatsJetStreamAgentRawFingerprintResolver : IAgentRawFinger
     private INatsJSContext? kvContext;
     private IProviderConnectionConfig? config;
     private const string KvSuffixStoreName = "agent_fingerprints";
-    public string AgentRepoTypeId => NatsJetStreamConstants.RepositoryTypeId;
+    public string AgentRepoTypeId => NatsJetStreamConstants.RepoType;
 
     public async ValueTask<string> GiveYourFingerprintAsync(string clusterId, string agentConnectionId)
     {

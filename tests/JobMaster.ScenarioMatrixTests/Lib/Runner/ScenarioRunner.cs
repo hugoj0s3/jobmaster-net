@@ -323,7 +323,7 @@ public sealed class ScenarioRunner : IAsyncDisposable
     /// <summary>
     /// Lazily starts and provisions only the shared database engine(s) this container's rendered
     /// cluster configs actually reference (master RepoType + every agent connection's
-    /// RepositoryType) — so a Postgres-only scenario never pays for spinning up MySql/SqlServer,
+    /// RepoType) — so a Postgres-only scenario never pays for spinning up MySql/SqlServer,
     /// and vice versa.
     /// </summary>
     private async Task EnsureDatabasesForContainerAsync(ContainerDefinition containerDef, CancellationToken ct)
@@ -344,14 +344,14 @@ public sealed class ScenarioRunner : IAsyncDisposable
             {
                 foreach (var agentConnection in agentConnections.EnumerateArray())
                 {
-                    TrackProvider(agentConnection, "RepositoryType", repoTypes, databaseNamesByRepoType);
+                    TrackProvider(agentConnection, "RepoType", repoTypes, databaseNamesByRepoType);
 
                     // A hybrid connection names its providers in "Transport" and "Execution" instead.
                     foreach (var leg in new[] { "Transport", "Execution" })
                     {
                         if (agentConnection.TryGetProperty(leg, out var legConfig) && legConfig.ValueKind == JsonValueKind.Object)
                         {
-                            TrackProvider(legConfig, "RepositoryType", repoTypes, databaseNamesByRepoType);
+                            TrackProvider(legConfig, "RepoType", repoTypes, databaseNamesByRepoType);
                         }
                     }
                 }

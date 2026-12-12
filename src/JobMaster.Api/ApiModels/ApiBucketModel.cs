@@ -20,15 +20,13 @@ public class ApiBucketModel : ApiClusterBaseModel
     /// <summary>Display name of the host running the assigned worker, if known.</summary>
     public string? HostDisplayName { get; set; }
     /// <summary>Repository type identifier for this bucket.</summary>
-    public string RepositoryTypeId { get; set; } = string.Empty;
+    public string RepoType { get; set; } = string.Empty;
     /// <summary>Priority level of jobs held in this bucket.</summary>
     public JobPriority Priority { get; set; }
     /// <summary>Current lifecycle status of the bucket.</summary>
     public BucketStatus Status { get; set; }
     /// <summary>UTC timestamp when the bucket was created.</summary>
     public DateTime CreatedAt { get;  set; }
-    /// <summary>CSS hex color code assigned to this bucket for dashboard display.</summary>
-    public string Color { get; set; } = string.Empty;
     /// <summary>Worker lane this bucket is dedicated to, or <c>null</c> for the default lane.</summary>
     public string? WorkerLane { get; set; }
     /// <summary>UTC timestamp of the last bucket status change.</summary>
@@ -51,11 +49,10 @@ public class ApiBucketModel : ApiClusterBaseModel
             Id = model.Id,
             Name = model.Name,
             CreatedAt = model.CreatedAt,
-            Color = model.Color.ToBucketColorHex(),
             LastStatusChangeAt = model.LastStatusChangeAt,
             BucketType = model.BucketType,
             ClusterId = model.ClusterId,
-            RepositoryTypeId = model.RepositoryTypeId,
+            RepoType = model.RepositoryTypeId,
         };
     }
 }

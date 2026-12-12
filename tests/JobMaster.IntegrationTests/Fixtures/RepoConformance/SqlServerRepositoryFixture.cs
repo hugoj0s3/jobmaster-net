@@ -56,7 +56,7 @@ public class SqlServerRepositoryFixture : RepositoryFixtureBase
 
         var rawRepo = factory.ClusterServiceProvider
             .GetRequiredKeyedService<IAgentRawMessagesDispatcherRepository>(
-                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(SqlServerRepositoryConstants.RepositoryTypeId)
+                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(SqlServerRepositoryConstants.RepoType)
                 );
         rawRepo.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         AgentMessages = rawRepo;

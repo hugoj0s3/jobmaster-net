@@ -1,3 +1,5 @@
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 
 namespace JobMaster.Api.Models;
@@ -30,23 +32,23 @@ public class ApiAgentWorker : ApiClusterBaseModel
     /// <summary>Display name of the host running this worker.</summary>
     public string HostDisplayName { get; set; } = string.Empty;
     
-    internal static ApiAgentWorker FromDomain(AgentWorkerModel model)
+    internal static ApiAgentWorker FromDomain(AgentWorkerRecord model)
     {
         return new ApiAgentWorker
         {
             ClusterId = model.ClusterId,
             Id = model.Id,
             Name = model.Name,
-            AgentConnectionId = model.AgentConnectionId?.IdValue,
-            AgentConnectionName = model.AgentConnectionId?.Name,
+            AgentConnectionId = model.AgentConnectionId,
+            AgentConnectionName = model.GetAgentConnectionId()?.Name,
             CreatedAt = model.CreatedAt,
             IsAlive = model.IsAlive(),
             LastHeartbeat = model.LastHeartbeat,
-            Mode = model.Mode,
+            Mode = model.Mode.ToPublic(),
             WorkerLane = model.WorkerLane,
             ParallelismFactor = model.ParallelismFactor,
-            HostId = model.HostId?.IdValue ?? string.Empty,
-            HostDisplayName = model.HostId?.HostDisplayName ?? string.Empty,
+            HostId = model.HostId,
+            HostDisplayName = model.HostDisplayName,
         };
     }
 }

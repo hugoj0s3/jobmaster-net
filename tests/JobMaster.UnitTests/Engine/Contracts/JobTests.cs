@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Extensibility;
 using JobMaster.Engine.Abstractions.Jobs;
@@ -320,11 +321,11 @@ public class JobTests
     {
         var clusterId = "cluster";
         var config = new JobDefinitionConfig("orders.process.masterdefaults");
-        var masterConfig = new ClusterConfigurationModel(clusterId)
+        var masterConfig = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             DefaultJobTimeout = TimeSpan.FromSeconds(42),
             DefaultMaxOfRetryCount = 7,
-        };
+        });
 
         var job = Job.New(clusterId, config, masterConfig: masterConfig);
 

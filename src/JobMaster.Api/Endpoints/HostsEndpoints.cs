@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -89,7 +90,7 @@ internal static class HostsEndpoints
         }
 
         var hosts = await service.QueryAllAsync();
-        var host = hosts.FirstOrDefault(h => string.Equals(h.Id.IdValue, hostId, StringComparison.OrdinalIgnoreCase));
+        var host = hosts.FirstOrDefault(h => string.Equals(h.Id, hostId, StringComparison.OrdinalIgnoreCase));
         if (host == null)
         {
             return Results.NotFound();

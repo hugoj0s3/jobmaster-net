@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Reflection;
 using System.Reflection;
 using JobMaster.Engine.Abstractions.Ioc.Definitions;
 using JobMaster.Engine.Abstractions.Jobs;
@@ -13,6 +14,13 @@ namespace JobMaster.Engine.Background;
 /// </summary>
 internal static class StaticRecurringScheduleDefinitionsBuilder
 {
+    /// <summary>
+    /// Every non-abstract static recurring schedule profile type. Matched by the interface name, like the bootstrap
+    /// always has, rather than <see cref="Type.IsAssignableFrom"/>.
+    /// </summary>
+    public static IEnumerable<Type> StaticRecurringSchedulesProfileTypes() =>
+        TypeDiscovery.AllTypes().Where(t => !t.IsAbstract && t.GetInterfaces().Any(i => i.Name == nameof(IStaticRecurringSchedulesProfile)));
+
     internal sealed class Result
     {
         public Result(IReadOnlyList<StaticRecurringScheduleDefinition> definitions, IList<string> errors)
@@ -31,7 +39,7 @@ internal static class StaticRecurringScheduleDefinitionsBuilder
         var attributeHandlerTypes = TypeDiscovery.AllTypes()
             .Where(t => !t.IsAbstract && t.GetCachedAttributes<RecurringScheduleAttribute>().Any());
 
-        return Build(TypeDiscovery.StaticRecurringSchedulesProfileTypes(), attributeHandlerTypes, defaultClusterId, clusters);
+        return Build(StaticRecurringSchedulesProfileTypes(), attributeHandlerTypes, defaultClusterId, clusters);
     }
 
     public static Result Build(

@@ -1,4 +1,7 @@
-﻿using JobMaster.Engine.Abstractions;
+﻿using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Engine.Abstractions;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
@@ -100,7 +103,7 @@ internal class AssignedLostBucketsRunner : JobMasterRunner
 
                     var workerToSelect = workersAlive
                         .Where(x => x.Mode.IsFullOr(AgentWorkerMode.Drain)) // Only drain and full workers can be assigned to lost buckets.
-                        .Where(x => x.AgentConnectionId?.IdValue == bucket.AgentConnectionId.IdValue)
+                        .Where(x => x.AgentConnectionId == bucket.AgentConnectionId.IdValue)
                         .ToList();
 
                     if (!workerToSelect.Any())
@@ -109,9 +112,9 @@ internal class AssignedLostBucketsRunner : JobMasterRunner
                         continue;
                     }
 
-                    if (workerToSelect.Any(x => x.Mode == AgentWorkerMode.Drain) && JobMasterRandomUtil.GetBoolean(0.75))
+                    if (workerToSelect.Any(x => x.Mode == AgentWorkerRecordMode.Drain) && JobMasterRandomUtil.GetBoolean(0.75))
                     {
-                        workerToSelect = workerToSelect.Where(x => x.Mode == AgentWorkerMode.Drain).ToList();
+                        workerToSelect = workerToSelect.Where(x => x.Mode == AgentWorkerRecordMode.Drain).ToList();
                     }
 
                     var worker = workerToSelect.Random()!;

@@ -1,10 +1,6 @@
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Ioc;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Sdk;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,13 +13,13 @@ namespace JobMaster.SqlBase;
 /// on first startup, and sets provider-specific defaults such as DB operation throttle limits
 /// and table prefixes.
 /// </summary>
-internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
+internal abstract class SqlJobMasterRuntimeSetup : IProviderRuntimeSetup
 {
     /// <summary>
     /// Validates the SQL configuration before startup. Override to add provider-specific checks.
     /// Returns a list of validation error messages; an empty list means validation passed.
     /// </summary>
-    public virtual Task<IList<string>> ValidateAsync(IServiceProvider mainServiceProvider)
+    public virtual Task<IList<string>> ValidateAsync(IProviderRuntimeContext context)
     {
         return Task.FromResult<IList<string>>(new List<string>());
     }
@@ -32,42 +28,40 @@ internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
     /// Applies provider defaults (table prefix, throttle limits) and provisions the schema on first startup
     /// if auto-provisioning is enabled.
     /// </summary>
-    public virtual async Task OnBeforeStartAsync(IServiceProvider mainServiceProvider)
+    public virtual async Task OnBeforeStartAsync(IProviderRuntimeContext context)
     {
         Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
-        await ConfigClustersAsync();
-        await ConfigAgentsAsync();
+        await ConfigClustersAsync(context);
+        await ConfigAgentsAsync(context);
     }
 
     /// <summary>Clusters on this provider whose master tables get created; opting out one cluster never affects another.</summary>
-    internal IList<JobMasterClusterConnectionConfig> GetClustersToProvision()
+    internal IList<IProviderRuntimeCluster> GetClustersToProvision(IProviderRuntimeContext context)
     {
-        return JobMasterClusterConnectionConfig
-            .GetAllConfigs()
-            .Where(c => c.RepositoryTypeId == RepositoryTypeId && c.IsAutoProvisionSqlSchemaEnabled())
+        return context.Clusters
+            .Where(c => c.Config.RepoType == RepoType && c.Config.IsAutoProvisionSqlSchemaEnabled())
             .ToList();
     }
 
     /// <summary>Agent provider configs on this provider whose tables get created; the opt-out comes from the owning cluster.</summary>
-    internal IList<(JobMasterClusterConnectionConfig ClusterConfig, JobMasterAgentProviderConfig AgentConfig)> GetAgentConfigsToProvision()
+    internal IList<(IProviderRuntimeCluster Cluster, IProviderConnectionConfig AgentConfig)> GetAgentConfigsToProvision(IProviderRuntimeContext context)
     {
-        return GetAgentConfigs()
-            .Where(x => x.ClusterConfig.IsAutoProvisionSqlSchemaEnabled())
+        return GetAgentConfigs(context)
+            .Where(x => x.Cluster.Config.IsAutoProvisionSqlSchemaEnabled())
             .ToList();
     }
 
-    private IList<(JobMasterClusterConnectionConfig ClusterConfig, JobMasterAgentProviderConfig AgentConfig)> GetAgentConfigs()
+    private IList<(IProviderRuntimeCluster Cluster, IProviderConnectionConfig AgentConfig)> GetAgentConfigs(IProviderRuntimeContext context)
     {
-        return JobMasterClusterConnectionConfig
-            .GetAllConfigs()
-            .SelectMany(x => x.GetAllAgentProviderConfigs().Select(a => (ClusterConfig: x, AgentConfig: a)))
-            .Where(x => x.AgentConfig.RepositoryTypeId == RepositoryTypeId)
+        return context.Clusters
+            .SelectMany(x => x.GetAgentConnections().Select(a => (Cluster: x, AgentConfig: a)))
+            .Where(x => x.AgentConfig.RepoType == RepoType)
             .ToList();
     }
 
-    private async Task ConfigClustersAsync()
+    private async Task ConfigClustersAsync(IProviderRuntimeContext context)
     {
-        var configs = JobMasterClusterConnectionConfig.GetAllConfigs().Where(cfg => cfg.RepositoryTypeId == RepositoryTypeId).ToList();
+        var configs = context.Clusters.Select(c => c.Config).Where(cfg => cfg.RepoType == RepoType).ToList();
 
         // Set default options
         foreach (var clusterConfig in configs)
@@ -81,15 +75,15 @@ internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
             }
         }
         
-        foreach (var clusterConfig in GetClustersToProvision())
+        foreach (var cluster in GetClustersToProvision(context))
         {
-            var factory = JobMasterClusterAwareComponentFactories.GetFactory(clusterConfig.ClusterId);
-            var connManager = factory.ClusterServiceProvider.GetRequiredKeyedService<IDbConnectionManager>(this.RepositoryTypeId);
+            var clusterConfig = cluster.Config;
+            var connManager = cluster.Services.GetRequiredKeyedService<IDbConnectionManager>(this.RepoType);
             
             using var conn = await connManager.OpenAsync(clusterConfig.ConnectionString, clusterConfig.AdditionalConnConfig);
             using var transaction = conn.BeginTransaction(IsolationLevel.ReadCommitted);
             
-            var sql = SqlGeneratorFactory.Get(RepositoryTypeId);
+            var sql = SqlGeneratorFactory.Get(RepoType);
             var tablePrefix = sql.GetTablePrefix(clusterConfig.AdditionalConnConfig);
             
             // Provision generic record family tables (default + all family suffixes)
@@ -114,7 +108,7 @@ internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
                 await conn.ExecuteAsync(distributedLockerTableScript, transaction: transaction);
             }
             
-            var jobTableExistsSql = sql.TableExistsSql(tablePrefix, sql.TableNameFor<Job>());
+            var jobTableExistsSql = sql.TableExistsSql(tablePrefix, sql.TableNameFor(SqlTableNames.Job));
             var jobTableExists = await conn.QueryFirstOrDefaultAsync<bool>(jobTableExistsSql, transaction: transaction);
             if (!jobTableExists)
             {
@@ -122,7 +116,7 @@ internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
                 await conn.ExecuteAsync(jobTableScript, transaction: transaction);
             }
             
-            var recurringScheduleTableExistsSql = sql.TableExistsSql(tablePrefix, sql.TableNameFor<RecurringSchedule>());
+            var recurringScheduleTableExistsSql = sql.TableExistsSql(tablePrefix, sql.TableNameFor(SqlTableNames.RecurringSchedule));
             var recurringScheduleTableExists = await conn.QueryFirstOrDefaultAsync<bool>(recurringScheduleTableExistsSql, transaction: transaction);
             if (!recurringScheduleTableExists)
             {
@@ -159,9 +153,9 @@ internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
         }
     }
 
-    private async Task ConfigAgentsAsync()
+    private async Task ConfigAgentsAsync(IProviderRuntimeContext context)
     {
-        foreach (var (_, agentConfig) in GetAgentConfigs())
+        foreach (var (_, agentConfig) in GetAgentConfigs(context))
         {
             var agentTablePrefix =
                 agentConfig.AdditionalConnConfig.TryGetValue<string>(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey);
@@ -172,15 +166,14 @@ internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
             }
         }
 
-        foreach (var (clusterConfig, agentConfig) in GetAgentConfigsToProvision())
+        foreach (var (cluster, agentConfig) in GetAgentConfigsToProvision(context))
         {
-            var factory = JobMasterClusterAwareComponentFactories.GetFactory(clusterConfig.ClusterId);
-            var connManager = factory.ClusterServiceProvider.GetRequiredKeyedService<IDbConnectionManager>(agentConfig.RepositoryTypeId);
+            var connManager = cluster.Services.GetRequiredKeyedService<IDbConnectionManager>(agentConfig.RepoType);
             
             using var agentDbConnection = await connManager.OpenAsync(agentConfig.ConnectionString, agentConfig.AdditionalConnConfig);
             using var agentTransaction = agentDbConnection.BeginTransaction(IsolationLevel.ReadCommitted);
                 
-            var agentSql = SqlGeneratorFactory.Get(agentConfig.RepositoryTypeId);
+            var agentSql = SqlGeneratorFactory.Get(agentConfig.RepoType);
             var agentTablePrefix = agentSql.GetTablePrefix(agentConfig.AdditionalConnConfig);
 
             await ProvisionAgentTablesAsync(agentDbConnection, agentTransaction, agentSql, agentTablePrefix);
@@ -240,5 +233,5 @@ internal abstract class SqlJobMasterRuntimeSetup : IJobMasterRuntimeSetup
     }
 
     /// <summary>The repository type identifier used to match SQL configurations and keyed services.</summary>
-    public abstract string RepositoryTypeId { get; }
+    public abstract string RepoType { get; }
 }

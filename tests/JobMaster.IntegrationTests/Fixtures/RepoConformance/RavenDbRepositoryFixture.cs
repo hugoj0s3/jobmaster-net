@@ -135,7 +135,7 @@ public sealed class RavenDbRepositoryFixture : RepositoryFixtureBase
 
         var rawRepo = factory.ClusterServiceProvider
             .GetRequiredKeyedService<IAgentRawMessagesDispatcherRepository>(
-                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(RavenDbRepositoryConstants.RepositoryTypeId));
+                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(RavenDbRepositoryConstants.RepoType));
         rawRepo.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         AgentMessages = rawRepo;
 

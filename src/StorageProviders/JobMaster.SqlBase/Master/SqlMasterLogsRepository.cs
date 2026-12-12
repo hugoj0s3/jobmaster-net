@@ -1,10 +1,7 @@
+using JobMaster.Sdk.Utils;
 using System.Data;
 using System.Text;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils.Extensions;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Scripts;
@@ -22,7 +19,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
     protected JobMasterConfigDictionary additionalConnConfig = null!;
 
     protected SqlMasterLogsRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IDbConnectionManager connManager) : base(clusterConnectionConfig)
     {
         this.connManager = connManager;
@@ -144,7 +141,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         if (referenceIds.Count == 0) return new List<LogRecord>();
 
         var t = TableName();
-        var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatch = SqlRepositoryConstants.MaxBatchSize;
         var results = new List<LogRecord>();
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -170,7 +167,7 @@ internal abstract class SqlMasterLogsRepository : JobMasterClusterAwareRepositor
         if (ids.Count == 0) return 0;
 
         var t = TableName();
-        var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatch = SqlRepositoryConstants.MaxBatchSize;
         var deleted = 0;
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);

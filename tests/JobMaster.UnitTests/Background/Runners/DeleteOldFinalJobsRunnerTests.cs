@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -22,8 +24,8 @@ public class DeleteOldFinalJobsRunnerTests
 {
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    private static ClusterConfigurationModel ConfigWithTtl(TimeSpan ttl)
-        => new("test-cluster") { DataRetentionTtl = ttl };
+    private static ClusterConfigurationRecord ConfigWithTtl(TimeSpan ttl)
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test-cluster") { DataRetentionTtl = ttl });
 
     // ── OnTickAsync ────────────────────────────────────────────────────────────
 
@@ -44,10 +46,10 @@ public class DeleteOldFinalJobsRunnerTests
     public async Task OnTickAsync_WhenDataRetentionTtlIsNull_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        f.ClusterConfig.Config = new ClusterConfigurationModel("test-cluster")
+        f.ClusterConfig.Config = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test-cluster")
         {
             DataRetentionTtl = TimeSpan.Zero,
-        };
+        });
 
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
@@ -193,7 +195,7 @@ public class DeleteOldFinalJobsRunnerTests
 
         var archiveFactory = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
         archiveFactory.SetupGet(x => x.ClusterId).Returns(archiveClusterId);
-        archiveFactory.Setup(x => x.GetComponent<IMasterJobIntakeService>()).Returns(intakeService.Object);
+        archiveFactory.Setup(x => x.GetService<IMasterJobIntakeService>()).Returns(intakeService.Object);
         JobMasterClusterAwareComponentFactories.AddFactory(archiveClusterId, archiveFactory.Object);
         JobMasterClusterConnectionConfig.Create(archiveClusterId, "repo", "conn"); // target's batch size lookup
 
@@ -238,7 +240,7 @@ public class DeleteOldFinalJobsRunnerTests
 
         var archiveFactory = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
         archiveFactory.SetupGet(x => x.ClusterId).Returns(archiveClusterId);
-        archiveFactory.Setup(x => x.GetComponent<IMasterJobIntakeService>()).Returns(intakeService.Object);
+        archiveFactory.Setup(x => x.GetService<IMasterJobIntakeService>()).Returns(intakeService.Object);
         JobMasterClusterAwareComponentFactories.AddFactory(archiveClusterId, archiveFactory.Object);
         JobMasterClusterConnectionConfig.Create(archiveClusterId, "repo", "conn"); // target's batch size lookup
 

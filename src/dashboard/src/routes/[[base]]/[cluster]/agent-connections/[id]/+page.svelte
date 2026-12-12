@@ -90,7 +90,7 @@
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
 					<div class="flex items-center justify-between gap-4">
 						<span class="opacity-70">Repository Type</span>
-						<span class="font-medium">{agentConn.repositoryTypeId ?? "—"}</span>
+						<span class="font-medium">{agentConn.repoType ?? "—"}</span>
 					</div>
 					<div class="flex items-center justify-between gap-4">
 						<span class="opacity-70">Last Heartbeat</span>

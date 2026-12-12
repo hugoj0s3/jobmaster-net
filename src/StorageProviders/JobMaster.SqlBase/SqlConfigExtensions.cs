@@ -1,7 +1,6 @@
+using JobMaster.Sdk;
 using JobMaster.SqlBase;
 using JobMaster.Configuration;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Ioc.Selectors;
 
 namespace JobMaster;
 
@@ -19,18 +18,18 @@ public static class SqlConfigExtensions
     public static T DisableAutoProvisionSqlSchema<T>(this T clusterConfigSelector)
         where T : IBaseClusterConfigSelector<IClusterConfigSelector>
     {
-        clusterConfigSelector.AppendAdditionalConnConfigValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.DisableAutoProvisionSchemaKey, true);
+        ProviderConfiguration.From(clusterConfigSelector).SetConnectionValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.DisableAutoProvisionSchemaKey, true);
         return clusterConfigSelector;
     }
 
     /// <inheritdoc cref="DisableAutoProvisionSqlSchema{T}"/>
     public static IClusterStandaloneConfigSelector DisableAutoProvisionSqlSchema(this IClusterStandaloneConfigSelector standaloneConfigSelector)
     {
-        standaloneConfigSelector.AppendAdditionalConnConfigValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.DisableAutoProvisionSchemaKey, true);
+        ProviderConfiguration.From(standaloneConfigSelector).SetConnectionValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.DisableAutoProvisionSchemaKey, true);
         return standaloneConfigSelector;
     }
 
-    internal static bool IsAutoProvisionSqlSchemaEnabled(this JobMasterClusterConnectionConfig clusterConnectionConfig)
+    internal static bool IsAutoProvisionSqlSchemaEnabled(this IClusterConnectionConfig clusterConnectionConfig)
     {
         return clusterConnectionConfig.AdditionalConnConfig.TryGetValue<bool>(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.DisableAutoProvisionSchemaKey) != true;
     }

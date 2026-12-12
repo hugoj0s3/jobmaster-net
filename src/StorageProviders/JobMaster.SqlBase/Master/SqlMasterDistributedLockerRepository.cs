@@ -1,13 +1,9 @@
-﻿using System.Collections.Concurrent;
+﻿using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using System.Collections.Concurrent;
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
 using JobMaster.SqlBase.Extensions;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
 using JobMaster.Sdk.Models;
@@ -23,12 +19,12 @@ internal abstract class SqlMasterDistributedLockerRepository : JobMasterClusterA
     protected string connString = string.Empty;
     protected JobMasterConfigDictionary additionalConnConfig = null!;
     protected string connectionId = string.Empty;
-    protected IJobMasterLogger logger = null!;
+    protected IJobMasterLogWriter logger = null!;
 
     private readonly Timer CleanupTimers;
     private JobMasterLockKeys lockKeys = null!;
 
-    public SqlMasterDistributedLockerRepository(JobMasterClusterConnectionConfig clusterConnectionConfig, IDbConnectionManager connManager, IJobMasterLogger logger) : base(clusterConnectionConfig)
+    public SqlMasterDistributedLockerRepository(IClusterConnectionConfig clusterConnectionConfig, IDbConnectionManager connManager, IJobMasterLogWriter logger) : base(clusterConnectionConfig)
     {
         this.connManager = connManager;
         sql = SqlGeneratorFactory.Get(this.MasterRepoTypeId);

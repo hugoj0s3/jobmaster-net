@@ -1,15 +1,7 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
 using System.Data;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Models.Jobs;
 using Dapper;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Utils;
-using JobMaster.Engine.Utils.Extensions;
 using JobMaster.SqlBase;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
@@ -18,18 +10,19 @@ using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Scripts;
 using JobMaster.Sdk.Models;
 
+using JobMaster.SqlServer.Exceptions;
+
 namespace JobMaster.SqlServer.Master;
 
 internal class SqlServerMasterJobsRepository : SqlMasterJobsRepository
 {
     public SqlServerMasterJobsRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
-        IDbConnectionManager connectionManager,
-        IKnownExceptionIdentifier knownExceptionIdentifier) : base(clusterConnectionConfig, connectionManager, knownExceptionIdentifier)
+        IClusterConnectionConfig clusterConnectionConfig,
+        IDbConnectionManager connectionManager) : base(clusterConnectionConfig, connectionManager, new SqlServerStorageExceptionClassifier())
     {
     }
 
-    public override string MasterRepoTypeId => SqlServerRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => SqlServerRepositoryConstants.RepoType;
 
     protected override string UpdateToLockTableHint => "WITH (UPDLOCK, READPAST)";
 
@@ -145,7 +138,7 @@ WHERE t.{Col(x => x.ClusterId)} = @ClusterId
             var updated = jobs.Where(j => updatedIds.Contains(j.Id)).ToList();
             foreach (var job in updated)
             {
-                job.SetVersion(newVersions[job.Id]);
+                job.Version = newVersions[job.Id];
             }
             return updated;
         }

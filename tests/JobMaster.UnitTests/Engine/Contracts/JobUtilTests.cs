@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models;
@@ -63,7 +64,7 @@ public class JobUtilTests
     [Fact]
     public void GetTimeout_WhenNoTimeoutAttribute_UsesMasterConfigDefault()
     {
-        var config = new ClusterConfigurationModel("c") { DefaultJobTimeout = TimeSpan.FromSeconds(33) };
+        var config = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("c") { DefaultJobTimeout = TimeSpan.FromSeconds(33) });
         JobUtil.GetTimeout(typeof(MasterHandlerNoAttributes), timeout: null, masterConfig: config)
             .Should().Be(TimeSpan.FromSeconds(33));
     }
@@ -135,7 +136,7 @@ public class JobUtilTests
     [Fact]
     public void GetMaxNumberOfRetries_WhenNoAttribute_UsesMasterConfigDefault()
     {
-        var config = new ClusterConfigurationModel("c") { DefaultMaxOfRetryCount = 5 };
+        var config = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("c") { DefaultMaxOfRetryCount = 5 });
         JobUtil.GetMaxNumberOfRetries(typeof(MasterHandlerNoAttributes), maxNumberOfRetries: null, masterConfig: config)
             .Should().Be(5);
     }

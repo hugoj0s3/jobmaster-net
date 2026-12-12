@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
@@ -65,14 +67,14 @@ public class MasterHostServiceTests
         var sut = new MasterHostService(
             clusterConfig, repo.Object, heartbeat.Object, cache, sentinel, knownEx.Object, statsProvider.Object);
 
-        var hostId = await sut.RegisterNewHostAsync();
+        var host = await sut.RegisterNewHostAsync();
 
         var afterRegister = await sut.QueryAllAsync();
-        afterRegister.Should().ContainSingle(h => h.Id.IdValue == hostId.IdValue);
+        afterRegister.Should().ContainSingle(h => h.Id == host.Id);
 
-        await sut.DeleteHostsAsync(new List<string> { hostId.IdValue });
+        await sut.DeleteHostsAsync(new List<string> { host.Id });
 
         var afterDelete = await sut.QueryAllAsync();
-        afterDelete.Should().NotContain(h => h.Id.IdValue == hostId.IdValue);
+        afterDelete.Should().NotContain(h => h.Id == host.Id);
     }
 }

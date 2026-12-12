@@ -25,7 +25,7 @@ public enum StorageErrorKind
 public interface IStorageExceptionClassifier
 {
     /// <summary>The repository type id this classifier is for, e.g. <c>"Postgres"</c>.</summary>
-    string RepositoryTypeId { get; }
+    string RepoType { get; }
 
     StorageErrorKind? Classify(Exception exception);
 }

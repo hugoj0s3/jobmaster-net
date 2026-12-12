@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -22,7 +23,7 @@ internal class NatsJetStreamJobMasterRuntimeSetup : IJobMasterRuntimeSetup
         var natExecutionAgentConfigs = JobMasterClusterConnectionConfig
             .GetAllConfigs()
             .SelectMany(x => x.GetAllAgentConnectionConfigs())
-            .Where(a => a.ExecutionConfig.RepositoryTypeId == NatsJetStreamConstants.RepositoryTypeId)
+            .Where(a => a.ExecutionConfig.RepoType == NatsJetStreamConstants.RepoType)
             .ToList();
         
         var errors = new List<string>();
@@ -53,7 +54,7 @@ internal class NatsJetStreamJobMasterRuntimeSetup : IJobMasterRuntimeSetup
         // NatsJetStream is never used as a cluster/master repository type, only as an agent
         // transport -- so only RegisterForAgent is called here, no RegisterForMaster.
         OperationThrottlerSettingsTemplateFactory.RegisterForAgent(
-            NatsJetStreamConstants.RepositoryTypeId,
+            NatsJetStreamConstants.RepoType,
             maxBatchSize: 50,
             internalThrottlerSettingsTemplate: new OperationThrottlerSettingsTemplate(250, 1000),
             schedulingThrottlerSettingsTemplate: new OperationThrottlerSettingsTemplate(500, 250));

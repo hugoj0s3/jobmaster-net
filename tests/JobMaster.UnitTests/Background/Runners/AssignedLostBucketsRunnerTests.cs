@@ -17,22 +17,24 @@ namespace JobMaster.UnitTests.Background.Runners;
 /// </summary>
 public class AssignedLostBucketsRunnerTests
 {
-    private static AgentWorkerModel AliveFullWorker(string clusterId, string workerId, AgentConnectionId connectionId)
-        => new(clusterId)
+    private static AgentWorkerRecord AliveFullWorker(string clusterId, string workerId, AgentConnectionId connectionId)
+        => new()
         {
+            ClusterId = clusterId,
             Id = workerId,
             LastHeartbeat = DateTime.UtcNow,
-            AgentConnectionId = connectionId,
-            Mode = AgentWorkerMode.Full,
+            AgentConnectionId = connectionId.IdValue,
+            Mode = AgentWorkerRecordMode.Full,
         };
 
-    private static AgentWorkerModel AliveCoordinatorWorker(string clusterId, string workerId)
-        => new(clusterId)
+    private static AgentWorkerRecord AliveCoordinatorWorker(string clusterId, string workerId)
+        => new()
         {
+            ClusterId = clusterId,
             Id = workerId,
             LastHeartbeat = DateTime.UtcNow,
             AgentConnectionId = null, // Coordinators have no AgentConnectionId.
-            Mode = AgentWorkerMode.Coordinator,
+            Mode = AgentWorkerRecordMode.Coordinator,
         };
 
     // ── OnTickAsync ────────────────────────────────────────────────────────────

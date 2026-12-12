@@ -182,11 +182,11 @@ public class ConfigFromJsonTests
             "ConnectionString": "Host=localhost;",
             "ConnectionOptions": { "TablePrefix": "Custom_" },
             "AgentConnections": [
-                { "Name": "Nats-1", "RepositoryType": "NATSJETSTREAM", "ConnectionString": "nats://localhost" },
+                { "Name": "Nats-1", "RepoType": "NATSJETSTREAM", "ConnectionString": "nats://localhost" },
                 {
                     "Name": "Hybrid-1",
-                    "Transport": { "RepositoryType": "natsjetstream", "ConnectionString": "nats://localhost" },
-                    "Execution": { "RepositoryType": "ravendb", "ConnectionString": "Urls=http://localhost:8080;Database=Db" }
+                    "Transport": { "RepoType": "natsjetstream", "ConnectionString": "nats://localhost" },
+                    "Execution": { "RepoType": "ravendb", "ConnectionString": "Urls=http://localhost:8080;Database=Db" }
                 }
             ]
         }
@@ -201,6 +201,26 @@ public class ConfigFromJsonTests
         d.AgentConnections[1].AgentRepoType.Should().Be("hybrid:NatsJetStream&&RavenDB");
     }
 
+    [Theory]
+    [InlineData("""{ "Name": "Nats-1", "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost" }""")]
+    [InlineData("""{ "Name": "Nats-1", "Transport": { "RepositoryType": "NatsJetStream" }, "Execution": { "RepoType": "RavenDB" } }""")]
+    [InlineData("""{ "Name": "Nats-1", "Transport": { "RepoType": "NatsJetStream" }, "Execution": { "RepositoryType": "RavenDB" } }""")]
+    public void ConfigFromJson_String_WhenAgentUsesRepositoryType_ThrowsRenamedMessage(string agentJson)
+    {
+        var json = $$"""
+        {
+            "ClusterId": "Cluster-1",
+            "RepoType": "Postgres",
+            "ConnectionString": "Host=localhost;",
+            "AgentConnections": [ {{agentJson}} ]
+        }
+        """;
+
+        var act = () => Builder().ConfigFromJson(json);
+
+        act.Should().Throw<ArgumentException>().WithMessage("*'Nats-1'*'RepositoryType'*renamed to 'RepoType'*");
+    }
+
     [Fact]
     public void ConfigFromJson_String_MapsAgentConnections()
     {
@@ -210,8 +230,8 @@ public class ConfigFromJsonTests
             "RepoType": "Postgres",
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [
-                { "Name": "Nats-1",    "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost" },
-                { "Name": "Pg-Agent-1","RepositoryType": "Postgres",      "ConnectionString": "Host=agent;" }
+                { "Name": "Nats-1",    "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost" },
+                { "Name": "Pg-Agent-1","RepoType": "Postgres",      "ConnectionString": "Host=agent;" }
             ]
         }
         """;
@@ -240,7 +260,7 @@ public class ConfigFromJsonTests
             "RepoType": "Postgres",
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [
-                { "Name": "Nats-1", "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost", "ProtectConnectionChanges": false }
+                { "Name": "Nats-1", "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost", "ProtectConnectionChanges": false }
             ]
         }
         """;
@@ -341,8 +361,8 @@ public class ConfigFromJsonTests
             "RepoType": "Postgres",
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [
-                { "Name": "Nats-1", "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost" },
-                { "Name": "Pg-1",   "RepositoryType": "Postgres",      "ConnectionString": "Host=agent;" }
+                { "Name": "Nats-1", "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost" },
+                { "Name": "Pg-1",   "RepoType": "Postgres",      "ConnectionString": "Host=agent;" }
             ],
             "Workers": [
                 { "AgentConnectionName": "Nats-1", "WorkerMode": "Full" },
@@ -527,7 +547,7 @@ public class ConfigFromJsonTests
             ["Workers:0:WorkerMode"]           = "Drain",
             ["Workers:0:AgentConnectionName"]  = "Nats-1",
             ["AgentConnections:0:Name"]              = "Nats-1",
-            ["AgentConnections:0:RepositoryType"]    = "NatsJetStream",
+            ["AgentConnections:0:RepoType"]    = "NatsJetStream",
             ["AgentConnections:0:ConnectionString"]  = "nats://localhost"
         };
 

@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models;
@@ -24,6 +27,7 @@ internal static class RunnerFakes
         private readonly Dictionary<string, (string Token, DateTime ExpiresAt)> _locks = new();
 
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         /// <summary>
         /// When true, TryLock always returns null (simulates all keys pre-locked).
@@ -70,25 +74,26 @@ internal static class RunnerFakes
     internal sealed class FakeAgentWorkersService : IMasterAgentWorkersService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
-        public List<AgentWorkerModel> Workers { get; } = new();
+        public List<AgentWorkerRecord> Workers { get; } = new();
 
-        public IList<AgentWorkerModel> QueryWorkers(string? agentConnectionId = null, bool useCache = true)
+        public IList<AgentWorkerRecord> QueryWorkers(string? agentConnectionId = null, bool useCache = true)
             => agentConnectionId == null
                 ? Workers
-                : Workers.Where(w => w.AgentConnectionId?.IdValue == agentConnectionId).ToList();
+                : Workers.Where(w => w.AgentConnectionId == agentConnectionId).ToList();
 
-        public Task<IList<AgentWorkerModel>> QueryWorkersAsync(string? agentConnectionId = null, bool useCache = true)
-            => Task.FromResult<IList<AgentWorkerModel>>(QueryWorkers(agentConnectionId));
+        public Task<IList<AgentWorkerRecord>> QueryWorkersAsync(string? agentConnectionId = null, bool useCache = true)
+            => Task.FromResult<IList<AgentWorkerRecord>>(QueryWorkers(agentConnectionId));
 
-        public AgentWorkerModel? GetWorker(string workerId)
+        public AgentWorkerRecord? GetWorker(string workerId)
             => Workers.FirstOrDefault(w => w.Id == workerId);
 
-        public Task<AgentWorkerModel?> GetWorkerAsync(string workerId)
+        public Task<AgentWorkerRecord?> GetWorkerAsync(string workerId)
             => Task.FromResult(GetWorker(workerId));
 
-        public Task<AgentWorkerSnapshot> RegisterWorkerAsync(
-            string? agentConnectionId, string? workerName, string? workerLane, AgentWorkerMode mode, double parallelismFactor)
+        public Task<AgentWorkerRecord> RegisterWorkerAsync(
+            string? agentConnectionId, string? workerName, string? workerLane, AgentWorkerRecordMode mode, double parallelismFactor)
             => throw new NotImplementedException();
 
         public void DeleteWorker(string workerId)
@@ -104,6 +109,7 @@ internal static class RunnerFakes
     internal sealed class FakeJobsService : IMasterJobsService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         public List<JobRecord> Jobs { get; } = new();
 
@@ -229,14 +235,14 @@ internal static class RunnerFakes
             {
                 [BulkInsertStatus.Inserted] = new List<Guid>(),
                 [BulkInsertStatus.AlreadyInserted] = new List<Guid>(),
-                [BulkInsertStatus.Unknow] = new List<Guid>(),
+                [BulkInsertStatus.Unknown] = new List<Guid>(),
             };
 
             foreach (var job in jobs.DistinctBy(j => j.Id))
             {
                 if (UnknownOnInsert.Contains(job.Id))
                 {
-                    result[BulkInsertStatus.Unknow].Add(job.Id);
+                    result[BulkInsertStatus.Unknown].Add(job.Id);
                 }
                 else if (Jobs.Any(j => j.Id == job.Id))
                 {
@@ -280,6 +286,7 @@ internal static class RunnerFakes
     internal sealed class FakeBucketsService : IMasterBucketsService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         public List<BucketModel> Buckets { get; } = new();
         public List<string> DestroyedBucketIds { get; } = new();
@@ -372,12 +379,13 @@ internal static class RunnerFakes
     internal sealed class FakeClusterConfigService : IMasterClusterConfigurationService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
-        public ClusterConfigurationModel? Config { get; set; }
+        public ClusterConfigurationRecord? Config { get; set; }
 
-        public ClusterConfigurationModel? Get() => Config;
-        public ClusterConfigurationModel? GetFresh() => Config;
-        public void Save(ClusterConfigurationModel cfg) => Config = cfg;
+        public ClusterConfigurationRecord? Get() => Config;
+        public ClusterConfigurationRecord? GetFresh() => Config;
+        public void Save(ClusterConfigurationRecord cfg) => Config = cfg;
         public bool IsSaved() => Config != null;
     }
 
@@ -648,6 +656,7 @@ internal static class RunnerFakes
     internal sealed class FakeAgentJobsDispatcherService : IAgentJobsDispatcherService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         /// <summary>Jobs waiting to be pulled (keyed by BucketId).</summary>
         public List<JobRecord> PendingQueue { get; } = new();
@@ -788,6 +797,7 @@ internal static class RunnerFakes
     internal sealed class FakeHeartbeatService : IMasterHeartbeatService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         /// <summary>All heartbeat calls recorded in order.</summary>
         public List<(ResourceHeartbeatType Type, string ResourceId)> HeartbeatCalls { get; } = new();
@@ -806,17 +816,18 @@ internal static class RunnerFakes
     internal sealed class FakeHostService : IMasterHostService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
-        public List<HostModel> Hosts { get; } = new();
+        public List<HostRecord> Hosts { get; } = new();
         public List<string> DeletedHostIds { get; } = new();
         public int UpdateStatsCallCount { get; private set; }
 
-        public Task<IList<HostModel>> QueryAllAsync()
-            => Task.FromResult<IList<HostModel>>(Hosts);
+        public Task<IList<HostRecord>> QueryAllAsync()
+            => Task.FromResult<IList<HostRecord>>(Hosts);
 
         public Task DeleteHostsAsync(IList<string> hostIds)
         {
-            Hosts.RemoveAll(h => hostIds.Contains(h.Id.IdValue));
+            Hosts.RemoveAll(h => hostIds.Contains(h.Id));
             DeletedHostIds.AddRange(hostIds);
             return Task.CompletedTask;
         }
@@ -827,7 +838,7 @@ internal static class RunnerFakes
             return Task.CompletedTask;
         }
 
-        public Task<HostId> RegisterNewHostAsync() => throw new NotImplementedException();
+        public Task<HostRecord> RegisterNewHostAsync() => throw new NotImplementedException();
     }
 
     // â”€â”€ FakeAgentConnectionService â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -835,35 +846,36 @@ internal static class RunnerFakes
     internal sealed class FakeAgentConnectionService : IMasterAgentConnectionService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
-        public List<AgentConnectionModel> Connections { get; } = new();
+        public List<AgentConnectionRecord> Connections { get; } = new();
         public List<string> DeletedConnectionIds { get; } = new();
 
         /// <summary>Key = AgentConnectionId.IdValue â†’ whether connection owns buckets.</summary>
         public Dictionary<string, bool> HasBucketsMap { get; } = new();
 
-        public Task<IList<AgentConnectionModel>> QueryAllAsync(bool useCache = true)
-            => Task.FromResult<IList<AgentConnectionModel>>(Connections);
+        public Task<IList<AgentConnectionRecord>> QueryAllAsync(bool useCache = true)
+            => Task.FromResult<IList<AgentConnectionRecord>>(Connections);
 
-        public Task<bool> SafeDeleteConnectionAsync(AgentConnectionId agentConnectionId)
+        public Task<bool> SafeDeleteConnectionAsync(string agentConnectionId)
         {
-            var removed = Connections.RemoveAll(c => c.Id.IdValue == agentConnectionId.IdValue) > 0;
+            var removed = Connections.RemoveAll(c => c.Id == agentConnectionId) > 0;
             if (removed)
-                DeletedConnectionIds.Add(agentConnectionId.IdValue);
+                DeletedConnectionIds.Add(agentConnectionId);
             return Task.FromResult(removed);
         }
 
-        public Task<bool> HasBucketsAsync(AgentConnectionId agentConnectionId)
+        public Task<bool> HasBucketsAsync(string agentConnectionId)
         {
-            HasBucketsMap.TryGetValue(agentConnectionId.IdValue, out var hasBuckets);
+            HasBucketsMap.TryGetValue(agentConnectionId, out var hasBuckets);
             return Task.FromResult(hasBuckets);
         }
 
-        public Task<AgentConnectionModel> SaveConnectionAsync(
-            AgentConnectionId agentConnectionId, string repositoryTypeId, string fingerprint, bool protectChanges)
+        public Task<AgentConnectionRecord> SaveConnectionAsync(
+            string agentConnectionId, string repositoryTypeId, string fingerprint, bool protectChanges)
             => throw new NotImplementedException();
 
-        public Task<AgentConnectionModel?> GetConnectionAsync(AgentConnectionId agentConnectionId, bool useCache = true)
+        public Task<AgentConnectionRecord?> GetConnectionAsync(string agentConnectionId, bool useCache = true)
             => throw new NotImplementedException();
     }
 
@@ -872,6 +884,7 @@ internal static class RunnerFakes
     internal sealed class FakeMasterRecurringSchedulesService : IMasterRecurringSchedulesService
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         public List<RecurringScheduleRecord> Schedules { get; } = new();
 
@@ -961,14 +974,14 @@ internal static class RunnerFakes
             {
                 [BulkInsertStatus.Inserted] = new List<Guid>(),
                 [BulkInsertStatus.AlreadyInserted] = new List<Guid>(),
-                [BulkInsertStatus.Unknow] = new List<Guid>(),
+                [BulkInsertStatus.Unknown] = new List<Guid>(),
             };
 
             foreach (var schedule in schedules.DistinctBy(s => s.Id))
             {
                 if (UnknownOnInsert.Contains(schedule.Id))
                 {
-                    result[BulkInsertStatus.Unknow].Add(schedule.Id);
+                    result[BulkInsertStatus.Unknown].Add(schedule.Id);
                 }
                 else if (Schedules.Any(s => s.Id == schedule.Id))
                 {
@@ -985,7 +998,7 @@ internal static class RunnerFakes
         }
         public Task<IList<Guid>> QueryExistingIdsAsync(IList<Guid> recurringScheduleIds) =>
             Task.FromResult<IList<Guid>>(recurringScheduleIds.Where(id => Schedules.Any(s => s.Id == id)).ToList());
-        public void UpsertStatic(StaticRecurringScheduleDefinition definition) => throw new NotImplementedException();
+        public void UpsertStatic(StaticRecurringScheduleDefinitionRecord definition) => throw new NotImplementedException();
         public IList<RecurringScheduleRecord> Query(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
         public Task<IList<RecurringScheduleRecord>> QueryAsync(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
         public Task<IList<Guid>> QueryIdsAsync(RecurringScheduleQueryCriteria queryCriteria) => throw new NotImplementedException();
@@ -998,6 +1011,7 @@ internal static class RunnerFakes
     internal sealed class FakeRecurringSchedulePlanner : IRecurringSchedulePlanner
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         /// <summary>All schedules that were planned, in order.</summary>
         public List<RecurringScheduleRecord> PlannedSchedules { get; } = new();
@@ -1014,6 +1028,7 @@ internal static class RunnerFakes
     internal sealed class FakeRecentlyInsertedRecurringScheduleQueue : IRecentlyInsertedRecurringScheduleQueue
     {
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         public List<Guid> Queue { get; } = new();
 

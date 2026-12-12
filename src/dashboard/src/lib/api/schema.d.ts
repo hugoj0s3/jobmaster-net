@@ -1116,7 +1116,7 @@ export interface components {
         ApiAgentConnection: {
             id?: string | null;
             name?: string | null;
-            repositoryTypeId?: string | null;
+            repoType?: string | null;
             fingerprint?: string | null;
             /** Format: date-time */
             lastHeartbeat?: string | null;
@@ -1152,7 +1152,7 @@ export interface components {
             agentWorkerId?: string | null;
             hostId?: string | null;
             hostDisplayName?: string | null;
-            repositoryTypeId?: string | null;
+            repoType?: string | null;
             priority?: components["schemas"]["JobPriority"];
             status?: components["schemas"]["BucketStatus"];
             /** Format: date-time */

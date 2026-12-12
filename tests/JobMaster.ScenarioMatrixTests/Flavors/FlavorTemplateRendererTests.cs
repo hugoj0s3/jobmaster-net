@@ -34,7 +34,7 @@ public sealed class FlavorTemplateRendererTests
 
         var agent = cluster["AgentConnections"]![0]!.AsObject();
         agent["Name"]!.GetValue<string>().Should().Be("agent-1");
-        agent["RepositoryType"]!.GetValue<string>().Should().Be("NatsJetStream");
+        agent["RepoType"]!.GetValue<string>().Should().Be("NatsJetStream");
         agent.ContainsKey("Connection").Should().BeFalse();
         agent.ContainsKey("Transport").Should().BeFalse();
     }
@@ -45,11 +45,11 @@ public sealed class FlavorTemplateRendererTests
         var agents = RenderCluster(ScenarioFlavors.HybridNatsRavenDb)["AgentConnections"]!.AsArray();
 
         agents[0]!["Name"]!.GetValue<string>().Should().Be("agent-1");
-        agents[0]!["Transport"]!["RepositoryType"]!.GetValue<string>().Should().Be("NatsJetStream");
-        agents[0]!["Execution"]!["RepositoryType"]!.GetValue<string>().Should().Be("RavenDB");
-        agents[1]!["Transport"]!["RepositoryType"]!.GetValue<string>().Should().Be("RavenDB");
-        agents[1]!["Execution"]!["RepositoryType"]!.GetValue<string>().Should().Be("NatsJetStream");
-        agents[0]!.AsObject().ContainsKey("RepositoryType").Should().BeFalse();
+        agents[0]!["Transport"]!["RepoType"]!.GetValue<string>().Should().Be("NatsJetStream");
+        agents[0]!["Execution"]!["RepoType"]!.GetValue<string>().Should().Be("RavenDB");
+        agents[1]!["Transport"]!["RepoType"]!.GetValue<string>().Should().Be("RavenDB");
+        agents[1]!["Execution"]!["RepoType"]!.GetValue<string>().Should().Be("NatsJetStream");
+        agents[0]!.AsObject().ContainsKey("RepoType").Should().BeFalse();
     }
 
     [Fact]

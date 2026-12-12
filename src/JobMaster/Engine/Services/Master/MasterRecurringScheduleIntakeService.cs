@@ -1,7 +1,8 @@
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk;
 using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
@@ -28,7 +29,7 @@ internal class MasterRecurringScheduleIntakeService : JobMasterClusterAwareCompo
 
         switch (clusterMode)
         {
-            case ClusterMode.Archived:
+            case ClusterConfigurationRecordMode.Archived:
             {
                 var nonFinal = schedules.Where(s => !s.Status.IsFinalStatus()).ToList();
                 if (nonFinal.Count > 0)
@@ -40,7 +41,7 @@ internal class MasterRecurringScheduleIntakeService : JobMasterClusterAwareCompo
                 }
                 break;
             }
-            case ClusterMode.Active:
+            case ClusterConfigurationRecordMode.Active:
             {
                 var notActive = schedules.Where(s => s.Status != RecurringScheduleRecordStatus.Active).ToList();
                 if (notActive.Count > 0)

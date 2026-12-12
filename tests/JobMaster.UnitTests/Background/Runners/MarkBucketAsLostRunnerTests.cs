@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -17,20 +18,22 @@ public class MarkBucketAsLostRunnerTests
 {
     private const string TestBucketId = "bucket-1";
 
-    private static AgentWorkerModel AliveWorker(string clusterId, string workerId, AgentConnectionId connectionId)
-        => new(clusterId)
+    private static AgentWorkerRecord AliveWorker(string clusterId, string workerId, AgentConnectionId connectionId)
+        => new()
         {
+            ClusterId = clusterId,
             Id = workerId,
             LastHeartbeat = DateTime.UtcNow,
-            AgentConnectionId = connectionId,
+            AgentConnectionId = connectionId.IdValue,
         };
 
-    private static AgentWorkerModel DeadWorker(string clusterId, string workerId, AgentConnectionId connectionId)
-        => new(clusterId)
+    private static AgentWorkerRecord DeadWorker(string clusterId, string workerId, AgentConnectionId connectionId)
+        => new()
         {
+            ClusterId = clusterId,
             Id = workerId,
             LastHeartbeat = DateTime.UtcNow.AddHours(-2),
-            AgentConnectionId = connectionId,
+            AgentConnectionId = connectionId.IdValue,
         };
 
     // ── OnTickAsync ────────────────────────────────────────────────────────────

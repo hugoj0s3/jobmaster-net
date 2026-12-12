@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk;
 using FluentAssertions;
 using JobMaster.NatsJetStream;
 using JobMaster.Engine.Abstractions.Config;
@@ -55,7 +57,7 @@ public sealed class NatsJetStreamStreamSettingsTests : IAsyncLifetime
     }
 
     private JobMasterAgentProviderConfig Config() =>
-        new(NatsJetStreamConstants.RepositoryTypeId, container.GetConnectionString());
+        new(NatsJetStreamConstants.RepoType, container.GetConnectionString());
 
     private async Task<StreamConfig> GetStreamConfigAsync(string agentConnectionId)
     {
@@ -69,6 +71,7 @@ public sealed class NatsJetStreamStreamSettingsTests : IAsyncLifetime
         public List<string> Messages { get; } = new();
 
         public JobMasterClusterConnectionConfig ClusterConnConfig => null!;
+        IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
         public void Log(JobMasterLogLevel level, string message, JobMasterLogCategory? category = null, string? referenceId = null,
             Exception? exception = null, string? sourceMember = null, string? sourceFile = null, int? sourceLine = null)

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 namespace JobMaster.Engine.Abstractions;
 
 /// <summary>
@@ -49,12 +50,12 @@ internal static class JobMasterConstants
     
     public static readonly TimeSpan DurationToLockRecords = TimeSpan.FromMinutes(5);
 
-    public static readonly TimeSpan ClockSkewPadding = TimeSpan.FromSeconds(15);
+    public static readonly TimeSpan ClockSkewPadding = JobMasterClock.ClockSkewPadding;
     public static readonly TimeSpan SentinelNotifyPadding = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Shared "is this resource still alive" window used by <c>AgentConnectionModel</c>,
-    /// <c>AgentWorkerModel</c>, and <c>HostModel</c> — a 30-second heartbeat threshold plus
+    /// Shared "is this resource still alive" window used by agent connections,
+    /// agent workers and hosts — a 30-second heartbeat threshold plus
     /// <see cref="ClockSkewPadding"/> to tolerate clock drift between processes.
     /// </summary>
     public static readonly TimeSpan ResourceAliveThreshold = TimeSpan.FromSeconds(30).Add(ClockSkewPadding);
@@ -134,11 +135,6 @@ internal static class JobMasterConstants
     /// </summary>
     public static readonly TimeSpan DefaultCacheEntryExpiry = TimeSpan.FromHours(8);
 
-    public static DateTime NowUtcWithSkewTolerance()
-    {
-        return DateTime.UtcNow.Add(-ClockSkewPadding);
-    }
-    
     /// <summary>
     /// Prefix shared by every agent connection name reserved by the framework itself. Chosen to be
     /// distinctive enough that a user is unlikely to pick it by accident — any name using this prefix

@@ -8,12 +8,12 @@ internal class JobMasterAgentProviderConfig : IProviderConnectionConfig
         string connectionString,
         JobMasterConfigDictionary? additionalConnConfig = null)
     {
-        RepositoryTypeId = repositoryTypeId;
+        RepoType = repositoryTypeId;
         ConnectionString = connectionString;
         AdditionalConnConfig = additionalConnConfig ?? new JobMasterConfigDictionary();
     }
 
-    public string RepositoryTypeId { get; private set; }
+    public string RepoType { get; private set; }
     public string ConnectionString { get; private set; }
     public JobMasterConfigDictionary AdditionalConnConfig { get; private set; }
 }

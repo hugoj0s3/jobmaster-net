@@ -1,4 +1,7 @@
-﻿using JobMaster.Engine.Abstractions;
+﻿using JobMaster.Sdk.Keys;
+using JobMaster.Engine.Abstractions;
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Keys;
@@ -10,7 +13,6 @@ using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
@@ -52,28 +54,28 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         this.masterDistributedLockerService = masterDistributedLockerService;
 
         this.retryDeadlockPolicy =
-            new RetryDeadlockPolicy(knownExceptionIdentifier, TimeSpan.FromMilliseconds(250), 3);
+            new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
 
         this.sentinelCachedReader =
             new SentinelCachedReader(jobMasterInMemoryCache, masterChangesSentinelService);
     }
 
-    public async Task<AgentConnectionModel> SaveConnectionAsync(
-        AgentConnectionId agentConnectionId,
+    public async Task<AgentConnectionRecord> SaveConnectionAsync(
+        string agentConnectionId,
         string repositoryTypeId,
         string fingerprint,
         bool protectChanges)
     {
-        var lockKey = lockKeys.AgentConnectionLock(agentConnectionId.IdValue);
+        var lockKey = lockKeys.AgentConnectionLock(agentConnectionId);
         var lockToken = await AcquireConnectionLockAsync(lockKey);
         try
         {
             var agentConnectionRecord = await GetRecordAsync(agentConnectionId);
             if (agentConnectionRecord is null)
             {
-                agentConnectionRecord = new AgentConnectionRecord(ClusterConnConfig.ClusterId)
+                agentConnectionRecord = new StoredAgentConnection(ClusterConnConfig.ClusterId)
                 {
-                    Id = agentConnectionId.IdValue,
+                    Id = agentConnectionId,
                     Fingerprint = fingerprint,
                     CreatedAt = DateTime.UtcNow,
                     FingerprintCreatedAt = DateTime.UtcNow,
@@ -99,8 +101,8 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
             await masterGenericRecordRepository.UpsertAsync(record);
 
             var lastHeartbeat =
-                masterHeartbeatService.GetLastHeartbeat(ResourceHeartbeatType.AgentConnection, agentConnectionId.IdValue);
-            return ToModel(agentConnectionRecord, lastHeartbeat);
+                masterHeartbeatService.GetLastHeartbeat(ResourceHeartbeatType.AgentConnection, agentConnectionId);
+            return ToRecord(agentConnectionRecord, lastHeartbeat);
         }
         finally
         {
@@ -134,7 +136,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         throw new InvalidOperationException($"Could not acquire lock '{lockKey}' to save the agent connection.");
     }
 
-    public async Task<IList<AgentConnectionModel>> QueryAllAsync(bool useCache = true)
+    public async Task<IList<AgentConnectionRecord>> QueryAllAsync(bool useCache = true)
     {
         var records = await GetAllAgentConnectionsAsync(useCache);
 
@@ -142,14 +144,14 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
             ResourceHeartbeatType.AgentConnection,
             records.Select(x => x.Id).ToList());
 
-        return records.Select(x => ToModel(x, heartbeats.GetOrDefault(x.Id))).ToList();
+        return records.Select(x => ToRecord(x, heartbeats.GetOrDefault(x.Id))).ToList();
     }
 
-    public async Task<bool> SafeDeleteConnectionAsync(AgentConnectionId agentConnectionId)
+    public async Task<bool> SafeDeleteConnectionAsync(string agentConnectionId)
     {
         // Shares the same lock key as SaveConnectionAsync so a delete can never race a concurrent
         // fingerprint save/recreation for the same connection.
-        var lockKey = lockKeys.AgentConnectionLock(agentConnectionId.IdValue);
+        var lockKey = lockKeys.AgentConnectionLock(agentConnectionId);
         var lockToken = masterDistributedLockerService.TryLock(lockKey, TimeSpan.FromSeconds(30));
         if (lockToken is null)
         {
@@ -165,7 +167,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
             }
 
             masterChangesSentinelService.NotifyChanges(sentinelKeys.AgentConnections());
-            await this.masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, agentConnectionId.IdValue);
+            await this.masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, agentConnectionId);
 
             return true;
         }
@@ -175,11 +177,11 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         }
     }
 
-    public async Task<bool> HasBucketsAsync(AgentConnectionId agentConnectionId)
+    public async Task<bool> HasBucketsAsync(string agentConnectionId)
     {
         var buckets = await this.masterBucketsService.QueryAsync(new MasterBucketQueryCriteria()
         {
-            AgentConnectionId = agentConnectionId.IdValue
+            AgentConnectionId = agentConnectionId
         });
 
         if (buckets.Any())
@@ -190,13 +192,13 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         return false;
     }
 
-    public async Task<AgentConnectionModel?> GetConnectionAsync(AgentConnectionId agentConnectionId,
+    public async Task<AgentConnectionRecord?> GetConnectionAsync(string agentConnectionId,
         bool useCache = true)
     {
         if (useCache)
         {
             var all = await this.QueryAllAsync(useCache);
-            return all.FirstOrDefault(x => x.Id?.IdValue == agentConnectionId?.IdValue);
+            return all.FirstOrDefault(x => x.Id == agentConnectionId);
         }
 
         var agentConnectionRecord = await GetRecordAsync(agentConnectionId);
@@ -206,12 +208,12 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         }
 
         var lastHeartbeatAt =
-            masterHeartbeatService.GetLastHeartbeat(ResourceHeartbeatType.AgentConnection, agentConnectionId.IdValue);
+            masterHeartbeatService.GetLastHeartbeat(ResourceHeartbeatType.AgentConnection, agentConnectionId);
 
-        return ToModel(agentConnectionRecord, lastHeartbeatAt);
+        return ToRecord(agentConnectionRecord, lastHeartbeatAt);
     }
 
-    private async Task<IList<AgentConnectionRecord>> GetAllAgentConnectionsAsync(bool useCache = true)
+    private async Task<IList<StoredAgentConnection>> GetAllAgentConnectionsAsync(bool useCache = true)
     {
         if (!useCache)
         {
@@ -231,54 +233,55 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
             durationToExpire: TimeSpan.FromMinutes(5)));
     }
 
-    private async Task<IList<AgentConnectionRecord>> FetchAllAgentConnectionsAsync()
+    private async Task<IList<StoredAgentConnection>> FetchAllAgentConnectionsAsync()
     {
         var records = await masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentConnection);
-        return records.Select(x => x.ToObject<AgentConnectionRecord>()).ToList();
+        return records.Select(x => x.ToObject<StoredAgentConnection>()).ToList();
     }
 
 
-    private AgentConnectionModel ToModel(AgentConnectionRecord agentConnectionRecord, DateTime? lastHeartbeatAt)
+    private AgentConnectionRecord ToRecord(StoredAgentConnection stored, DateTime? lastHeartbeatAt)
     {
-        AgentConnectionId agentConnectionId = new AgentConnectionId(agentConnectionRecord.Id);
-        var resolvedLastHeartbeatAt = lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > agentConnectionRecord.FingerprintCreatedAt
+        var resolvedLastHeartbeatAt = lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > stored.FingerprintCreatedAt
             ? lastHeartbeatAt.Value
-            : agentConnectionRecord.FingerprintCreatedAt;
+            : stored.FingerprintCreatedAt;
 
-        return new AgentConnectionModel(ClusterConnConfig.ClusterId)
+        return new AgentConnectionRecord
         {
-            Id = agentConnectionId,
-            Fingerprint = agentConnectionRecord.Fingerprint,
-            CreatedAt = agentConnectionRecord.CreatedAt,
-            FingerprintCreatedAt = agentConnectionRecord.FingerprintCreatedAt,
+            ClusterId = ClusterConnConfig.ClusterId,
+            Id = stored.Id,
+            Fingerprint = stored.Fingerprint,
+            CreatedAt = stored.CreatedAt,
+            FingerprintCreatedAt = stored.FingerprintCreatedAt,
             LastHeartbeatAt = resolvedLastHeartbeatAt,
-            RepositoryTypeId = agentConnectionRecord.RepositoryTypeId,
-            ProtectConnectionChanges = agentConnectionRecord.ProtectConnectionChanges,
+            RepoType = stored.RepositoryTypeId,
+            ProtectConnectionChanges = stored.ProtectConnectionChanges,
         };
     }
 
 
-    private async Task<AgentConnectionRecord?> GetRecordAsync(AgentConnectionId agentConnectionId)
+    private async Task<StoredAgentConnection?> GetRecordAsync(string agentConnectionId)
     {
         var record = await this.masterGenericRecordRepository
-            .GetAsync(MasterGenericRecordGroupIds.AgentConnection, agentConnectionId.IdValue);
+            .GetAsync(MasterGenericRecordGroupIds.AgentConnection, agentConnectionId);
 
         if (record is null)
         {
             return null;
         }
 
-        var agentConnectionRecord = record.ToObject<AgentConnectionRecord>();
+        var agentConnectionRecord = record.ToObject<StoredAgentConnection>();
         return agentConnectionRecord;
     }
 
-    private class AgentConnectionRecord : JobMasterBaseModel
+    /// <summary>The agent connection as saved in generic records. Renaming or retyping a property changes what is stored.</summary>
+    private class StoredAgentConnection : JobMasterBaseModel
     {
-        public AgentConnectionRecord(string clusterId) : base(clusterId)
+        public StoredAgentConnection(string clusterId) : base(clusterId)
         {
         }
 
-        protected AgentConnectionRecord()
+        protected StoredAgentConnection()
         {
         }
 

@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
@@ -150,7 +152,7 @@ internal class JobSavePendingOperation
     public async Task<bool> SaveAndDispatchAsync(JobRecord job, BucketModel? targetBucket)
     {
         var result = await masterJobsService.BulkInsertIfNotExistsAsync(new List<JobRecord> { job });
-        if (result[BulkInsertStatus.Unknow].Contains(job.Id))
+        if (result[BulkInsertStatus.Unknown].Contains(job.Id))
         {
             return false;
         }
@@ -256,6 +258,6 @@ internal class JobSavePendingOperation
             }
         }
 
-        return bulkResult[BulkInsertStatus.Unknow].Count == 0;
+        return bulkResult[BulkInsertStatus.Unknown].Count == 0;
     }
 }

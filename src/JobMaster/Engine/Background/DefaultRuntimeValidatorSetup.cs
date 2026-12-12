@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Reflection;
 using System.Reflection;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc;
@@ -105,7 +106,7 @@ internal class DefaultRuntimeValidatorSetup : IJobMasterRuntimeSetup
 
         // Same discovery as JobMasterRuntime.BootstrapStaticRecurringSchedules — without this, an unknown profile
         // ClusterId only surfaces there as a KeyNotFoundException, after the workers have already started.
-        var staticProfileTypes = TypeDiscovery.StaticRecurringSchedulesProfileTypes();
+        var staticProfileTypes = StaticRecurringScheduleDefinitionsBuilder.StaticRecurringSchedulesProfileTypes();
 
         var unknownProfileClusterIdError = ValidateStaticProfileClusterIds(
             staticProfileTypes,

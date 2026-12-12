@@ -1,12 +1,7 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Utils;
 using JobMaster.SqlBase;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
@@ -15,18 +10,19 @@ using JobMaster.SqlBase.Models.RecurringSchedules;
 using JobMaster.SqlBase.Scripts;
 using JobMaster.Sdk.Models;
 
+using JobMaster.MySql.Exceptions;
+
 namespace JobMaster.MySql.Master;
 
 internal class MySqlMasterRecurringSchedulesRepository : SqlMasterRecurringSchedulesRepository
 {
     public MySqlMasterRecurringSchedulesRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
-        IDbConnectionManager connectionManager,
-        IKnownExceptionIdentifier knownExceptionIdentifier) : base(clusterConnectionConfig, connectionManager, knownExceptionIdentifier)
+        IClusterConnectionConfig clusterConnectionConfig,
+        IDbConnectionManager connectionManager) : base(clusterConnectionConfig, connectionManager, new MySqlStorageExceptionClassifier())
     {
     }
 
-    public override string MasterRepoTypeId => MySqlRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => MySqlRepositoryConstants.RepoType;
 
     public override async Task<IList<RecurringScheduleRecord>> AcquireAndFetchAsync(
         RecurringScheduleQueryCriteria queryCriteria,
@@ -36,7 +32,7 @@ internal class MySqlMasterRecurringSchedulesRepository : SqlMasterRecurringSched
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
         if (queryCriteria == null) throw new ArgumentNullException(nameof(queryCriteria));
 
-        var nowUtcWithSkew = JobMasterConstants.NowUtcWithSkewTolerance();
+        var nowUtcWithSkew = JobMasterClock.NowUtcWithSkewTolerance();
         var expiresAtUtcKind = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
         var unlockedGuard = $"({Col(x => x.PartitionLockId)} IS NULL OR {Col(x => x.PartitionLockExpiresAt)} < @LockNowUtc)";
 

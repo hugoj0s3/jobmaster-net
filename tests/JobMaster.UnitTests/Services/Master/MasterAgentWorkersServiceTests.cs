@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
@@ -41,7 +43,7 @@ public class MasterAgentWorkersServiceTests
             hostService.Object);
 
         var act = async () =>
-            await sut.RegisterWorkerAsync("agent", "invalid name", workerLane: null, mode: AgentWorkerMode.Full, parallelismFactor: 1);
+            await sut.RegisterWorkerAsync("agent", "invalid name", workerLane: null, mode: AgentWorkerRecordMode.Full, parallelismFactor: 1);
         await act.Should().ThrowAsync<ArgumentException>().WithParameterName("workerName");
 
         repo.Verify(x => x.Insert(It.IsAny<GenericRecordEntry>()), Times.Never);
@@ -70,9 +72,9 @@ public class MasterAgentWorkersServiceTests
         // Host registration is now part of worker registration
         hostService
             .Setup(x => x.RegisterNewHostAsync())
-            .ReturnsAsync(new HostId(clusterId, "test-host"));
+            .ReturnsAsync(NewHost(clusterId, "test-host"));
 
-        // RegisterWorkerAsync now returns the materialized AgentWorkerModel, which resolves the
+        // RegisterWorkerAsync returns the worker record, which resolves the
         // worker's last heartbeat as part of the conversion.
         heartbeat
             .Setup(x => x.GetLastHeartbeats(It.IsAny<ResourceHeartbeatType>(), It.IsAny<IList<string>>()))
@@ -97,7 +99,7 @@ public class MasterAgentWorkersServiceTests
             $"{clusterId}:agent",
             "worker",
             workerLane: "lane",
-            mode: AgentWorkerMode.Full,
+            mode: AgentWorkerRecordMode.Full,
             parallelismFactor: 1);
 
         agentWorker.Id.Should().NotBeNullOrWhiteSpace();
@@ -128,7 +130,7 @@ public class MasterAgentWorkersServiceTests
 
         hostService
             .Setup(x => x.RegisterNewHostAsync())
-            .ReturnsAsync(new HostId(clusterId, "test-host"));
+            .ReturnsAsync(NewHost(clusterId, "test-host"));
 
         heartbeat
             .Setup(x => x.GetLastHeartbeats(It.IsAny<ResourceHeartbeatType>(), It.IsAny<IList<string>>()))
@@ -154,7 +156,7 @@ public class MasterAgentWorkersServiceTests
             null,
             "coordinator",
             workerLane: null,
-            mode: AgentWorkerMode.Coordinator,
+            mode: AgentWorkerRecordMode.Coordinator,
             parallelismFactor: 1);
 
         agentWorker.Id.Should().NotBeNullOrWhiteSpace();
@@ -215,7 +217,7 @@ public class MasterAgentWorkersServiceTests
 
         model.Should().NotBeNull();
         model!.AgentConnectionId.Should().BeNull();
-        model.Mode.Should().Be(AgentWorkerMode.Coordinator);
+        model.Mode.Should().Be(AgentWorkerRecordMode.Coordinator);
     }
 
     [Fact]
@@ -324,4 +326,10 @@ public class MasterAgentWorkersServiceTests
 
     private static JobMasterClusterConnectionConfig CreateClusterConfig(string clusterId)
         => JobMasterClusterConnectionConfig.Create(clusterId, "repo", "conn", isDefault: true);
+
+    private static HostRecord NewHost(string clusterId, string hostName)
+    {
+        var hostId = new HostId(clusterId, hostName);
+        return new HostRecord { ClusterId = clusterId, Id = hostId.IdValue, HostDisplayName = hostId.HostDisplayName };
+    }
 }

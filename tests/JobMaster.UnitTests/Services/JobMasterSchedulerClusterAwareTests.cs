@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
@@ -44,11 +46,11 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Active,
             MaxMessageByteSize = 1024 * 1024
-        });
+        }));
         
         buckets
             .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
@@ -97,11 +99,11 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Active,
             MaxMessageByteSize = 1024 * 1024
-        });
+        }));
 
         buckets
             .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
@@ -143,10 +145,10 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Archived,
-        });
+        }));
 
         var sut = new JobMasterSchedulerClusterAware(
             clusterConfig,
@@ -177,11 +179,11 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Migrating,
             MaxMessageByteSize = 1024 * 1024
-        });
+        }));
 
         buckets
             .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
@@ -230,11 +232,11 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Active,
             MaxMessageByteSize = 1
-        });
+        }));
 
         buckets
             .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
@@ -268,11 +270,11 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Active,
             MaxMessageByteSize = 1
-        });
+        }));
 
         buckets
             .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
@@ -315,10 +317,10 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Archived,
-        });
+        }));
 
         var sut = new JobMasterSchedulerClusterAware(
             clusterConfig,
@@ -349,11 +351,11 @@ public class JobMasterSchedulerClusterAwareTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Strict);
         var masterConfig = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
 
-        masterConfig.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId)
+        masterConfig.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)
         {
             ClusterMode = ClusterMode.Migrating,
             MaxMessageByteSize = 1024 * 1024
-        });
+        }));
 
         buckets
             .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
@@ -838,7 +840,7 @@ public class JobMasterSchedulerClusterAwareTests
         {
             [BulkInsertStatus.Inserted] = (inserted ?? Array.Empty<Guid>()).ToList(),
             [BulkInsertStatus.AlreadyInserted] = (alreadyInserted ?? Array.Empty<Guid>()).ToList(),
-            [BulkInsertStatus.Unknow] = (unknown ?? Array.Empty<Guid>()).ToList(),
+            [BulkInsertStatus.Unknown] = (unknown ?? Array.Empty<Guid>()).ToList(),
         };
 
     private sealed class Mocks
@@ -855,7 +857,7 @@ public class JobMasterSchedulerClusterAwareTests
         public Mocks(string clusterId, ClusterMode mode)
         {
             clusterConfig = CreateClusterConfigWithActiveAgent(clusterId, agentName: "a");
-            var model = new ClusterConfigurationModel(clusterId) { ClusterMode = mode, MaxMessageByteSize = 1024 * 1024 };
+            var model = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = mode, MaxMessageByteSize = 1024 * 1024 });
             MasterConfig.Setup(x => x.Get()).Returns(model);
             MasterConfig.Setup(x => x.GetFresh()).Returns(model);
         }

@@ -1,6 +1,6 @@
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions.Connections;
+using JobMaster.Sdk.Connections;
 
 namespace JobMaster.SqlBase.Connections;
 

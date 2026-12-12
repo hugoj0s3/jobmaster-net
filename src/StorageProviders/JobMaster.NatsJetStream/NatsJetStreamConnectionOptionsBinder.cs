@@ -15,7 +15,7 @@ internal sealed class NatsJetStreamConnectionOptionsBinder : IConnectionOptionsB
         "streamMaxAge", "streamNumReplicas"
     };
 
-    public string RepoType => NatsJetStreamConstants.RepositoryTypeId;
+    public string RepoType => NatsJetStreamConstants.RepoType;
 
     public void SetOptions(IAgentConnectionProviderSelector selector, IDictionary<string, object> options)
     {
@@ -62,7 +62,7 @@ internal sealed class NatsJetStreamConnectionOptionsBinder : IConnectionOptionsB
 
     public void SetOptions(IClusterConfigSelector selector, IDictionary<string, object> options)
         => throw new InvalidOperationException(
-            $"NATS JetStream ({NatsJetStreamConstants.RepositoryTypeId}) is not supported as a cluster master repository.");
+            $"NATS JetStream ({NatsJetStreamConstants.RepoType}) is not supported as a cluster master repository.");
 
     private static NatsAuthOpts? BuildAuthOpts(IDictionary<string, object> options)
     {

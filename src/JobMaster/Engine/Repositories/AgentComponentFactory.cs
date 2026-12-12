@@ -5,7 +5,7 @@ using JobMaster.Engine.Abstractions.Ioc;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Ioc;
-using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Repositories;
 
@@ -50,7 +50,7 @@ internal class AgentComponentFactory : JobMasterClusterAwareComponent, IAgentCom
 
         return fingerprintResolversByAgentConnectionId.GetOrAdd(connectionId, _ =>
         {
-            var repo = AwareComponentFactory.GetFingerprintResolver(config.RepositoryTypeId);
+            var repo = AwareComponentFactory.GetFingerprintResolver(config.RepoType);
             repo.Initialize(config);
             return repo;
         });
@@ -71,7 +71,7 @@ internal class AgentComponentFactory : JobMasterClusterAwareComponent, IAgentCom
 
          return repositoriesByAgentConnectionId.GetOrAdd(agentConnectionId, _ =>
          {
-             var repo = AwareComponentFactory.GetRepositoryDispatcher(agentCnnConfig.RepositoryTypeId);
+             var repo = AwareComponentFactory.GetRepositoryDispatcher(agentCnnConfig.RepoType);
              repo.Initialize(agentCnnConfig);
              return repo;
          });

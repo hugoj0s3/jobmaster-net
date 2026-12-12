@@ -1,4 +1,6 @@
-﻿using JobMaster.Engine.Abstractions.Extensions;
+﻿using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Extensions;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
@@ -37,7 +39,7 @@ internal class RecurringScheduleSavePendingOperation
     {
         schedule.Active();
         var result = await masterRecurringSchedulesService.BulkInsertIfNotExistsAsync(new List<RecurringScheduleRecord> { schedule });
-        if (result[BulkInsertStatus.Unknow].Contains(schedule.Id))
+        if (result[BulkInsertStatus.Unknown].Contains(schedule.Id))
         {
             return false;
         }
@@ -82,7 +84,7 @@ internal class RecurringScheduleSavePendingOperation
                     recentlyInsertedQueue.Enqueue(id);
                 }
 
-                if (bulkResult[BulkInsertStatus.Unknow].Count > 0)
+                if (bulkResult[BulkInsertStatus.Unknown].Count > 0)
                 {
                     allSaved = false;
                 }

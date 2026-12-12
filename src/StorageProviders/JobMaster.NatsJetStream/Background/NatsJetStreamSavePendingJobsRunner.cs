@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using JobMaster.Sdk.Services;
 using JobMaster.NatsJetStream.Agents;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;

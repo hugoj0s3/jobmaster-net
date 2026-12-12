@@ -107,7 +107,7 @@ public static class ScenarioFlavors
     {
         return new JsonObject
         {
-            ["RepositoryType"] = repositoryType,
+            ["RepoType"] = repositoryType,
             ["ConnectionString"] = connectionString
         };
     }

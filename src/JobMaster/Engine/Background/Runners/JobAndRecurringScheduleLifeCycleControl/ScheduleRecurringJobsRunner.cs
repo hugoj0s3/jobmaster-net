@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Keys;
@@ -40,7 +43,7 @@ internal class ScheduleRecurringJobsRunner : JobMasterRunner
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)
     {
         var configuration = masterClusterConfigurationService.Get();
-        if (configuration?.ClusterMode != ClusterMode.Active)
+        if (configuration?.ClusterMode != ClusterConfigurationRecordMode.Active)
         {
             return OnTickResult.Skipped(TimeSpan.FromMinutes(2));
         }

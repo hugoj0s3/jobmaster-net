@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
@@ -60,7 +62,7 @@ internal sealed class MigrateJobsRunner : JobMasterRunner
         if (probe.Count <= 0)
             return OnTickResult.Skipped(this);
 
-        var isArchived = cfg.ClusterMode == ClusterMode.Archived;
+        var isArchived = cfg.ClusterMode == ClusterConfigurationRecordMode.Archived;
         if (string.IsNullOrEmpty(cfg.TargetActiveClusterId))
         {
             if (isArchived)
@@ -92,7 +94,7 @@ internal sealed class MigrateJobsRunner : JobMasterRunner
         if (jobs.Count == 0)
             return OnTickResult.Skipped(this);
 
-        var intakeService = targetFactory.GetComponent<IMasterJobIntakeService>();
+        var intakeService = targetFactory.GetService<IMasterJobIntakeService>();
         var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(cfg.TargetActiveClusterId!);
         foreach (var partition in jobs.Partition(maxBatchSize))
         {
@@ -139,5 +141,5 @@ internal sealed class MigrateJobsRunner : JobMasterRunner
 
     // Archived clusters only get the odd late job; Migrating ones are draining real traffic.
     public override TimeSpan SucceedInterval =>
-        clusterConfigService.Get()?.ClusterMode == ClusterMode.Archived ? TimeSpan.FromMinutes(2.5) : TimeSpan.FromSeconds(30);
+        clusterConfigService.Get()?.ClusterMode == ClusterConfigurationRecordMode.Archived ? TimeSpan.FromMinutes(2.5) : TimeSpan.FromSeconds(30);
 }

@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -52,7 +53,7 @@ internal static class OperationThrottlerSettingsFactory
         var config = ResolveAgentConfig(agentConnectionId);
         var cacheKey = config.IsHybrid ? $"{agentConnectionId}:transport" : agentConnectionId;
         return InternalAgentThrottlers.GetOrAdd(cacheKey, _ =>
-            OperationThrottlerSettingsTemplateFactory.GetInternalAgentThrottlerTemplate(config.TransportConfig.RepositoryTypeId).Create());
+            OperationThrottlerSettingsTemplateFactory.GetInternalAgentThrottlerTemplate(config.TransportConfig.RepoType).Create());
     }
 
     public static OperationThrottler GetInternalAgentExecutionThrottler(string agentConnectionId)
@@ -65,7 +66,7 @@ internal static class OperationThrottlerSettingsFactory
         var config = ResolveAgentConfig(agentConnectionId);
         var cacheKey = config.IsHybrid ? $"{agentConnectionId}:execution" : agentConnectionId;
         return InternalAgentThrottlers.GetOrAdd(cacheKey, _ =>
-            OperationThrottlerSettingsTemplateFactory.GetInternalAgentThrottlerTemplate(config.ExecutionConfig.RepositoryTypeId).Create());
+            OperationThrottlerSettingsTemplateFactory.GetInternalAgentThrottlerTemplate(config.ExecutionConfig.RepoType).Create());
     }
 
     public static OperationThrottler GetSchedulingAgentThrottler(string agentConnectionId)
@@ -78,7 +79,7 @@ internal static class OperationThrottlerSettingsFactory
         return SchedulingAgentThrottlers.GetOrAdd(agentConnectionId, _ =>
         {
             var config = ResolveAgentConfig(agentConnectionId);
-            return OperationThrottlerSettingsTemplateFactory.GetSchedulingAgentThrottlerTemplate(config.TransportConfig.RepositoryTypeId).Create();
+            return OperationThrottlerSettingsTemplateFactory.GetSchedulingAgentThrottlerTemplate(config.TransportConfig.RepoType).Create();
         });
     }
 
@@ -115,7 +116,7 @@ internal static class OperationThrottlerSettingsFactory
         }
 
         var config = ResolveAgentConfig(agentConnectionId);
-        return OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(config.TransportConfig.RepositoryTypeId);
+        return OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(config.TransportConfig.RepoType);
     }
 
     public static int GetAgentExecutionMaxBatchSize(string agentConnectionId)
@@ -126,11 +127,11 @@ internal static class OperationThrottlerSettingsFactory
         }
 
         var config = ResolveAgentConfig(agentConnectionId);
-        return OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(config.ExecutionConfig.RepositoryTypeId);
+        return OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(config.ExecutionConfig.RepoType);
     }
 
     private static string MasterRepositoryTypeId(string clusterId) =>
-        JobMasterClusterConnectionConfig.Get(clusterId, includeNotReady: true).RepositoryTypeId;
+        JobMasterClusterConnectionConfig.Get(clusterId, includeNotReady: true).RepoType;
 
     private static JobMasterAgentConnectionConfig ResolveAgentConfig(string agentConnectionId)
     {

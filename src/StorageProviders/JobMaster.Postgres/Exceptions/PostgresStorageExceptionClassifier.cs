@@ -1,4 +1,3 @@
-using JobMaster.Engine.Abstractions.Exceptions;
 using Npgsql;
 using JobMaster.Sdk;
 
@@ -6,7 +5,7 @@ namespace JobMaster.Postgres.Exceptions;
 
 internal class PostgresStorageExceptionClassifier : IStorageExceptionClassifier
 {
-    public string RepositoryTypeId => PostgresRepositoryConstants.RepositoryTypeId;
+    public string RepoType => PostgresRepositoryConstants.RepoType;
 
     public StorageErrorKind? Classify(Exception ex)
     {

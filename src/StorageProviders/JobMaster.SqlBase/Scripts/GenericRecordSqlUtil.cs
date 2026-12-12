@@ -1,8 +1,6 @@
 using System.Data;
 using System.Text;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Serialization;
 using JobMaster.Sdk;
@@ -463,7 +461,7 @@ WHERE {string.Join(" AND ", where)}
         return string.Join(" AND ", parts);
     }
     
-    private string EntryTable() => sql.TableNameFor<GenericRecordEntry>(additionalConnConfig);
+    private string EntryTable() => sql.TableNameFor(SqlTableNames.GenericRecordEntry, additionalConnConfig);
 
     public string EntryTable(string groupId)
     {

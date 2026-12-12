@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using JobMaster.Sdk.Utils;
+using System.Text.Json.Serialization;
 using JobMaster.Engine.Utils;
 
 namespace JobMaster.Engine.Abstractions.Models.Hosts;

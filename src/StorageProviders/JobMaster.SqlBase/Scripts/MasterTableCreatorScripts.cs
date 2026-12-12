@@ -1,5 +1,3 @@
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Models.RecurringSchedules;
 using JobMaster.Sdk.Models;
@@ -29,7 +27,7 @@ internal static class MasterTableCreatorScripts
     public static IReadOnlyList<string> AllGenericRecordTableNames(ISqlGenerator sqlGenerator, string tablePrefix)
     {
         var names = new List<string>();
-        var baseEntryName = sqlGenerator.TableNameFor<GenericRecordEntry>(tablePrefix);
+        var baseEntryName = sqlGenerator.TableNameFor(SqlTableNames.GenericRecordEntry, tablePrefix);
         names.Add(baseEntryName);
         foreach (var suffix in GenericRecordSqlUtil.AllFamilySuffixes)
         {
@@ -40,7 +38,7 @@ internal static class MasterTableCreatorScripts
 
     public static string CreateRecurringScheduleTablesScript(ISqlGenerator sqlGenerator, string tablePrefix)
     {
-        var tableName = sqlGenerator.TableNameFor<RecurringSchedule>(tablePrefix);
+        var tableName = sqlGenerator.TableNameFor(SqlTableNames.RecurringSchedule, tablePrefix);
         
         var clusterIdCol = sqlGenerator.ColumnNameFor<SqlRecurringSchedulePersistenceRecord>(x => x.ClusterId);
         var clusterIdType = sqlGenerator.ColumnTypeFor<SqlRecurringSchedulePersistenceRecord>(x => x.ClusterId, length: 250, nullable: false);
@@ -212,7 +210,7 @@ internal static class MasterTableCreatorScripts
 
     public static string CreateJobTablesScript(ISqlGenerator sqlGenerator, string tablePrefix)
     {
-        var tableName = sqlGenerator.TableNameFor<Job>(tablePrefix);
+        var tableName = sqlGenerator.TableNameFor(SqlTableNames.Job, tablePrefix);
 
         // Types
         var clusterIdCol = sqlGenerator.ColumnNameFor<SqlJobPersistenceRecord>(x => x.ClusterId);
@@ -500,7 +498,7 @@ internal static class MasterTableCreatorScripts
 
     private static string CreateGenericRecordEntry(ISqlGenerator sqlGenerator, string tablePrefix, string familySuffix)
     {
-       var baseTableName = sqlGenerator.TableNameFor<GenericRecordEntry>(tablePrefix);
+       var baseTableName = sqlGenerator.TableNameFor(SqlTableNames.GenericRecordEntry, tablePrefix);
        var tableName = string.IsNullOrEmpty(familySuffix) ? baseTableName : $"{baseTableName}{familySuffix}";
        
         var recordIdCol = sqlGenerator.ColumnNameFor<GenericRecordEntry>(x => x.RecordUniqueId);
@@ -635,7 +633,7 @@ internal static class MasterTableCreatorScripts
         var primaryKeyName = sqlGenerator.NormalizeIdentifierForDb($"pk_{tablePrefix}generic_record_entry_value{sfx}");
         var foreignKeyName = sqlGenerator.NormalizeIdentifierForDb($"fk_{tablePrefix}generic_record_entry_value{sfx}");
         var primaryKey = $" CONSTRAINT {primaryKeyName} PRIMARY KEY ({recordIdCol}, {keyNameCol})";
-        var entryTableName = string.IsNullOrEmpty(familySuffix) ? sqlGenerator.TableNameFor<GenericRecordEntry>(tablePrefix) : $"{sqlGenerator.TableNameFor<GenericRecordEntry>(tablePrefix)}{familySuffix}";
+        var entryTableName = string.IsNullOrEmpty(familySuffix) ? sqlGenerator.TableNameFor(SqlTableNames.GenericRecordEntry, tablePrefix) : $"{sqlGenerator.TableNameFor(SqlTableNames.GenericRecordEntry, tablePrefix)}{familySuffix}";
         var foreignKey = $" CONSTRAINT {foreignKeyName} FOREIGN KEY ({recordIdCol}) REFERENCES {entryTableName} ({recordIdCol})";
         var createTableScript = $"CREATE TABLE {tableName} ({string.Join(", \n", columns)}, \n {primaryKey},\n {foreignKey}); \n";
         

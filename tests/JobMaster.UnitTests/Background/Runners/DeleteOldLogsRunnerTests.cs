@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models;
@@ -16,8 +17,8 @@ public class DeleteOldLogsRunnerTests
 {
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    private static ClusterConfigurationModel ConfigWithTtl(TimeSpan ttl)
-        => new("test-cluster") { DataRetentionTtl = ttl };
+    private static ClusterConfigurationRecord ConfigWithTtl(TimeSpan ttl)
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test-cluster") { DataRetentionTtl = ttl });
 
     private static LogRecord LogRecord(string clusterId, DateTime timestampUtc, JobMasterLogCategory? category = null)
         => new LogRecord
@@ -48,10 +49,10 @@ public class DeleteOldLogsRunnerTests
     public async Task OnTickAsync_WhenDataRetentionTtlIsNull_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        f.ClusterConfig.Config = new ClusterConfigurationModel("test-cluster")
+        f.ClusterConfig.Config = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test-cluster")
         {
             DataRetentionTtl = TimeSpan.Zero,
-        };
+        });
 
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);

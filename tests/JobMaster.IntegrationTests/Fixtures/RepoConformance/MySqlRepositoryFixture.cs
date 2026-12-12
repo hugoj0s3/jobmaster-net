@@ -55,7 +55,7 @@ public sealed class MySqlRepositoryFixture : RepositoryFixtureBase
 
         var rawRepo = factory.ClusterServiceProvider
             .GetRequiredKeyedService<IAgentRawMessagesDispatcherRepository>(
-                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(MySqlRepositoryConstants.RepositoryTypeId)
+                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(MySqlRepositoryConstants.RepoType)
             );
         rawRepo.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         AgentMessages = rawRepo;

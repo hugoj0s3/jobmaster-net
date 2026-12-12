@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Abstractions.Models.Hosts;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.BucketSelector;
@@ -37,7 +40,7 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        workers.Setup(x => x.GetWorkerAsync("w")).ReturnsAsync((AgentWorkerModel?)null);
+        workers.Setup(x => x.GetWorkerAsync("w")).ReturnsAsync((AgentWorkerRecord?)null);
 
         var sut = new MasterBucketsService(
             clusterConfig,
@@ -73,11 +76,12 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        var worker = new AgentWorkerModel(clusterId)
+        var worker = new AgentWorkerRecord
         {
+            ClusterId = clusterId,
             Id = "w",
             Name = "invalid name",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
+            AgentConnectionId = new AgentConnectionId(clusterId, "agent").IdValue,
             WorkerLane = "lane"
         };
 
@@ -121,11 +125,14 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        var worker = new AgentWorkerModel(clusterId)
+        var worker = new AgentWorkerRecord
         {
+            ClusterId = clusterId,
             Id = "w",
             Name = "worker",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
+            AgentConnectionId = new AgentConnectionId(clusterId, "agent").IdValue,
+            HostId = new HostId(clusterId, "host").IdValue,
+            HostDisplayName = "host",
             WorkerLane = "lane"
         };
 

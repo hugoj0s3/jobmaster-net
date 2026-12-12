@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Configuration;
 using JobMaster.MySql;
@@ -156,7 +158,7 @@ public class HybridAgentConnectionTests
     {
         var def = SingleDef("a1", "hybrid:Postgres&&MySql", "Host=localhost");
 
-        def.Invoking(d => d.Validate()).Should().Throw<ArgumentException>().WithMessage("*Invalid non-hybrid RepositoryType*");
+        def.Invoking(d => d.Validate()).Should().Throw<ArgumentException>().WithMessage("*Invalid non-hybrid RepoType*");
     }
 
     [Fact]
@@ -164,7 +166,7 @@ public class HybridAgentConnectionTests
     {
         var def = HybridDef("a1", "hybrid:Postgres&&MySql", "x", "Postgres", "y");
 
-        def.Invoking(d => d.Validate()).Should().Throw<ArgumentException>().WithMessage("*Invalid non-hybrid RepositoryType*");
+        def.Invoking(d => d.Validate()).Should().Throw<ArgumentException>().WithMessage("*Invalid non-hybrid RepoType*");
         def.AgentRepoType.Should().BeNull(); // not composed while a leg is invalid
     }
 
@@ -264,11 +266,11 @@ public class HybridAgentConnectionTests
         var agentCfg = clusterCfg.GetAgentConnectionConfig("hybrid-conn");
 
         agentCfg.IsHybrid.Should().BeTrue();
-        agentCfg.RepositoryTypeId.Should().Be("hybrid:NatsJetStream&&RavenDB");
+        agentCfg.RepoType.Should().Be("hybrid:NatsJetStream&&RavenDB");
         agentCfg.TransportConfig.Should().NotBeSameAs(agentCfg.ExecutionConfig);
-        agentCfg.TransportConfig.RepositoryTypeId.Should().Be("NatsJetStream");
+        agentCfg.TransportConfig.RepoType.Should().Be("NatsJetStream");
         agentCfg.TransportConfig.ConnectionString.Should().Be("nats://localhost:4222");
-        agentCfg.ExecutionConfig.RepositoryTypeId.Should().Be("RavenDB");
+        agentCfg.ExecutionConfig.RepoType.Should().Be("RavenDB");
         agentCfg.ExecutionConfig.ConnectionString.Should().Be("Urls=http://localhost:8080;Database=agent_exec");
         agentCfg.ExecutionConfig.GetCollectionPrefix().Should().Be("Exec_");
 
@@ -293,7 +295,7 @@ public class HybridAgentConnectionTests
 
         var agentCfg = JobMasterClusterConnectionConfig.Get(clusterId, includeNotReady: true).GetAgentConnectionConfig("raven-agent");
         agentCfg.IsHybrid.Should().BeFalse();
-        agentCfg.RepositoryTypeId.Should().Be("RavenDB");
+        agentCfg.RepoType.Should().Be("RavenDB");
         agentCfg.TransportConfig.ConnectionString.Should().Be("Urls=http://localhost:8080;Database=agent");
         agentCfg.TransportConfig.GetCollectionPrefix().Should().Be("Agent_");
     }
@@ -313,9 +315,9 @@ public class HybridAgentConnectionTests
         var agentCfg = clusterCfg.GetAgentConnectionConfig("single-agent");
 
         agentCfg.IsHybrid.Should().BeFalse();
-        agentCfg.RepositoryTypeId.Should().Be("Postgres");
+        agentCfg.RepoType.Should().Be("Postgres");
         agentCfg.TransportConfig.Should().BeSameAs(agentCfg.ExecutionConfig);
-        agentCfg.TransportConfig.RepositoryTypeId.Should().Be("Postgres");
+        agentCfg.TransportConfig.RepoType.Should().Be("Postgres");
 
         clusterCfg.GetAllAgentProviderConfigs().Where(p => ReferenceEquals(p, agentCfg.TransportConfig))
             .Should().ContainSingle();
@@ -340,7 +342,7 @@ public class HybridAgentConnectionTests
         var agentCfg = clusterCfg.GetAgentConnectionConfig("pg-hybrid");
 
         agentCfg.IsHybrid.Should().BeTrue();
-        agentCfg.RepositoryTypeId.Should().Be("hybrid:Postgres&&Postgres");
+        agentCfg.RepoType.Should().Be("hybrid:Postgres&&Postgres");
         agentCfg.TransportConfig.ConnectionString.Should().Be(connStr);
         agentCfg.ExecutionConfig.ConnectionString.Should().Be(connStr);
         agentCfg.TransportConfig.AdditionalConnConfig
@@ -403,7 +405,7 @@ public class HybridAgentConnectionTests
                 "Name": "Hybrid-1",
                 "ProtectConnectionChanges": false,
                 "Transport": {
-                    "RepositoryType": "NatsJetStream",
+                    "RepoType": "NatsJetStream",
                     "ConnectionString": "nats://localhost:4222",
                     "ConnectionOptions": {
                         "username": "natsuser",
@@ -411,7 +413,7 @@ public class HybridAgentConnectionTests
                     }
                 },
                 "Execution": {
-                    "RepositoryType": "RavenDB",
+                    "RepoType": "RavenDB",
                     "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb",
                     "ConnectionOptions": {
                         "collectionPrefix": "Exec_"
@@ -446,27 +448,27 @@ public class HybridAgentConnectionTests
 
     [Theory]
     [InlineData("""
-        "RepositoryType": "Postgres",
-        "Transport": { "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" },
-        "Execution": { "RepositoryType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
+        "RepoType": "Postgres",
+        "Transport": { "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" },
+        "Execution": { "RepoType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
         """)]
     [InlineData("""
         "ConnectionString": "Host=localhost;Database=agent;",
-        "Transport": { "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" },
-        "Execution": { "RepositoryType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
+        "Transport": { "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" },
+        "Execution": { "RepoType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
         """)]
     [InlineData("""
         "ConnectionOptions": { "tablePrefix": "jm_" },
-        "Transport": { "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" },
-        "Execution": { "RepositoryType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
+        "Transport": { "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" },
+        "Execution": { "RepoType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
         """)]
     [InlineData("""
         "ConnectionString": "Host=localhost;Database=agent;",
-        "Transport": { "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" }
+        "Transport": { "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" }
         """)]
     [InlineData("""
-        "RepositoryType": "Postgres",
-        "Execution": { "RepositoryType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
+        "RepoType": "Postgres",
+        "Execution": { "RepoType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }
         """)]
     public void ConfigFromJson_HybridAgent_MixingSingleAndHybridFields_ThrowsArgumentException(string agentBodyJson)
     {
@@ -491,13 +493,13 @@ public class HybridAgentConnectionTests
     [Theory]
     [InlineData("""
         "Transport": {
-            "RepositoryType": "NatsJetStream",
+            "RepoType": "NatsJetStream",
             "ConnectionString": "nats://localhost:4222"
         }
         """)]
     [InlineData("""
         "Execution": {
-            "RepositoryType": "RavenDB",
+            "RepoType": "RavenDB",
             "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb"
         }
         """)]
@@ -524,19 +526,19 @@ public class HybridAgentConnectionTests
     [Theory]
     [InlineData(
         """{ "ConnectionString": "nats://localhost:4222" }""",
-        """{ "RepositoryType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }""",
+        """{ "RepoType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }""",
         "*Transport*repoType*")]
     [InlineData(
-        """{ "RepositoryType": "NatsJetStream" }""",
-        """{ "RepositoryType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }""",
+        """{ "RepoType": "NatsJetStream" }""",
+        """{ "RepoType": "RavenDB", "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }""",
         "*Transport*connectionString*")]
     [InlineData(
-        """{ "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" }""",
+        """{ "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" }""",
         """{ "ConnectionString": "Urls=http://localhost:8080;Database=ExecDb" }""",
         "*Execution*repoType*")]
     [InlineData(
-        """{ "RepositoryType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" }""",
-        """{ "RepositoryType": "RavenDB" }""",
+        """{ "RepoType": "NatsJetStream", "ConnectionString": "nats://localhost:4222" }""",
+        """{ "RepoType": "RavenDB" }""",
         "*Execution*connectionString*")]
     public void ConfigFromJson_HybridAgent_IncompleteLegFields_FinishThrowsArgumentException(
         string transportJson,

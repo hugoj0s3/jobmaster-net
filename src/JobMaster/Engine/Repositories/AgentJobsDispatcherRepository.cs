@@ -5,7 +5,6 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Serialization;
 using JobMaster.Sdk.Repositories;

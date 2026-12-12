@@ -1,8 +1,5 @@
 using Dapper;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Ioc;
-using JobMaster.Engine.Abstractions.Repositories;
+using JobMaster.Sdk;
 using JobMaster.SqlBase;
 using JobMaster.SqlBase.Connections;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,63 +8,44 @@ namespace JobMaster.Postgres;
 
 internal class PostgresJobMasterRuntimeSetup : SqlJobMasterRuntimeSetup
 {
-    public override string RepositoryTypeId => PostgresRepositoryConstants.RepositoryTypeId;
+    public override string RepoType => PostgresRepositoryConstants.RepoType;
 
-    public override async Task OnBeforeStartAsync(IServiceProvider mainServiceProvider)
+    public override async Task OnBeforeStartAsync(IProviderRuntimeContext context)
     {
-        OperationThrottlerSettingsTemplateFactory.RegisterForMaster(
-            RepositoryTypeId,
-            maxBatchSize: 50,
-            throttlerSettingsTemplate: new OperationThrottlerSettingsTemplate(3, 1000));
-
-        OperationThrottlerSettingsTemplateFactory.RegisterForAgent(
-            RepositoryTypeId,
-            maxBatchSize: 50,
-            internalThrottlerSettingsTemplate: new OperationThrottlerSettingsTemplate(3, 1000),
-            schedulingThrottlerSettingsTemplate: new OperationThrottlerSettingsTemplate(10, 750));
-
-        await CreateCaseInsensitiveCollationAsync();
-        await base.OnBeforeStartAsync(mainServiceProvider);
+        await CreateCaseInsensitiveCollationAsync(context);
+        await base.OnBeforeStartAsync(context);
     }
 
-    private async Task CreateCaseInsensitiveCollationAsync()
+    private async Task CreateCaseInsensitiveCollationAsync(IProviderRuntimeContext context)
     {
-        var configs = JobMasterClusterConnectionConfig.GetAllConfigs()
-            .Where(cfg => cfg.RepositoryTypeId == RepositoryTypeId)
-            .ToList();
-
-        foreach (var clusterConfig in configs)
+        foreach (var cluster in context.Clusters)
         {
-            if (!clusterConfig.IsAutoProvisionSqlSchemaEnabled())
+            var clusterConfig = cluster.Config;
+            if (clusterConfig.RepoType != RepoType || !clusterConfig.IsAutoProvisionSqlSchemaEnabled())
             {
                 continue;
             }
 
-            var factory = JobMasterClusterAwareComponentFactories.GetFactory(clusterConfig.ClusterId);
-            var connManager = factory.ClusterServiceProvider.GetRequiredKeyedService<IDbConnectionManager>(this.RepositoryTypeId);
+            var connManager = cluster.Services.GetRequiredKeyedService<IDbConnectionManager>(this.RepoType);
 
             using var conn = await connManager.OpenAsync(clusterConfig.ConnectionString, clusterConfig.AdditionalConnConfig);
             await conn.ExecuteAsync(PostgresRepositoryConstants.CreateCaseInsensitiveCollationSql);
         }
-        
-        var agentConfigs = JobMasterClusterConnectionConfig
-            .GetAllConfigs()
-            .SelectMany(x => x.GetAllAgentProviderConfigs().Select(a => (ClusterConfig: x, AgentConfig: a)))
-            .Where(x => x.AgentConfig.RepositoryTypeId == RepositoryTypeId)
-            .ToList();
 
-        foreach (var (clusterConfig, config) in agentConfigs)
+        foreach (var cluster in context.Clusters)
         {
-            if (!clusterConfig.IsAutoProvisionSqlSchemaEnabled())
+            if (!cluster.Config.IsAutoProvisionSqlSchemaEnabled())
             {
                 continue;
             }
-            
-            var factory = JobMasterClusterAwareComponentFactories.GetFactory(clusterConfig.ClusterId);
-            var connManager = factory.ClusterServiceProvider.GetRequiredKeyedService<IDbConnectionManager>(config.RepositoryTypeId);
 
-            using var conn = await connManager.OpenAsync(config.ConnectionString, config.AdditionalConnConfig);
-            await conn.ExecuteAsync(PostgresRepositoryConstants.CreateCaseInsensitiveCollationSql);
+            foreach (var config in cluster.GetAgentConnections().Where(a => a.RepoType == RepoType))
+            {
+                var connManager = cluster.Services.GetRequiredKeyedService<IDbConnectionManager>(config.RepoType);
+
+                using var conn = await connManager.OpenAsync(config.ConnectionString, config.AdditionalConnConfig);
+                await conn.ExecuteAsync(PostgresRepositoryConstants.CreateCaseInsensitiveCollationSql);
+            }
         }
     }
 }

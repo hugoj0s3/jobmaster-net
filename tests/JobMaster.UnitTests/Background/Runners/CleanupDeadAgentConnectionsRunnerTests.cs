@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -19,18 +20,20 @@ public class CleanupDeadAgentConnectionsRunnerTests
     // Must match CleanupDeadAgentConnectionsRunner.DeleteAgentConnectionThreshold.
     private const int DeadThresholdMinutes = 30;
 
-    private static AgentConnectionModel FreshConnection(string clusterId, string name)
-        => new(clusterId)
+    private static AgentConnectionRecord FreshConnection(string clusterId, string name)
+        => new()
         {
-            Id = new AgentConnectionId(clusterId, name),
+            ClusterId = clusterId,
+            Id = new AgentConnectionId(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow,
             FingerprintCreatedAt = DateTime.UtcNow,
         };
 
-    private static AgentConnectionModel StaleConnection(string clusterId, string name, bool protect = false)
-        => new(clusterId)
+    private static AgentConnectionRecord StaleConnection(string clusterId, string name, bool protect = false)
+        => new()
         {
-            Id = new AgentConnectionId(clusterId, name),
+            ClusterId = clusterId,
+            Id = new AgentConnectionId(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-(DeadThresholdMinutes + 1)),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-2),
             ProtectConnectionChanges = protect,
@@ -76,7 +79,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
 
         result.Status.Should().Be(TicketResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().ContainSingle();
-        f.AgentConnectionService.Connections.Should().ContainSingle(c => c.Id.Name == "alive-conn");
+        f.AgentConnectionService.Connections.Should().ContainSingle(c => c.GetAgentConnectionId().Name == "alive-conn");
     }
 
     [Fact]
@@ -100,9 +103,10 @@ public class CleanupDeadAgentConnectionsRunnerTests
     {
         var f = RunnerFixture.Create();
         // Same threshold applies regardless of protection — within it, not yet eligible.
-        var recentProtected = new AgentConnectionModel(f.ClusterId)
+        var recentProtected = new AgentConnectionRecord
         {
-            Id = new AgentConnectionId(f.ClusterId, "recent-protected-conn"),
+            ClusterId = f.ClusterId,
+            Id = new AgentConnectionId(f.ClusterId, "recent-protected-conn").IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-2),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-1),
             ProtectConnectionChanges = true,
@@ -114,7 +118,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
 
         result.Status.Should().Be(TicketResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().BeEmpty();
-        f.AgentConnectionService.Connections.Should().ContainSingle(c => c.Id.Name == "recent-protected-conn");
+        f.AgentConnectionService.Connections.Should().ContainSingle(c => c.GetAgentConnectionId().Name == "recent-protected-conn");
     }
 
     [Fact]
@@ -122,9 +126,10 @@ public class CleanupDeadAgentConnectionsRunnerTests
     {
         var f = RunnerFixture.Create();
         // Heartbeat is just 2 minutes ago — well within the threshold.
-        var recent = new AgentConnectionModel(f.ClusterId)
+        var recent = new AgentConnectionRecord
         {
-            Id = new AgentConnectionId(f.ClusterId, "recent-conn"),
+            ClusterId = f.ClusterId,
+            Id = new AgentConnectionId(f.ClusterId, "recent-conn").IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-2),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-1),
         };
@@ -151,6 +156,6 @@ public class CleanupDeadAgentConnectionsRunnerTests
 
         result.Status.Should().Be(TicketResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().BeEmpty();
-        f.AgentConnectionService.Connections.Should().ContainSingle(c => c.Id.Name == reservedName);
+        f.AgentConnectionService.Connections.Should().ContainSingle(c => c.GetAgentConnectionId().Name == reservedName);
     }
 }

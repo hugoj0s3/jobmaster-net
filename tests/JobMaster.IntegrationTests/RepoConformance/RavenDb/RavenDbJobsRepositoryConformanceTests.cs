@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using JobMaster.IntegrationTests.RepoConformance.Jobs;
 using JobMaster.Engine.Utils;

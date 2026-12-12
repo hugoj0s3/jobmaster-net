@@ -3,12 +3,6 @@ using System.Linq.Expressions;
 using System.Text;
 using Dapper;
 using JobMaster.SqlBase.Extensions;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.SqlBase;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
@@ -27,7 +21,7 @@ internal abstract class SqlMasterGenericRecordRepository : JobMasterClusterAware
     protected GenericRecordSqlUtil genericUtil = null!;
     
     protected SqlMasterGenericRecordRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IDbConnectionManager connManager
     ) : base(clusterConnectionConfig)
     {
@@ -231,7 +225,7 @@ ORDER BY {cCreatedAt} ASC, {cRecordId} ASC");
         }
     }
 
-    private int MaxBatchSize => OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+    private int MaxBatchSize => SqlRepositoryConstants.MaxBatchSize;
     public virtual async Task BulkInsertAsync(IList<GenericRecordEntry> records)
     {
         if (records.Count == 0) return;

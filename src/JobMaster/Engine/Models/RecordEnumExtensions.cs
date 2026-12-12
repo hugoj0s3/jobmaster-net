@@ -32,4 +32,11 @@ internal static class RecordEnumExtensions
 
     public static bool IsFinalStatus(this RecurringScheduleRecordStatus status) => status.ToPublic().IsFinalStatus();
     public static bool IsCanceledOrInactive(this RecurringScheduleRecordStatus status) => status.ToPublic().IsCanceledOrInactive();
+
+    public static AgentWorkerRecordMode ToRecord(this AgentWorkerMode mode) => (AgentWorkerRecordMode)mode;
+    public static AgentWorkerMode ToPublic(this AgentWorkerRecordMode mode) => (AgentWorkerMode)mode;
+    public static bool IsFullOr(this AgentWorkerRecordMode mode, AgentWorkerMode other) => mode.ToPublic().IsFullOr(other);
+
+    public static ClusterConfigurationRecordMode ToRecord(this ClusterMode mode) => (ClusterConfigurationRecordMode)mode;
+    public static ClusterMode ToPublic(this ClusterConfigurationRecordMode mode) => (ClusterMode)mode;
 }

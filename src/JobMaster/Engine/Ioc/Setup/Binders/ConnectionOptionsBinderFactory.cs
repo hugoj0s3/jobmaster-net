@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Reflection;
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Ioc;
 using JobMaster.Engine.Reflection;
 
@@ -25,9 +27,14 @@ internal static class ConnectionOptionsBinderFactory
 
     private static Dictionary<string, IConnectionOptionsBinder> Discover()
     {
+        var providerBinders = typeof(IProviderOptionsBinder).GetCachedConcreteTypesOf()
+            .Where(t => t.GetConstructor(Type.EmptyTypes) != null)
+            .Select(t => (IConnectionOptionsBinder)new ProviderOptionsBinderAdapter((IProviderOptionsBinder)Activator.CreateInstance(t)!));
+
         return typeof(IConnectionOptionsBinder).GetCachedConcreteTypesOf()
             .Where(t => t.GetConstructor(Type.EmptyTypes) != null)
             .Select(t => (IConnectionOptionsBinder)Activator.CreateInstance(t)!)
+            .Concat(providerBinders)
             .ToDictionary(s => s.RepoType, s => s);
     }
 }

@@ -1,5 +1,4 @@
-﻿using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Sdk.Models;
+﻿using JobMaster.Sdk.Models;
 
 namespace JobMaster.SqlBase.Scripts;
 

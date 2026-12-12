@@ -1,7 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Utils;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Master;
 
@@ -10,14 +9,14 @@ namespace JobMaster.MySql.Master;
 internal class MySqlMasterDistributedLockerRepository : SqlMasterDistributedLockerRepository
 {
     public MySqlMasterDistributedLockerRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IDbConnectionManager connManager,
-        IJobMasterLogger logger) 
+        IJobMasterLogWriter logger) 
         : base(clusterConnectionConfig, connManager, logger)
     {
     }
 
-    public override string MasterRepoTypeId => MySqlRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => MySqlRepositoryConstants.RepoType;
 
     public override string? TryLock(string key, TimeSpan duration)
     {

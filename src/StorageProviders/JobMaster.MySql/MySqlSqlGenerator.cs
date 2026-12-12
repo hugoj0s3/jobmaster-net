@@ -84,7 +84,7 @@ internal class MySqlSqlGenerator : SqlGenerator
         return MySqlRepositoryConstants.CaseInsensitiveCollation;
     }
 
-    public override string RepositoryTypeId => MySqlRepositoryConstants.RepositoryTypeId;
+    public override string RepoType => MySqlRepositoryConstants.RepoType;
 
     protected override IDictionary<Type, string> TypeToSqlTypeMap => new Dictionary<Type, string>
     {

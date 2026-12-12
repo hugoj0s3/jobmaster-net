@@ -1,5 +1,5 @@
+using JobMaster.Sdk;
 using JobMaster.Configuration;
-using JobMaster.Engine.Abstractions.Ioc.Selectors;
 using JobMaster.SqlBase;
 
 namespace JobMaster.Postgres;
@@ -16,10 +16,11 @@ public static class ConfigExtensions
     public static T UsePostgresForMaster<T>(this T clusterConfigSelector, string connectionString, string? tablePrefix = null)
         where T : IBaseClusterConfigSelector<IClusterConfigSelector>
     {
-        clusterConfigSelector.ClusterConnString(connectionString);
-        clusterConfigSelector.ClusterRepoType(PostgresRepositoryConstants.RepositoryTypeId);
+        var target = ProviderConfiguration.From(clusterConfigSelector);
+        target.SetConnectionString(connectionString);
+        target.SetRepoType(PostgresRepositoryConstants.RepoType);
         if (tablePrefix != null)
-            clusterConfigSelector.AppendAdditionalConnConfigValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
+            target.SetConnectionValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
         return clusterConfigSelector;
     }
 
@@ -30,10 +31,11 @@ public static class ConfigExtensions
     public static T UsePostgresForAgent<T>(this T agentConfigSelector, string connectionString, string? tablePrefix = null)
         where T : IAgentConnectionProviderSelector
     {
-        agentConfigSelector.AgentConnString(connectionString);
-        agentConfigSelector.AgentRepoType(PostgresRepositoryConstants.RepositoryTypeId);
+        var target = ProviderConfiguration.From(agentConfigSelector);
+        target.SetConnectionString(connectionString);
+        target.SetRepoType(PostgresRepositoryConstants.RepoType);
         if (tablePrefix != null)
-            agentConfigSelector.AppendAdditionalConnConfigValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
+            target.SetConnectionValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
         return agentConfigSelector;
     }
 
@@ -47,10 +49,11 @@ public static class ConfigExtensions
         string connectionString,
         string? tablePrefix = null)
     {
-        standaloneConfigSelector.ClusterConnString(connectionString);
-        standaloneConfigSelector.ClusterRepoType(PostgresRepositoryConstants.RepositoryTypeId);
+        var target = ProviderConfiguration.From(standaloneConfigSelector);
+        target.SetConnectionString(connectionString);
+        target.SetRepoType(PostgresRepositoryConstants.RepoType);
         if (tablePrefix != null)
-            standaloneConfigSelector.AppendAdditionalConnConfigValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
+            target.SetConnectionValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
         return standaloneConfigSelector;
     }
 }

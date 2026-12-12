@@ -1,10 +1,6 @@
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Models.Jobs;
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
 using Dapper;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.SqlBase;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
@@ -12,21 +8,21 @@ using JobMaster.SqlBase.Master;
 using JobMaster.SqlBase.Models.Jobs;
 using JobMaster.SqlBase.Scripts;
 using System.Data;
-using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
+
+using JobMaster.MySql.Exceptions;
 
 namespace JobMaster.MySql.Master;
 
 internal class MySqlMasterJobsRepository : SqlMasterJobsRepository
 {
     public MySqlMasterJobsRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
-        IDbConnectionManager connectionManager,
-        IKnownExceptionIdentifier knownExceptionIdentifier) : base(clusterConnectionConfig, connectionManager, knownExceptionIdentifier)
+        IClusterConnectionConfig clusterConnectionConfig,
+        IDbConnectionManager connectionManager) : base(clusterConnectionConfig, connectionManager, new MySqlStorageExceptionClassifier())
     {
     }
 
-    public override string MasterRepoTypeId => MySqlRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => MySqlRepositoryConstants.RepoType;
     
     public override async Task<IList<JobRecord>> AcquireAndFetchAsync(
         JobQueryCriteria queryCriteria,
@@ -36,7 +32,7 @@ internal class MySqlMasterJobsRepository : SqlMasterJobsRepository
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
         if (queryCriteria == null) throw new ArgumentNullException(nameof(queryCriteria));
 
-        var nowUtcWithSkew = JobMasterConstants.NowUtcWithSkewTolerance();
+        var nowUtcWithSkew = JobMasterClock.NowUtcWithSkewTolerance();
         var expiresAtUtcKind = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
         var unlockedGuard = $"({Col(x => x.PartitionLockId)} IS NULL OR {Col(x => x.PartitionLockExpiresAt)} < @LockNowUtc)";
 
@@ -235,7 +231,7 @@ WHERE t.{Col(x => x.ClusterId)} = @ClusterId;";
             var updated = jobs.Where(j => updatedIds.Contains(j.Id)).ToList();
             foreach (var job in updated)
             {
-                job.SetVersion(newVersions[job.Id]);
+                job.Version = newVersions[job.Id];
             }
             return updated;
         }

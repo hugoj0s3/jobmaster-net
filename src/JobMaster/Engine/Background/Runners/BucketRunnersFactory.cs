@@ -10,7 +10,7 @@ using JobMaster.Engine.Background.Runners.DrainRunners;
 using JobMaster.Engine.Background.Runners.JobsExecution;
 using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
-using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background.Runners;
 
@@ -53,7 +53,7 @@ internal class BucketRunnersFactory : JobMasterClusterAwareComponent, IBucketRun
             throw new InvalidOperationException($"Agent connection {agentConnectionId} not found");
         }
 
-        return this.AwareComponentFactory.GetBucketAwareRunner<IDrainSavePendingJobsRunner>(agentCnnConfig.TransportConfig.RepositoryTypeId, backgroundAgentWorker);
+        return this.AwareComponentFactory.GetBucketAwareRunner<IDrainSavePendingJobsRunner>(agentCnnConfig.TransportConfig.RepoType, backgroundAgentWorker);
     }
 
     public IDrainProcessingJobsRunner NewDrainProcessingJobsRunner(
@@ -74,7 +74,7 @@ internal class BucketRunnersFactory : JobMasterClusterAwareComponent, IBucketRun
             throw new InvalidOperationException($"Agent connection {agentConnectionId} not found");
         }
 
-        return this.AwareComponentFactory.GetBucketAwareRunner<IDrainProcessingJobsRunner>(agentCnnConfig.ExecutionConfig.RepositoryTypeId, backgroundAgentWorker);
+        return this.AwareComponentFactory.GetBucketAwareRunner<IDrainProcessingJobsRunner>(agentCnnConfig.ExecutionConfig.RepoType, backgroundAgentWorker);
     }
 
     public IDrainSavePendingRecurringScheduleRunner NewDrainSavePendingRecurringScheduleRunner(
@@ -95,7 +95,7 @@ internal class BucketRunnersFactory : JobMasterClusterAwareComponent, IBucketRun
             throw new InvalidOperationException($"Agent connection {agentConnectionId} not found");
         }
 
-        return this.AwareComponentFactory.GetBucketAwareRunner<IDrainSavePendingRecurringScheduleRunner>(agentCnnConfig.TransportConfig.RepositoryTypeId, backgroundAgentWorker);
+        return this.AwareComponentFactory.GetBucketAwareRunner<IDrainSavePendingRecurringScheduleRunner>(agentCnnConfig.TransportConfig.RepoType, backgroundAgentWorker);
     }
 
     public IJobsExecutionRunner NewJobsExecutionRunner(
@@ -120,7 +120,7 @@ internal class BucketRunnersFactory : JobMasterClusterAwareComponent, IBucketRun
                 throw new InvalidOperationException($"Agent connection {agentConnectionId} not found");
             }
         
-            jobsExecutionRunner = this.AwareComponentFactory.GetBucketAwareRunner<IJobsExecutionRunner>(agentCnnConfig.ExecutionConfig.RepositoryTypeId, backgroundAgentWorker);
+            jobsExecutionRunner = this.AwareComponentFactory.GetBucketAwareRunner<IJobsExecutionRunner>(agentCnnConfig.ExecutionConfig.RepoType, backgroundAgentWorker);
 
         }
         
@@ -145,7 +145,7 @@ internal class BucketRunnersFactory : JobMasterClusterAwareComponent, IBucketRun
             throw new InvalidOperationException($"Agent connection {agentConnectionId} not found");
         }
         
-        var savePendingJobsRunner = this.AwareComponentFactory.GetBucketAwareRunner<ISavePendingJobsRunner>(agentCnnConfig.TransportConfig.RepositoryTypeId, backgroundAgentWorker);
+        var savePendingJobsRunner = this.AwareComponentFactory.GetBucketAwareRunner<ISavePendingJobsRunner>(agentCnnConfig.TransportConfig.RepoType, backgroundAgentWorker);
         return savePendingJobsRunner;
     }
 
@@ -164,7 +164,7 @@ internal class BucketRunnersFactory : JobMasterClusterAwareComponent, IBucketRun
             throw new InvalidOperationException($"Agent connection {agentConnectionId} not found");
         }
         
-        var savePendingJobsRunner = this.AwareComponentFactory.GetBucketAwareRunner<ISaveRecurringSchedulerRunner>(agentCnnConfig.TransportConfig.RepositoryTypeId, backgroundAgentWorker);
+        var savePendingJobsRunner = this.AwareComponentFactory.GetBucketAwareRunner<ISaveRecurringSchedulerRunner>(agentCnnConfig.TransportConfig.RepoType, backgroundAgentWorker);
         return savePendingJobsRunner;
     }
 }

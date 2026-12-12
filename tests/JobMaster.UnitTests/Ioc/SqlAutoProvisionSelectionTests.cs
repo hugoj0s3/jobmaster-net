@@ -1,5 +1,6 @@
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Background;
 using JobMaster.Engine.Abstractions.Ioc.Definitions;
 using JobMaster.Engine.Ioc.Setup;
 using JobMaster.SqlBase;
@@ -33,10 +34,10 @@ public class SqlAutoProvisionSelectionTests
         var enabledB = NewCluster(repoType);
         NewCluster(OtherRepoType);
 
-        var selected = new TestSqlRuntimeSetup(repoType).GetClustersToProvision();
+        var selected = new TestSqlRuntimeSetup(repoType).GetClustersToProvision(ProviderRuntimeContext.Create(null!));
 
-        selected.Select(c => c.ClusterId).Should().BeEquivalentTo(enabledA.ClusterId, enabledB.ClusterId);
-        selected.Should().NotContain(optedOut);
+        selected.Select(c => c.Config.ClusterId).Should().BeEquivalentTo(enabledA.ClusterId, enabledB.ClusterId);
+        selected.Select(c => c.Config).Should().NotContain(optedOut);
     }
 
     [Fact]
@@ -49,11 +50,11 @@ public class SqlAutoProvisionSelectionTests
         var optedOut = NewCluster(repoType, disableAutoProvision: true);
         optedOut.AddAgentConnectionString("single", "conn-opted-out", repoType);
 
-        var selected = new TestSqlRuntimeSetup(repoType).GetAgentConfigsToProvision();
+        var selected = new TestSqlRuntimeSetup(repoType).GetAgentConfigsToProvision(ProviderRuntimeContext.Create(null!));
 
         // The hybrid's execution leg is on another provider, so only its transport leg is selected.
         selected.Select(x => x.AgentConfig.ConnectionString).Should().BeEquivalentTo("conn-single", "conn-transport");
-        selected.Should().OnlyContain(x => ReferenceEquals(x.ClusterConfig, enabled));
+        selected.Should().OnlyContain(x => ReferenceEquals(x.Cluster.Config, enabled));
     }
 
     private static JobMasterClusterConnectionConfig NewCluster(string repositoryTypeId, bool disableAutoProvision = false)
@@ -71,9 +72,9 @@ public class SqlAutoProvisionSelectionTests
     {
         public TestSqlRuntimeSetup(string repositoryTypeId)
         {
-            RepositoryTypeId = repositoryTypeId;
+            RepoType = repositoryTypeId;
         }
 
-        public override string RepositoryTypeId { get; }
+        public override string RepoType { get; }
     }
 }

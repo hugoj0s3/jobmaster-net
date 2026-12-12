@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Text;
@@ -10,7 +11,6 @@ using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using NATS.Client.Core;
 using NATS.Client.JetStream;
@@ -69,7 +69,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
         var results = new string[messages.Count];
         var parallelOptions = new ParallelOptions
         {
-            MaxDegreeOfParallelism = OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(NatsJetStreamConstants.RepositoryTypeId),
+            MaxDegreeOfParallelism = OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(NatsJetStreamConstants.RepoType),
         };
         await JobMasterParallelUtil.ForEachAsync(messages.Select((message, index) => (message, index)), parallelOptions,
             async (item, _) =>
@@ -164,7 +164,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
     }
 
     public bool IsPollingBased => false;
-    public string AgentRepoTypeId => NatsJetStreamConstants.RepositoryTypeId;
+    public string AgentRepoTypeId => NatsJetStreamConstants.RepoType;
     
     protected async Task EnsureStreamAsync()
     {

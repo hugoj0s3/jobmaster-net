@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Reflection;
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
 using System.Reflection;
 using JobMaster.Engine.Abstractions.Ioc;
 using JobMaster.Engine.Reflection;
@@ -6,11 +9,12 @@ using JobMaster.Engine.Utils;
 namespace JobMaster.Engine.Ioc.Setup;
 
 /// <summary>
-/// Marks a class as a JobMaster IoC registration module.
-/// The class must implement two static methods:
-/// - public static string RepositoryType { get; }
-/// - public static void RegisterForMaster(IServiceCollection services)
-/// - public static void RegisterForAgent(IServiceCollection services)
+/// Marks a class as a JobMaster IoC registration module: the internal registration path, used by providers not yet on
+/// <see cref="IJobMasterStorageProvider"/> (which is looked up first).
+/// The class has these public static members (a provider that can't serve a role leaves its method out):
+/// - string RepositoryType { get; }
+/// - void RegisterForMaster(ClusterIocRegistration registration, string clusterId)
+/// - void RegisterForAgent(ClusterIocRegistration registration, string clusterId)
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
 internal sealed class JobMasterIocRegistrationAttribute : Attribute
@@ -24,12 +28,14 @@ internal sealed class JobMasterIocRegistrationAttribute : Attribute
     /// </summary>
     public static void RegisterProviderExtensionsForMaster(IClusterIocRegistration clusterIocRegistration, string repositoryType, string clusterId)
     {
-        RegisterProviderExtensions(clusterIocRegistration, repositoryType, clusterId, RegisterForMasterMethod, "master");
+        RegisterProviderExtensions(clusterIocRegistration, repositoryType, clusterId, RegisterForMasterMethod, "master",
+            provider => provider.RegisterMaster(new MasterProviderBuilder(clusterIocRegistration, provider.RepoType)));
     }
 
     public static void RegisterProviderExtensionsForAgent(IClusterIocRegistration clusterIocRegistration, string repositoryType, string clusterId)
     {
-        RegisterProviderExtensions(clusterIocRegistration, repositoryType, clusterId, RegisterForAgentMethod, "agent");
+        RegisterProviderExtensions(clusterIocRegistration, repositoryType, clusterId, RegisterForAgentMethod, "agent",
+            provider => provider.RegisterAgent(new AgentProviderBuilder(clusterIocRegistration, provider.RepoType)));
     }
 
     private static void RegisterProviderExtensions(
@@ -37,11 +43,27 @@ internal sealed class JobMasterIocRegistrationAttribute : Attribute
         string repositoryType,
         string clusterId,
         string registerMethodName,
-        string role)
+        string role,
+        Action<IJobMasterStorageProvider> registerStorageProvider)
     {
         RepoTypeAndFingerprintUtil.ValidateSingleRepoTypeId(repositoryType);
         repositoryType = ProviderAssemblies.ToKnownRepositoryType(repositoryType);
         ProviderAssemblies.EnsureLoaded(repositoryType);
+
+        var storageProvider = FindStorageProvider(repositoryType);
+        if (storageProvider != null)
+        {
+            try
+            {
+                registerStorageProvider(storageProvider);
+            }
+            catch (Exception ex) when (ex is not InvalidOperationException)
+            {
+                throw new InvalidOperationException($"Failed to register services from {storageProvider.GetType().FullName}", ex);
+            }
+
+            return;
+        }
 
         var providerFound = false;
         var registered = 0;
@@ -88,6 +110,22 @@ internal sealed class JobMasterIocRegistrationAttribute : Attribute
                 : $"No JobMaster provider found for repository type '{repositoryType}' (cluster '{clusterId}'). " +
                   ProviderAssemblies.MissingProviderHint(repositoryType));
         }
+    }
+
+    private static IJobMasterStorageProvider? FindStorageProvider(string repositoryType)
+    {
+        foreach (var type in typeof(IJobMasterStorageProvider).GetCachedConcreteTypesOf())
+        {
+            if (type.GetConstructor(Type.EmptyTypes) == null)
+                continue;
+
+            var provider = (IJobMasterStorageProvider)Activator.CreateInstance(type)!;
+            RepoTypeAndFingerprintUtil.ValidateSingleRepoTypeId(provider.RepoType);
+            if (provider.RepoType == repositoryType)
+                return provider;
+        }
+
+        return null;
     }
 
     private static IEnumerable<Type> GetRegistrationTypes()

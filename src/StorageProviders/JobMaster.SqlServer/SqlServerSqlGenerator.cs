@@ -122,7 +122,7 @@ CREATE INDEX {indexName} ON {tableName} ({cols});
         return $"/*{comments}*/";
     }
 
-    public override string RepositoryTypeId => SqlServerRepositoryConstants.RepositoryTypeId;
+    public override string RepoType => SqlServerRepositoryConstants.RepoType;
 
     protected override IDictionary<Type, string> TypeToSqlTypeMap => new Dictionary<Type, string>
     {

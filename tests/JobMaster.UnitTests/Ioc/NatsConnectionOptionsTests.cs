@@ -288,7 +288,7 @@ public class NatsConnectionOptionsTests
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [{
                 "Name": "Nats-1",
-                "RepositoryType": "NatsJetStream",
+                "RepoType": "NatsJetStream",
                 "ConnectionString": "nats://localhost",
                 "ConnectionOptions": {
                     "username": "natsuser",
@@ -319,7 +319,7 @@ public class NatsConnectionOptionsTests
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [{
                 "Name": "Nats-1",
-                "RepositoryType": "NatsJetStream",
+                "RepoType": "NatsJetStream",
                 "ConnectionString": "nats://localhost",
                 "ConnectionOptions": {
                     "tlsCaFile": "/etc/ca.pem",
@@ -350,7 +350,7 @@ public class NatsConnectionOptionsTests
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [{
                 "Name": "Nats-1",
-                "RepositoryType": "NatsJetStream",
+                "RepoType": "NatsJetStream",
                 "ConnectionString": "nats://localhost",
                 "ConnectionOptions": { "badKey": "x" }
             }]
@@ -373,7 +373,7 @@ public class NatsConnectionOptionsTests
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [{
                 "Name": "Nats-1",
-                "RepositoryType": "NatsJetStream",
+                "RepoType": "NatsJetStream",
                 "ConnectionString": "nats://localhost",
                 "ConnectionOptions": {
                     "Username": "alice",

@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -226,21 +228,23 @@ internal sealed record RunnerFixture(
 
     // â”€â”€ connection helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    public static AgentConnectionModel AliveAgentConnection(string clusterId, string name = "fake-agent")
-        => new(clusterId)
+    public static AgentConnectionRecord AliveAgentConnection(string clusterId, string name = "fake-agent")
+        => new()
         {
-            Id = new AgentConnectionId(clusterId, name),
+            ClusterId = clusterId,
+            Id = new AgentConnectionId(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow,
             FingerprintCreatedAt = DateTime.UtcNow,
         };
 
-    public static AgentConnectionModel DeadAgentConnection(
+    public static AgentConnectionRecord DeadAgentConnection(
         string clusterId,
         string name = "dead-agent",
         bool protectChanges = false)
-        => new(clusterId)
+        => new()
         {
-            Id = new AgentConnectionId(clusterId, name),
+            ClusterId = clusterId,
+            Id = new AgentConnectionId(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-10),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-1),
             ProtectConnectionChanges = protectChanges,
@@ -248,19 +252,29 @@ internal sealed record RunnerFixture(
 
     // â”€â”€ host helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    public static HostModel AliveHost(string clusterId, string hostName = "fake-host")
-        => new(clusterId)
+    public static HostRecord AliveHost(string clusterId, string hostName = "fake-host")
+    {
+        var hostId = new HostId(clusterId, hostName);
+        return new HostRecord
         {
-            Id = new HostId(clusterId, hostName),
+            ClusterId = clusterId,
+            Id = hostId.IdValue,
+            HostDisplayName = hostId.HostDisplayName,
             LastHeartbeat = DateTime.UtcNow,
         };
+    }
 
-    public static HostModel DeadHost(string clusterId, string hostName = "dead-host")
-        => new(clusterId)
+    public static HostRecord DeadHost(string clusterId, string hostName = "dead-host")
+    {
+        var hostId = new HostId(clusterId, hostName);
+        return new HostRecord
         {
-            Id = new HostId(clusterId, hostName),
+            ClusterId = clusterId,
+            Id = hostId.IdValue,
+            HostDisplayName = hostId.HostDisplayName,
             LastHeartbeat = DateTime.UtcNow.AddMinutes(-10),
         };
+    }
 
     // â”€â”€ recurring schedule helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 

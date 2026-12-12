@@ -1,4 +1,4 @@
-using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Sdk;
 
 namespace JobMaster.RavenDB;
 
@@ -10,14 +10,14 @@ namespace JobMaster.RavenDB;
 /// </summary>
 internal static class RavenDbDocumentNaming
 {
-    public static string CollectionName(JobMasterClusterConnectionConfig clusterConnConfig, string collection) =>
+    public static string CollectionName(IClusterConnectionConfig clusterConnConfig, string collection) =>
         $"{clusterConnConfig.GetCollectionPrefix()}{collection}";
 
-    public static string DocumentId(JobMasterClusterConnectionConfig clusterConnConfig, string collection, string entityId) =>
+    public static string DocumentId(IClusterConnectionConfig clusterConnConfig, string collection, string entityId) =>
         DocumentId(clusterConnConfig.GetCollectionPrefix(), clusterConnConfig.ClusterId, collection, entityId);
 
-    // Low-level form for callers that don't have a JobMasterClusterConnectionConfig in scope --
-    // RavenDbAgentRawFingerprintResolver only gets a JobMasterAgentConnectionConfig (via Initialize) plus
+    // Low-level form for callers that don't have a cluster config in scope --
+    // RavenDbAgentRawFingerprintResolver only gets an agent connection config (via Initialize) plus
     // clusterId/agentConnectionId as method parameters, never a cluster-aware config.
     public static string DocumentId(string prefix, string clusterId, string collection, string entityId) =>
         $"{prefix}{collection}/{clusterId}/{entityId}";

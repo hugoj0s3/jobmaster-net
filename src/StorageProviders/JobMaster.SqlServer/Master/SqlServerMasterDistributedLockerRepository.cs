@@ -1,7 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Utils;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Master;
 
@@ -10,13 +9,13 @@ namespace JobMaster.SqlServer.Master;
 internal class SqlServerMasterDistributedLockerRepository : SqlMasterDistributedLockerRepository
 {
     public SqlServerMasterDistributedLockerRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IDbConnectionManager connManager,
-        IJobMasterLogger logger) : base(clusterConnectionConfig, connManager, logger)
+        IJobMasterLogWriter logger) : base(clusterConnectionConfig, connManager, logger)
     {
     }
 
-    public override string MasterRepoTypeId => SqlServerRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => SqlServerRepositoryConstants.RepoType;
 
     public override string? TryLock(string key, TimeSpan leaseDuration)
     {

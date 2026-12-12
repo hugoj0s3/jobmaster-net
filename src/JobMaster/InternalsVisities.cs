@@ -7,14 +7,7 @@ using System.Runtime.CompilerServices;
 // Mocking frameworks
 [assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]
 
-[assembly: InternalsVisibleTo("Riok.Mapperly")]
-
 // Projects
-[assembly: InternalsVisibleTo("JobMaster.SqlBase")]
-[assembly: InternalsVisibleTo("JobMaster.Postgres")]
-[assembly: InternalsVisibleTo("JobMaster.MySql")]
-[assembly: InternalsVisibleTo("JobMaster.SqlServer")]
 [assembly: InternalsVisibleTo("JobMaster.NatsJetStream")]
 [assembly: InternalsVisibleTo("JobMaster.Api")]
-[assembly: InternalsVisibleTo("JobMaster.RavenDB")]
 

@@ -9,7 +9,6 @@ using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk;
 

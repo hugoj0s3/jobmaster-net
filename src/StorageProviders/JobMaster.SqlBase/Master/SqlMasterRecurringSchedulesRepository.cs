@@ -1,19 +1,9 @@
+using JobMaster.Sdk.Utils;
 using System.Data;
 using System.Linq.Expressions;
 using System.Text;
 using Dapper;
 using JobMaster.SqlBase.Extensions;
-using JobMaster.Engine.Utils;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils.Extensions;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Models.RecurringSchedules;
 using JobMaster.SqlBase.Scripts;
@@ -30,17 +20,17 @@ internal abstract class SqlMasterRecurringSchedulesRepository : JobMasterCluster
     protected string connString = string.Empty;
     protected JobMasterConfigDictionary additionalConnConfig = null!;
     protected GenericRecordSqlUtil genericUtil = null!;
-    protected readonly IKnownExceptionIdentifier knownExceptionIdentifier;
+    protected readonly IStorageExceptionClassifier exceptionClassifier;
     private readonly RetryDeadlockPolicy perRowDeadlockRetry;
 
     protected SqlMasterRecurringSchedulesRepository(
-        JobMasterClusterConnectionConfig clusterConnConfig,
+        IClusterConnectionConfig clusterConnConfig,
         IDbConnectionManager connManager,
-        IKnownExceptionIdentifier knownExceptionIdentifier) : base(clusterConnConfig)
+        IStorageExceptionClassifier exceptionClassifier) : base(clusterConnConfig)
     {
         this.connManager = connManager;
-        this.knownExceptionIdentifier = knownExceptionIdentifier;
-        perRowDeadlockRetry = new RetryDeadlockPolicy(knownExceptionIdentifier, TimeSpan.FromMilliseconds(50), 3);
+        this.exceptionClassifier = exceptionClassifier;
+        perRowDeadlockRetry = new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(50), 3);
         sql = SqlGeneratorFactory.Get(this.MasterRepoTypeId);
         connString = clusterConnConfig.ConnectionString;
         additionalConnConfig = clusterConnConfig.AdditionalConnConfig;
@@ -55,7 +45,7 @@ internal abstract class SqlMasterRecurringSchedulesRepository : JobMasterCluster
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
         if (queryCriteria == null) throw new ArgumentNullException(nameof(queryCriteria));
 
-        var nowUtcWithSkew = JobMasterConstants.NowUtcWithSkewTolerance();
+        var nowUtcWithSkew = JobMasterClock.NowUtcWithSkewTolerance();
         var expiresAtUtcKind = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
 
         var unlockedGuard = $"({Col(x => x.PartitionLockId)} IS NULL OR {Col(x => x.PartitionLockExpiresAt)} < @LockNowUtc)";
@@ -133,7 +123,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
             trans.Commit();
             
             // Update the in-memory model with the new version
-            scheduleRaw.SetVersion(rec.Version);
+            scheduleRaw.Version = rec.Version;
         }
         catch
         {
@@ -170,7 +160,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
             trans.Commit();
             
             // Update the in-memory model with the new version
-            scheduleRaw.SetVersion(rec.Version);
+            scheduleRaw.Version = rec.Version;
         }
         catch
         {
@@ -229,7 +219,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
             }
 
             trans.Commit();
-            scheduleRaw.SetVersion(rec.Version);
+            scheduleRaw.Version = rec.Version;
         }
         catch
         {
@@ -263,7 +253,7 @@ WHERE {Col(x => x.ClusterId)} = @ClusterId
             }
 
             trans.Commit();
-            scheduleRaw.SetVersion(rec.Version);
+            scheduleRaw.Version = rec.Version;
         }
         catch
         {
@@ -507,7 +497,7 @@ FROM schedules_page s
         try
         {
             var affected = 0;
-            var maxBatchSize = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+            var maxBatchSize = SqlRepositoryConstants.MaxBatchSize;
             foreach (var idsPartition in ids.Partition(maxBatchSize).ToList())
             {
                 var inClause = sql.InClauseFor(cId, "@Ids");
@@ -561,7 +551,7 @@ FROM schedules_page s
                 insertedIds.AddRange(await perRowDeadlockRetry.ExecAsync(() =>
                     InsertIfNotExistsInOneTransactionAsync(new List<RecurringScheduleRecord> { schedule })));
             }
-            catch (Exception ex) when (knownExceptionIdentifier.Identify(MasterRepoTypeId, ex) == StorageErrorKind.DuplicateKey)
+            catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey)
             {
                 // Saved by the other writer: already exists, not inserted by us.
             }
@@ -572,14 +562,14 @@ FROM schedules_page s
 
     private bool IsBatchConflict(Exception ex)
     {
-        var id = knownExceptionIdentifier.Identify(MasterRepoTypeId, ex);
+        var id = exceptionClassifier.Classify(ex);
         return id is StorageErrorKind.DuplicateKey or StorageErrorKind.Deadlock;
     }
 
     private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<RecurringScheduleRecord> schedules)
     {
         var t = TableName();
-        var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatch = SqlRepositoryConstants.MaxBatchSize;
         var insertedIds = new List<Guid>();
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -648,7 +638,7 @@ FROM schedules_page s
             var rec = SqlRecurringSchedulePersistenceConvertUtil.ToPersistence(schedule);
             rec.Version = JobMasterRandomUtil.NewGuid4().ToString("N").ToLowerInvariant();
             // Like the single insert: the model's next update is checked against this version.
-            schedule.SetVersion(rec.Version);
+            schedule.Version = rec.Version;
 
             selects.Add($@"SELECT @ClusterId_{i}, @Id_{i}, @Expression_{i}, @ExpressionTypeId_{i}, @JobDefinitionId_{i}, @StaticDefinitionId_{i}, @ProfileId_{i}, @Status_{i}, @RecurringScheduleType_{i}, @StaticDefinitionLastEnsured_{i}, @TerminatedAt_{i}, @MsgData_{i}, @MetadataJson_{i}, @Priority_{i}, @MaxNumberOfRetries_{i}, @TimeoutTicks_{i}, @BucketId_{i}, @AgentConnectionId_{i}, @AgentWorkerId_{i}, @PartitionLockId_{i}, @HostId_{i}, @HostDisplayName_{i}, @PartitionLockExpiresAt_{i}, @CreatedAt_{i}, @StartAfter_{i}, @EndBefore_{i}, @LastPlanCoverageUntil_{i}, @LastExecutedPlan_{i}, @HasFailedOnLastPlanExecution_{i}, @IsJobCancellationPending_{i}, @WorkerLane_{i}, @Version_{i}
 WHERE NOT EXISTS (SELECT 1 FROM {t} WHERE {cClusterId} = @ExistsClusterId_{i} AND {cId} = @ExistsId_{i})");
@@ -842,7 +832,7 @@ SELECT {selectCols} FROM {t} s
                 ? $"(s.{Col(x => x.PartitionLockId)} IS NOT NULL AND s.{Col(x => x.PartitionLockExpiresAt)} > @NowUtc)"
                 : $"(s.{Col(x => x.PartitionLockId)} IS NULL OR s.{Col(x => x.PartitionLockExpiresAt)} < @NowUtcWithSkewPadding)");
             args.Add("NowUtc", DateTime.UtcNow);
-            args.Add("NowUtcWithSkewPadding", JobMasterConstants.NowUtcWithSkewTolerance());
+            args.Add("NowUtcWithSkewPadding", JobMasterClock.NowUtcWithSkewTolerance());
         }
 
         if (c.StartAfterTo.HasValue)
@@ -930,7 +920,7 @@ SELECT {selectCols} FROM {t} s
 
     protected string TableName()
     {
-        return sql.TableNameFor<RecurringSchedule>(additionalConnConfig);
+        return sql.TableNameFor(SqlTableNames.RecurringSchedule, additionalConnConfig);
     }
 
     // No more generic-record entry/value LEFT JOIN columns here -- Metadata is read straight off

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using JobMaster.RavenDB;
 using JobMaster.RavenDB.Agents;
@@ -29,7 +30,7 @@ public sealed class RavenDbAgentRawFingerprintResolverConformanceTests
         resolver.Initialize(
             $"{fixture.ClusterId}:{agentConnectionId}",
             new JobMasterAgentProviderConfig(
-                RavenDbRepositoryConstants.RepositoryTypeId,
+                RavenDbRepositoryConstants.RepoType,
                 fixture.ConnectionString));
         return resolver;
     }

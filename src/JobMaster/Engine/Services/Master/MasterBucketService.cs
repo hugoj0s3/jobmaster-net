@@ -1,4 +1,7 @@
-﻿using System;
+﻿using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using System;
+using JobMaster.Sdk.Services;
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.BucketSelector;
@@ -15,7 +18,6 @@ using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
@@ -37,6 +39,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
     private readonly SentinelCachedReader sentinelCachedReader;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
     private readonly IJobMasterLogger logger;
+    private readonly JobMasterClusterConnectionConfig clusterConnectionConfig;
     private static readonly ConcurrentDictionary<string, int> Seq = new();
 
     private JobMasterInMemoryKeys cacheKeys = null!;
@@ -65,12 +68,13 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         this.masterAgentsDispatcherService = masterAgentsDispatcherService;
         this.masterClusterConfigurationService = masterClusterConfigurationService;
         this.logger = logger;
+        this.clusterConnectionConfig = clusterConnConfig;
 
         cacheKeys = new JobMasterInMemoryKeys(clusterConnConfig.ClusterId);
         sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
         lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
 
-        this.retryDeadlockPolicy = new RetryDeadlockPolicy(knownExceptionIdentifier, TimeSpan.FromMilliseconds(250), 3);
+        this.retryDeadlockPolicy = new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
         this.sentinelCachedReader = new SentinelCachedReader(jobMasterMemoryCache, masterChangesSentinelService);
     }
 
@@ -108,18 +112,18 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         BucketType type = BucketType.Standard)
     {
         var worker = await this.masterAgentWorkersService.GetWorkerAsync(workerId);
-        var agentConfiguration = ClusterConnConfig.GetAgentConnectionConfig(agentConnectionId.IdValue);
+        var agentConfiguration = clusterConnectionConfig.GetAgentConnectionConfig(agentConnectionId.IdValue);
 
         ValidateAgentAndWorker(agentConnectionId, workerId, worker, agentConfiguration);
 
         var bucketModel = CreateAndValidateBucketRecord(
             agentConnectionId,
-            worker!.HostId,
+            worker!.GetHostId(),
             workerId,
             priority,
             worker!.Name,
             worker?.WorkerLane,
-            agentConfiguration.RepositoryTypeId,
+            agentConfiguration.RepoType,
             type);
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
@@ -315,7 +319,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             .Where(b => !string.IsNullOrWhiteSpace(b?.AgentConnectionId?.IdValue))
             .Where(b => !jobPriority.HasValue || b.Priority == jobPriority)
             .Where(b => string.Equals(b.WorkerLane ?? string.Empty, workerLane ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-            .Where(b => ClusterConnConfig.TryGetAgentConnectionConfig(b.AgentConnectionId.IdValue) != null)
+            .Where(b => clusterConnectionConfig.TryGetAgentConnectionConfig(b.AgentConnectionId.IdValue) != null)
             .OrderByDescending(x => x.CreatedAt)
             .ToList();
     }
@@ -338,7 +342,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             Priority = priority,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
-            Color = JobMasterRandomUtil.GetEnum<BucketColor>(),
             WorkerLane = workerLane,
             RepositoryTypeId = repositoryTypeId,
             BucketType = type,

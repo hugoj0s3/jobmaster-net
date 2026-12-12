@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Reflection;
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using System.Globalization;
 using System.Text.Json;
 using JobMaster.Configuration;
@@ -37,8 +40,13 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Ioc.Setup;
 
-internal class ClusterConfigBuilder : IClusterConfigSelector
+internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTarget
 {
+    void IProviderConfigTarget.SetRepoType(string repoType) => ClusterRepoType(repoType);
+    void IProviderConfigTarget.SetConnectionString(string connectionString) => ClusterConnString(connectionString);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
+        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+
     internal readonly ClusterDefinition clusterDefinition = new();
     
     private readonly IServiceCollection services;
@@ -244,6 +252,13 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
             // duplicate would run (and report its validation errors) twice.
             services.TryAddEnumerable(ServiceDescriptor.Scoped(typeof(IJobMasterRuntimeSetup), runtimeSetupType));
             clusterServiceRegistration.ClusterServices.AddScoped(typeof(IJobMasterRuntimeSetup), runtimeSetupType);
+        }
+
+        foreach (var providerSetupType in typeof(IProviderRuntimeSetup).GetCachedConcreteTypesOf())
+        {
+            var adapterType = typeof(ProviderRuntimeSetupAdapter<>).MakeGenericType(providerSetupType);
+            services.TryAddEnumerable(ServiceDescriptor.Scoped(typeof(IJobMasterRuntimeSetup), adapterType));
+            clusterServiceRegistration.ClusterServices.AddScoped(typeof(IJobMasterRuntimeSetup), adapterType);
         }
         
         // Automatically register all IJobMasterHandler implementations. TryAdd: once per handler across clusters and
@@ -513,6 +528,15 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
         PropertyNameCaseInsensitive = true,
     };
 
+    private static void ThrowIfRenamedRepositoryType(string? agentConnectionName, params string?[] values)
+    {
+        if (values.Any(v => v != null))
+        {
+            throw new ArgumentException(
+                $"Agent connection '{agentConnectionName}' uses 'RepositoryType', which was renamed to 'RepoType' (the same key the cluster uses).");
+        }
+    }
+
     private static Dictionary<string, object> ToIgnoreCase(Dictionary<string, object> source)
         => new(source, StringComparer.OrdinalIgnoreCase);
 
@@ -596,12 +620,14 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
 
             foreach (var agent in config.AgentConnections ?? [])
             {
+                ThrowIfRenamedRepositoryType(agent.Name, agent.RepositoryType, agent.Transport?.RepositoryType, agent.Execution?.RepositoryType);
+
                 bool hasHybrid = agent.Transport != null || agent.Execution != null;
-                bool hasSingle = !string.IsNullOrEmpty(agent.RepositoryType) || !string.IsNullOrEmpty(agent.ConnectionString) || agent.ConnectionOptions != null;
+                bool hasSingle = !string.IsNullOrEmpty(agent.RepoType) || !string.IsNullOrEmpty(agent.ConnectionString) || agent.ConnectionOptions != null;
 
                 if (hasHybrid && hasSingle)
                 {
-                    throw new ArgumentException($"Agent connection '{agent.Name}' cannot mix single-provider fields (RepositoryType/ConnectionString/ConnectionOptions) with hybrid fields (Transport/Execution).");
+                    throw new ArgumentException($"Agent connection '{agent.Name}' cannot mix single-provider fields (RepoType/ConnectionString/ConnectionOptions) with hybrid fields (Transport/Execution).");
                 }
 
                 if (hasHybrid)
@@ -618,31 +644,31 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
 
                     hybridSel.Transport(t =>
                     {
-                        if (agent.Transport.RepositoryType != null)
-                            t.AgentRepoType(agent.Transport.RepositoryType);
+                        if (agent.Transport.RepoType != null)
+                            t.AgentRepoType(agent.Transport.RepoType);
                         if (agent.Transport.ConnectionString != null)
                             t.AgentConnString(agent.Transport.ConnectionString);
-                        if (agent.Transport.ConnectionOptions != null && agent.Transport.RepositoryType != null)
-                            ConnectionOptionsBinderFactory.Create(agent.Transport.RepositoryType).SetOptions(t, ToIgnoreCase(agent.Transport.ConnectionOptions));
+                        if (agent.Transport.ConnectionOptions != null && agent.Transport.RepoType != null)
+                            ConnectionOptionsBinderFactory.Create(agent.Transport.RepoType).SetOptions(t, ToIgnoreCase(agent.Transport.ConnectionOptions));
                     });
 
                     hybridSel.Execution(e =>
                     {
-                        if (agent.Execution.RepositoryType != null)
-                            e.AgentRepoType(agent.Execution.RepositoryType);
+                        if (agent.Execution.RepoType != null)
+                            e.AgentRepoType(agent.Execution.RepoType);
                         if (agent.Execution.ConnectionString != null)
                             e.AgentConnString(agent.Execution.ConnectionString);
-                        if (agent.Execution.ConnectionOptions != null && agent.Execution.RepositoryType != null)
-                            ConnectionOptionsBinderFactory.Create(agent.Execution.RepositoryType).SetOptions(e, ToIgnoreCase(agent.Execution.ConnectionOptions));
+                        if (agent.Execution.ConnectionOptions != null && agent.Execution.RepoType != null)
+                            ConnectionOptionsBinderFactory.Create(agent.Execution.RepoType).SetOptions(e, ToIgnoreCase(agent.Execution.ConnectionOptions));
                     });
                 }
                 else
                 {
-                    var agentSel = AddAgentConnectionConfig(agent.Name!, agent.RepositoryType, agent.ConnectionString);
+                    var agentSel = AddAgentConnectionConfig(agent.Name!, agent.RepoType, agent.ConnectionString);
                     if (agent.ProtectConnectionChanges.HasValue)
                         agentSel.ProtectConnectionChanges(agent.ProtectConnectionChanges.Value);
-                    if (agent.ConnectionOptions != null && agent.RepositoryType != null)
-                        ConnectionOptionsBinderFactory.Create(agent.RepositoryType).SetOptions(agentSel, ToIgnoreCase(agent.ConnectionOptions));
+                    if (agent.ConnectionOptions != null && agent.RepoType != null)
+                        ConnectionOptionsBinderFactory.Create(agent.RepoType).SetOptions(agentSel, ToIgnoreCase(agent.ConnectionOptions));
                 }
             }
 
@@ -677,8 +703,13 @@ internal class ClusterConfigBuilder : IClusterConfigSelector
     }
 }
 
-internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
+internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector, IProviderConfigTarget
 {
+    void IProviderConfigTarget.SetRepoType(string repoType) => ClusterRepoType(repoType);
+    void IProviderConfigTarget.SetConnectionString(string connectionString) => ClusterConnString(connectionString);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
+        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+
     private readonly ClusterDefinition clusterDefinition;
 
     public ClusterStandaloneConfigBuilder(ClusterDefinition clusterDefinition)

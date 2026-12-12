@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -94,7 +97,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
         }
 
         var configuration = masterClusterConfigurationService.Get();
-        if (configuration?.ClusterMode != ClusterMode.Active)
+        if (configuration?.ClusterMode != ClusterConfigurationRecordMode.Active)
         {
             return OnTickResult.Skipped(this);
         }

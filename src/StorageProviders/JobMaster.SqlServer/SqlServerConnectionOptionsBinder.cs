@@ -1,5 +1,4 @@
-using JobMaster.Configuration;
-using JobMaster.Engine.Abstractions.Ioc;
+using JobMaster.Sdk;
 using JobMaster.SqlBase;
 
 namespace JobMaster.SqlServer;
@@ -7,29 +6,29 @@ namespace JobMaster.SqlServer;
 // JSON-config counterpart to ConfigExtensions.UseSqlServerForMaster/UseSqlServerForAgent's tablePrefix
 // parameter. Mirrors RavenDbConnectionOptionsBinder/NatsJetStreamConnectionOptionsBinder's shape
 // (auto-discovered by ConnectionOptionsBinderFactory the same way).
-internal sealed class SqlServerConnectionOptionsBinder : IConnectionOptionsBinder
+internal sealed class SqlServerConnectionOptionsBinder : IProviderOptionsBinder
 {
     private static readonly HashSet<string> KnownKeys = new(StringComparer.OrdinalIgnoreCase) { "tablePrefix" };
 
-    public string RepoType => SqlServerRepositoryConstants.RepositoryTypeId;
+    public string RepoType => SqlServerRepositoryConstants.RepoType;
 
-    public void SetOptions(IClusterConfigSelector selector, IDictionary<string, object> options)
+    public void SetClusterOptions(IProviderConfigTarget target, IDictionary<string, object> options)
     {
         ValidateKeys(options);
         var tablePrefix = GetString(options, "tablePrefix");
         if (tablePrefix != null)
         {
-            selector.AppendAdditionalConnConfigValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
+            target.SetConnectionValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
         }
     }
 
-    public void SetOptions(IAgentConnectionProviderSelector selector, IDictionary<string, object> options)
+    public void SetAgentOptions(IProviderConfigTarget target, IDictionary<string, object> options)
     {
         ValidateKeys(options);
         var tablePrefix = GetString(options, "tablePrefix");
         if (tablePrefix != null)
         {
-            selector.AppendAdditionalConnConfigValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
+            target.SetConnectionValue(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey, tablePrefix);
         }
     }
 

@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk;
@@ -100,7 +102,7 @@ internal sealed class AgentConnectionDefinition
     private string? HybridRepoTypeOrNull() =>
         RepoTypeAndFingerprintUtil.IsValidSingleRepoTypeId(Transport.AgentRepoType) &&
         RepoTypeAndFingerprintUtil.IsValidSingleRepoTypeId(Execution.AgentRepoType)
-            ? RepoTypeAndFingerprintUtil.FormatHybridRepoType(Transport.AgentRepoType!, Execution.AgentRepoType!)
+            ? ProviderAssemblies.FormatHybridRepoType(Transport.AgentRepoType!, Execution.AgentRepoType!)
             : null;
 
     private (bool IsValid, string? Error) IsValidLeg(AgentProviderDefinition leg, string role)

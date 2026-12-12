@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using System.Reflection;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Reflection;
@@ -20,7 +21,7 @@ internal static class JobUtil
         return jobDefinitionId;
     }
     
-    public static TimeSpan GetTimeout(Type jobHandlerType, TimeSpan? timeout, ClusterConfigurationModel? masterConfig)
+    public static TimeSpan GetTimeout(Type jobHandlerType, TimeSpan? timeout, ClusterConfigurationRecord? masterConfig)
     {
         if (timeout is null)
         {
@@ -90,7 +91,7 @@ internal static class JobUtil
         return result;
     }
 
-    public static int GetMaxNumberOfRetries(Type jobHandlerType, int? maxNumberOfRetries, ClusterConfigurationModel? masterConfig)
+    public static int GetMaxNumberOfRetries(Type jobHandlerType, int? maxNumberOfRetries, ClusterConfigurationRecord? masterConfig)
     {
         var result = JobMasterDefaults.MaxRetryCount;
         if (maxNumberOfRetries is null)

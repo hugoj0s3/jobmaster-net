@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
@@ -81,7 +84,7 @@ internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner
             var purgeCount = 0;
             if (archiveFactory != null)
             {
-                var archiveService = archiveFactory.GetComponent<IMasterJobIntakeService>();
+                var archiveService = archiveFactory.GetService<IMasterJobIntakeService>();
                 var candidates = await jobsRepo.QueryFinalizedToPurgeAsync(cutoff, BackgroundAgentWorker.TransferBatchSize);
                 var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(cfg.TargetArchivedClusterId!);
                 foreach (var partition in candidates.Partition(maxBatchSize))

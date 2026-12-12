@@ -1,19 +1,21 @@
-﻿using JobMaster.Engine.Abstractions.Models.Hosts;
+﻿using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
+using JobMaster.Engine.Abstractions.Models.Hosts;
 
 namespace JobMaster.Engine.Abstractions.Models.Agents;
 
 internal class AgentWorkerSnapshot : JobMasterBaseModel
 {
-    public AgentWorkerSnapshot(AgentWorkerModel model) : base(model.ClusterId)
+    public AgentWorkerSnapshot(AgentWorkerRecord worker) : base(worker.ClusterId)
     {
-        Id = model.Id;
-        Name = model.Name;
-        HostId = model.HostId;
-        AgentConnectionId = model.AgentConnectionId;
-        CreatedAt = model.CreatedAt;
-        Mode = model.Mode;
-        WorkerLane = model.WorkerLane;
-        ParallelismFactor = model.ParallelismFactor;
+        Id = worker.Id;
+        Name = worker.Name;
+        HostId = worker.GetHostId();
+        AgentConnectionId = worker.GetAgentConnectionId();
+        CreatedAt = worker.CreatedAt;
+        Mode = worker.Mode.ToPublic();
+        WorkerLane = worker.WorkerLane;
+        ParallelismFactor = worker.ParallelismFactor;
     }
     
     public string Id { get; private set; } = string.Empty;

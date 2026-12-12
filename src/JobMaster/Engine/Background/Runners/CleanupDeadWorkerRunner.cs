@@ -1,4 +1,7 @@
+using JobMaster.Sdk.Keys;
+using JobMaster.Engine.Abstractions.Models.Agents;
 ﻿using System.Collections.Concurrent;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
@@ -11,7 +14,7 @@ namespace JobMaster.Engine.Background.Runners;
 
 /// <summary>
 /// Periodically scans all registered agent workers and removes records for those that are
-/// dead (<see cref="JobMaster.Engine.Abstractions.Models.Agents.AgentWorkerModel.IsAlive"/>() = false)
+/// dead (<see cref="JobMaster.Engine.Abstractions.Models.Agents.AgentWorkerRecords.IsAlive"/>() = false)
 /// once their last heartbeat is older than the combined heartbeat-threshold + cleanup-grace-period.
 /// The current worker is always skipped.
 /// Runs every <see cref="SucceedInterval"/>.

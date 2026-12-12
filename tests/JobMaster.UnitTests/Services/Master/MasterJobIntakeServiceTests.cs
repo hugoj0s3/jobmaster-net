@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
@@ -21,7 +23,7 @@ public class MasterJobIntakeServiceTests
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
         var logsRepo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
         var clusterConfigService = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        clusterConfigService.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived });
+        clusterConfigService.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived }));
 
         var insertedJob = NewJob(JobStatus.Succeeded);
         var skippedJob = NewJob(JobStatus.Failed);
@@ -63,7 +65,7 @@ public class MasterJobIntakeServiceTests
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
         var logsRepo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
         var clusterConfigService = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        clusterConfigService.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived });
+        clusterConfigService.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived }));
 
         var job = NewJob(JobStatus.Succeeded);
         var jobs = new List<JobRecord> { job };
@@ -91,7 +93,7 @@ public class MasterJobIntakeServiceTests
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
         var logsRepo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
         var clusterConfigService = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        clusterConfigService.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived });
+        clusterConfigService.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived }));
 
         var insertedJob = NewJob(JobStatus.Succeeded);
         var existingJob = NewJob(JobStatus.Succeeded);
@@ -120,7 +122,7 @@ public class MasterJobIntakeServiceTests
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
         var logsRepo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
         var clusterConfigService = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        clusterConfigService.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived });
+        clusterConfigService.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Archived }));
 
         var nonFinalJob = NewJob(JobStatus.OnMaster);
         var sut = new MasterJobIntakeService(CreateClusterConfig(clusterId), repo.Object, logsRepo.Object, clusterConfigService.Object);
@@ -137,7 +139,7 @@ public class MasterJobIntakeServiceTests
         var repo = new Mock<IMasterJobsRepository>(MockBehavior.Strict);
         var logsRepo = new Mock<IMasterLogsRepository>(MockBehavior.Strict);
         var clusterConfigService = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        clusterConfigService.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Active });
+        clusterConfigService.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Active }));
 
         var finalJob = NewJob(JobStatus.Succeeded);
         var sut = new MasterJobIntakeService(CreateClusterConfig(clusterId), repo.Object, logsRepo.Object, clusterConfigService.Object);

@@ -1,10 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
 using JobMaster.RavenDB.Connections;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils;
 using Raven.Client;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations.CompareExchange;
@@ -25,14 +21,14 @@ internal sealed class RavenDbMasterDistributedLockerRepository : JobMasterCluste
     private const int CleanupPageSize = 256;
 
     private readonly IDocumentStore store;
-    private readonly IJobMasterLogger logger;
+    private readonly IJobMasterLogWriter logger;
     private readonly JobMasterLockKeys lockKeys;
     private readonly Timer cleanupTimer;
 
     public RavenDbMasterDistributedLockerRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IRavenDbDocumentStoreManager storeManager,
-        IJobMasterLogger logger) : base(clusterConnectionConfig)
+        IJobMasterLogWriter logger) : base(clusterConnectionConfig)
     {
         store = storeManager.GetOrCreateStore(clusterConnectionConfig.ConnectionString, clusterConnectionConfig.GetCertificate(), clusterConnectionConfig.GetRequestTimeout(), clusterConnectionConfig.GetPooledConnectionLifetime(), clusterConnectionConfig.GetPooledConnectionIdleTimeout());
         this.logger = logger;
@@ -48,7 +44,7 @@ internal sealed class RavenDbMasterDistributedLockerRepository : JobMasterCluste
         cleanupTimer.Dispose();
     }
 
-    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepoType;
 
     // Compare-exchange keys aren't RavenDB collections, but reusing the same {Prefix}{Name}/{ClusterId}/{Key}
     // scheme as every document ID anyway gives locks the same collision protection (avoid colliding with

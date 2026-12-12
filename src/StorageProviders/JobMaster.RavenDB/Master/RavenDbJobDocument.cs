@@ -1,5 +1,4 @@
 using JobMaster.Sdk.Models;
-using JobMaster.Engine.Models;
 
 namespace JobMaster.RavenDB.Master;
 

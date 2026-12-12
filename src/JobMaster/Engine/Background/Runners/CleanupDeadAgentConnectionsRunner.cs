@@ -1,4 +1,6 @@
 ﻿using JobMaster.Engine.Abstractions;
+using JobMaster.Engine.Abstractions.Models.Agents;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -41,7 +43,7 @@ internal class CleanupDeadAgentConnectionsRunner : JobMasterRunner
                 // Reserved connections (standalone, fallback-bucket) are expected to sit dead for long
                 // stretches — the standalone one whenever no standalone worker is running, the fallback
                 // one whenever no fallback bucket is active. Never delete either.
-                .Where(c => !JobMasterConstants.IsReservedAgentConnectionName(c.Id.Name))
+                .Where(c => !JobMasterConstants.IsReservedAgentConnectionName(c.GetAgentConnectionId().Name))
                 .Where(c => c.LastHeartbeatAt < nowUtc - DeleteAgentConnectionThreshold)
                 .ToList();
 
@@ -56,7 +58,7 @@ internal class CleanupDeadAgentConnectionsRunner : JobMasterRunner
                     var hasBuckets = await masterAgentConnectionService.HasBucketsAsync(connection.Id);
                     if (hasBuckets)
                     {
-                        logger.Critical($"Protected agent connection is dead and has buckets - jobs will be lost if connection is not restored: {connection.Id.IdValue}");
+                        logger.Critical($"Protected agent connection is dead and has buckets - jobs will be lost if connection is not restored: {connection.Id}");
                     }
                 }
             }
@@ -71,11 +73,11 @@ internal class CleanupDeadAgentConnectionsRunner : JobMasterRunner
                     var deleted = await masterAgentConnectionService.SafeDeleteConnectionAsync(connection.Id);
                     if (deleted)
                     {
-                        successfulDeletes.Add(connection.Id.IdValue);
+                        successfulDeletes.Add(connection.Id);
                     }
                     else
                     {
-                        failedDeletes.Add(connection.Id.IdValue);
+                        failedDeletes.Add(connection.Id);
                     }
                 }
                 

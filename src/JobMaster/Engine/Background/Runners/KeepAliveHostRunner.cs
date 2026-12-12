@@ -1,4 +1,6 @@
 ﻿using JobMaster.Engine.Abstractions.Background;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Master;
 

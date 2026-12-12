@@ -11,7 +11,7 @@ namespace JobMaster.NatsJetStream;
 [JobMasterIocRegistration]
 internal static class NatsJetStreamIocRegistration
 {
-    public static string RepositoryType => NatsJetStreamConstants.RepositoryTypeId;
+    public static string RepositoryType => NatsJetStreamConstants.RepoType;
     
     public static void RegisterForAgent(ClusterIocRegistration registration, string clusterId)
     {

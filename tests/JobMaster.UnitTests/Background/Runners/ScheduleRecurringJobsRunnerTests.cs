@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models;
@@ -13,11 +14,11 @@ namespace JobMaster.UnitTests.Background.Runners;
 /// </summary>
 public class ScheduleRecurringJobsRunnerTests
 {
-    private static ClusterConfigurationModel ActiveClusterConfig()
-        => new("test") { ClusterMode = ClusterMode.Active };
+    private static ClusterConfigurationRecord ActiveClusterConfig()
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test") { ClusterMode = ClusterMode.Active });
 
-    private static ClusterConfigurationModel MigratingClusterConfig()
-        => new("test") { ClusterMode = ClusterMode.Migrating };
+    private static ClusterConfigurationRecord MigratingClusterConfig()
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test") { ClusterMode = ClusterMode.Migrating });
 
     // ── OnTickAsync ────────────────────────────────────────────────────────────
 

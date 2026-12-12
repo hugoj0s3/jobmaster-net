@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Keys;
 namespace JobMaster.Engine.Abstractions.Keys;
 
 internal class JobMasterSentinelKeys : JobMasterKeyManager

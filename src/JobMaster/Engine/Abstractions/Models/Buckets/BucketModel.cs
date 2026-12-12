@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Utils;
@@ -8,7 +9,6 @@ internal class BucketModel : JobMasterBaseModel
 {
     public BucketModel(string clusterId) : base(clusterId)
     {
-        Color = JobMasterRandomUtil.GetEnum<BucketColor>();
         CreatedAt = DateTime.UtcNow;
         LastStatusChangeAt = DateTime.UtcNow;
     }
@@ -25,7 +25,6 @@ internal class BucketModel : JobMasterBaseModel
     public JobPriority Priority { get; internal set; }
     public BucketStatus Status { get; internal set; }
     public DateTime CreatedAt { get; internal set; }
-    public BucketColor Color { get; internal set; }
     
     public BucketType BucketType { get; internal set; } = BucketType.Standard;
 

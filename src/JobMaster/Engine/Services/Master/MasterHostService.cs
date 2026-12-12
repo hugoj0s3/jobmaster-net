@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk;
 using System.Diagnostics;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
@@ -7,7 +9,6 @@ using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils.Extensions;
 using System.Runtime;
 using JobMaster.Engine.Abstractions.Keys;
@@ -51,13 +52,13 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
-            new RetryDeadlockPolicy(knownExceptionIdentifier, TimeSpan.FromMilliseconds(250), 3);
+            new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
 
         this.sentinelCachedReader =
             new SentinelCachedReader(jobMasterInMemoryCache, masterChangesSentinelService);
     }
 
-    public async Task<IList<HostModel>> QueryAllAsync()
+    public async Task<IList<HostRecord>> QueryAllAsync()
     {
         var allHostRecords = await QueryAllRecordsAsync();
 
@@ -68,17 +69,17 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         return allHostRecords.Select(x =>
         {
             var lastHeartbeat = allHeartbeats.GetOrDefault(x.Id);
-            return ToHostModel(x, lastHeartbeat);
+            return ToRecord(x, lastHeartbeat);
         }).ToList();
     }
 
-    public async Task<HostId> RegisterNewHostAsync()
+    public async Task<HostRecord> RegisterNewHostAsync()
     {
         var hostId = new HostId(ClusterConnConfig.ClusterId, Environment.MachineName);
         var process = Process.GetCurrentProcess();
         var hostStats = await CaptureStatsAsync(hostId, process);
        
-        var record = new HostRecord(ClusterConnConfig.ClusterId)
+        var record = new StoredHost(ClusterConnConfig.ClusterId)
         {
             Id = hostId.IdValue,
             HostDisplayName = hostId.HostDisplayName,
@@ -99,7 +100,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.InsertAsync(genericRecord);
 
-        return hostId;
+        return ToRecord(record, lastHeartbeatAt: null);
     }
 
     public async Task UpdateStatsAsync(string hostId)
@@ -137,7 +138,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         }
     }
 
-    private async Task<IList<HostRecord>> QueryAllRecordsAsync()
+    private async Task<IList<StoredHost>> QueryAllRecordsAsync()
     {
         return await retryDeadlockPolicy.ExecAsync(() => sentinelCachedReader.GetOrFetchAsync(
             cacheKey: cacheKeys.AllHosts(),
@@ -148,10 +149,10 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
             durationToExpire: TimeSpan.FromMinutes(5)));
     }
 
-    private async Task<IList<HostRecord>> FetchAllHostRecordsAsync()
+    private async Task<IList<StoredHost>> FetchAllHostRecordsAsync()
     {
         var allHostRecords = await masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.Host);
-        return allHostRecords.Select(x => x.ToObject<HostRecord>()).ToList();
+        return allHostRecords.Select(x => x.ToObject<StoredHost>()).ToList();
     }
     
     private async Task<HostStatsInfo> CaptureStatsAsync(HostId hostId, Process? process = null)
@@ -159,32 +160,34 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         return await hostStatsProvider.GetStatsAsync();
     }
     
-    private static HostModel ToHostModel(HostRecord record, DateTime? lastHeartbeatAt)
+    private static HostRecord ToRecord(StoredHost stored, DateTime? lastHeartbeatAt)
     {
-        var hostId = HostId.Recover(record.HostDisplayName, record.Id);
-        return new HostModel(record.ClusterId)
+        return new HostRecord
         {
-            Id = hostId,
-            ProcessId = record.ProcessId,
-            OsDescription = record.OsDescription,
-            CreatedAt = record.CreatedAt,
-            CpuUsagePercent =  record.CpuUsagePercent,
-            StatisticsAt =  record.StatisticsAt,
-            DiskAvailableBytes =  record.DiskAvailableBytes,
-            MemoryTotalBytes =  record.MemoryTotalBytes,
-            MemoryUsedBytes =  record.MemoryUsedBytes,
-            ProcessorCount = record.ProcessorCount,
-            LastHeartbeat = lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > record.CreatedAt ? lastHeartbeatAt.Value : record.CreatedAt,
+            ClusterId = stored.ClusterId,
+            Id = stored.Id,
+            HostDisplayName = stored.HostDisplayName,
+            ProcessId = stored.ProcessId,
+            OsDescription = stored.OsDescription,
+            CreatedAt = stored.CreatedAt,
+            CpuUsagePercent = stored.CpuUsagePercent,
+            StatisticsAt = stored.StatisticsAt,
+            DiskAvailableBytes = stored.DiskAvailableBytes,
+            MemoryTotalBytes = stored.MemoryTotalBytes,
+            MemoryUsedBytes = stored.MemoryUsedBytes,
+            ProcessorCount = stored.ProcessorCount,
+            LastHeartbeat = lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > stored.CreatedAt ? lastHeartbeatAt.Value : stored.CreatedAt,
         };
     }
-    
-    private class HostRecord : JobMasterBaseModel
+
+    /// <summary>The host as saved in generic records. Renaming or retyping a property changes what is stored.</summary>
+    private class StoredHost : JobMasterBaseModel
     {
-        public HostRecord(string clusterId) : base(clusterId)
+        public StoredHost(string clusterId) : base(clusterId)
         {
         }
         
-        protected HostRecord() {}
+        protected StoredHost() {}
         
         public string Id { get; internal set; } = null!;
         public string ProcessId { get; set; } = null!;

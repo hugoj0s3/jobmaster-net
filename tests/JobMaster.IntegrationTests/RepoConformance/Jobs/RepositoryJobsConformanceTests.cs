@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using System.Text.Json;
 using JobMaster.Engine.Abstractions.Exceptions;
@@ -1869,7 +1870,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var mine = NewJob(def, JobStatus.OnMaster);
         await Fixture.MasterJobs.AddAsync(mine);
 
-        var otherClusterId = ((JobMaster.Engine.Abstractions.Ioc.Markups.IJobMasterClusterAwareComponent)Fixture.OtherClusterMasterJobs).ClusterConnConfig.ClusterId;
+        var otherClusterId = ((JobMaster.Sdk.IJobMasterClusterAwareComponent)Fixture.OtherClusterMasterJobs).ClusterConnConfig.ClusterId;
         var others = Clone(NewJob(def, JobStatus.OnMaster), otherClusterId);
         await Fixture.OtherClusterMasterJobs.AddAsync(others);
         Assert.NotNull(await Fixture.OtherClusterMasterJobs.GetAsync(others.Id));
@@ -1969,9 +1970,9 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         var job2 = NewJob(def, JobStatus.Failed);
         var unrelatedJob = NewJob(def, JobStatus.Succeeded);
 
-        var exec1 = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = job1.Id, Outcome = JobExecutionOutcome.Succeeded };
-        var exec2 = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = job2.Id, Outcome = JobExecutionOutcome.Failed };
-        var execUnrelated = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = unrelatedJob.Id, Outcome = JobExecutionOutcome.Succeeded };
+        var exec1 = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = job1.Id, StartedAt = DateTime.UtcNow, Outcome = JobExecutionOutcome.Succeeded };
+        var exec2 = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = job2.Id, StartedAt = DateTime.UtcNow, Outcome = JobExecutionOutcome.Failed };
+        var execUnrelated = new JobExecutionRecord { ClusterId = Fixture.ClusterId, Id = JobMasterRandomUtil.NewGuid4(), JobId = unrelatedJob.Id, StartedAt = DateTime.UtcNow, Outcome = JobExecutionOutcome.Succeeded };
 
         await Fixture.MasterJobs.AddJobExecutionAsync(exec1);
         await Fixture.MasterJobs.AddJobExecutionAsync(exec2);

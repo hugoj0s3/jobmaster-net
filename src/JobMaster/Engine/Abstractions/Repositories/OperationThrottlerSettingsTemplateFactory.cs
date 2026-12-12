@@ -1,18 +1,6 @@
+using JobMaster.Sdk;
+
 namespace JobMaster.Engine.Abstractions.Repositories;
-
-internal sealed class OperationThrottlerSettingsTemplate
-{
-    private readonly int? capacity;
-    private readonly int acquireTimeoutMs;
-
-    public OperationThrottlerSettingsTemplate(int? capacity, int acquireTimeoutMs = 10000)
-    {
-        this.capacity = capacity;
-        this.acquireTimeoutMs = acquireTimeoutMs;
-    }
-
-    public OperationThrottler Create() => new OperationThrottler(capacity, acquireTimeoutMs);
-}
 
 internal static class OperationThrottlerSettingsTemplateFactory
 {
@@ -70,6 +58,32 @@ internal static class OperationThrottlerSettingsTemplateFactory
         }
 
         AgentEntries[repositoryTypeId] = new AgentEntry(maxBatchSize, internalThrottlerSettingsTemplate, schedulingThrottlerSettingsTemplate);
+    }
+
+    /// <summary>
+    /// For provider builders, which run once per cluster: a provider gives the same settings every time, so only the
+    /// first registration for a repository type counts. Allowed after start, since it never changes settings already in
+    /// use (a repository type read before it registered keeps the defaults it got).
+    /// </summary>
+    public static void TryRegisterForMaster(string repositoryTypeId, int maxBatchSize, OperationThrottlerSettingsTemplate throttlerSettingsTemplate)
+    {
+        if (!MasterEntries.ContainsKey(repositoryTypeId))
+        {
+            MasterEntries[repositoryTypeId] = new MasterEntry(maxBatchSize, throttlerSettingsTemplate);
+        }
+    }
+
+    /// <inheritdoc cref="TryRegisterForMaster"/>
+    public static void TryRegisterForAgent(
+        string repositoryTypeId,
+        int maxBatchSize,
+        OperationThrottlerSettingsTemplate internalThrottlerSettingsTemplate,
+        OperationThrottlerSettingsTemplate schedulingThrottlerSettingsTemplate)
+    {
+        if (!AgentEntries.ContainsKey(repositoryTypeId))
+        {
+            AgentEntries[repositoryTypeId] = new AgentEntry(maxBatchSize, internalThrottlerSettingsTemplate, schedulingThrottlerSettingsTemplate);
+        }
     }
 
     private static MasterEntry GetMasterEntry(string repositoryTypeId) =>

@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using System.Reflection;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Ioc;
@@ -27,9 +28,14 @@ public class ProviderAssembliesTests
     {
         var assembly = Assembly.Load(new AssemblyName(assemblyName));
 
-        var registeredRepositoryTypes = assembly.GetTypes()
+        var types = assembly.GetTypes();
+        var storageProviderTypes = types
+            .Where(t => !t.IsAbstract && typeof(IJobMasterStorageProvider).IsAssignableFrom(t))
+            .Select(t => ((IJobMasterStorageProvider)Activator.CreateInstance(t)!).RepoType);
+        var registeredRepositoryTypes = types
             .Where(t => t.GetCachedAttribute<JobMasterIocRegistrationAttribute>() != null)
-            .Select(t => t.GetProperty("RepositoryType", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string);
+            .Select(t => t.GetProperty("RepositoryType", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string)
+            .Concat(storageProviderTypes);
 
         registeredRepositoryTypes.Should().Contain(repositoryType);
     }
@@ -71,7 +77,7 @@ public class ProviderAssembliesTests
     [Fact]
     public void FormatHybridRepoType_AnyCasing_UsesTheBuiltInCasing()
     {
-        RepoTypeAndFingerprintUtil.FormatHybridRepoType("natsjetstream", "RAVENDB").Should().Be("hybrid:NatsJetStream&&RavenDB");
+        ProviderAssemblies.FormatHybridRepoType("natsjetstream", "RAVENDB").Should().Be("hybrid:NatsJetStream&&RavenDB");
     }
 
     [Fact]

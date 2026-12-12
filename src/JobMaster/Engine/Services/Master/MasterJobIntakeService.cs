@@ -1,7 +1,8 @@
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk;
 using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
@@ -31,7 +32,7 @@ internal class MasterJobIntakeService : JobMasterClusterAwareComponent, IMasterJ
 
         switch (clusterMode)
         {
-            case ClusterMode.Archived:
+            case ClusterConfigurationRecordMode.Archived:
             {
                 var nonFinal = jobs.Where(j => !j.Status.IsFinalStatus()).ToList();
                 if (nonFinal.Count > 0)
@@ -43,7 +44,7 @@ internal class MasterJobIntakeService : JobMasterClusterAwareComponent, IMasterJ
                 }
                 break;
             }
-            case ClusterMode.Active:
+            case ClusterConfigurationRecordMode.Active:
             {
                 var notOnMaster = jobs.Where(j => j.Status != JobRecordStatus.OnMaster).ToList();
                 if (notOnMaster.Count > 0)

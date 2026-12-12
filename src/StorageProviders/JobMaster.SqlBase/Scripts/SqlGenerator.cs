@@ -1,8 +1,7 @@
+using JobMaster.Sdk.Reflection;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Reflection;
 using JobMaster.Sdk;
 
 namespace JobMaster.SqlBase.Scripts;
@@ -23,9 +22,11 @@ internal interface ISqlGenerator
         int? precision = null, 
         int? scale = null);
     
-    public string TableNameFor<T>(string tablePrefix = "");
-    
-    public string TableNameFor<T>(JobMasterConfigDictionary additionalConnConfig);
+    /// <param name="tableName">One of <see cref="SqlTableNames"/>.</param>
+    public string TableNameFor(string tableName, string tablePrefix = "");
+
+    /// <param name="tableName">One of <see cref="SqlTableNames"/>.</param>
+    public string TableNameFor(string tableName, JobMasterConfigDictionary additionalConnConfig);
 
     string OffsetQueryFor(int limit, int offset = 0);
     
@@ -53,23 +54,23 @@ internal interface ISqlGenerator
     
     public string ParamFor<TModel>(Expression<Func<TModel, object?>> property);
     
-    public string RepositoryTypeId { get; }
+    public string RepoType { get; }
 }
 
 internal abstract class SqlGenerator : ISqlGenerator
 {
     protected virtual int MaxIdentifierLength => 128;
 
-    public virtual string TableNameFor<T>(string tablePrefix = "")
+    public virtual string TableNameFor(string tableName, string tablePrefix = "")
     {
         var prefix = string.IsNullOrEmpty(tablePrefix) ? string.Empty : tablePrefix;
-        return prefix + CamelCaseToSnakeCase(typeof(T).Name);
+        return prefix + tableName;
     }
 
-    public virtual string TableNameFor<T>(JobMasterConfigDictionary additionalConnConfig)
+    public virtual string TableNameFor(string tableName, JobMasterConfigDictionary additionalConnConfig)
     {
         var tablePrefix = GetTablePrefix(additionalConnConfig);
-        return TableNameFor<T>(tablePrefix);
+        return TableNameFor(tableName, tablePrefix);
     }
     
     public virtual string GetTablePrefix(JobMasterConfigDictionary additionalConnConfig)
@@ -167,7 +168,7 @@ internal abstract class SqlGenerator : ISqlGenerator
         return $"@{memberName}";
     }
 
-    public abstract string RepositoryTypeId { get; }
+    public abstract string RepoType { get; }
     
     public abstract string OffsetQueryFor(int limit, int offset = 0);
     
@@ -298,7 +299,7 @@ internal static class SqlGeneratorFactory
         if (generator == null) throw new ArgumentNullException(nameof(generator));
         lock (InitLock)
         {
-            RepositoryTypeIdToGeneratorTypeMap[generator.RepositoryTypeId] = generator;
+            RepositoryTypeIdToGeneratorTypeMap[generator.RepoType] = generator;
         }
     }
 
@@ -333,8 +334,8 @@ internal static class SqlGeneratorFactory
 
             foreach (var gen in DiscoverGenerators())
             {
-                // last one wins if duplicate RepositoryTypeId encountered
-                RepositoryTypeIdToGeneratorTypeMap[gen.RepositoryTypeId] = gen;
+                // last one wins if duplicate RepoType encountered
+                RepositoryTypeIdToGeneratorTypeMap[gen.RepoType] = gen;
             }
 
             _initialized = true;

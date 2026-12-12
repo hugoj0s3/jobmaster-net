@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -17,15 +18,16 @@ public class CleanupDeadWorkerRunnerTests
 
     private const string TestClusterId = "test-cluster";
 
-    private static AgentWorkerModel DeadWorker(string id, DateTime? lastHeartbeat = null)
-        => new(TestClusterId)
+    private static AgentWorkerRecord DeadWorker(string id, DateTime? lastHeartbeat = null)
+        => new()
         {
+            ClusterId = TestClusterId,
             Id = id,
             LastHeartbeat = lastHeartbeat ?? DateTime.UtcNow.AddHours(-2),
         };
 
-    private static AgentWorkerModel AliveWorker(string id)
-        => new(TestClusterId) { Id = id, LastHeartbeat = DateTime.UtcNow };
+    private static AgentWorkerRecord AliveWorker(string id)
+        => new() { ClusterId = TestClusterId, Id = id, LastHeartbeat = DateTime.UtcNow };
 
     // ── OnTickAsync ────────────────────────────────────────────────────────────
 

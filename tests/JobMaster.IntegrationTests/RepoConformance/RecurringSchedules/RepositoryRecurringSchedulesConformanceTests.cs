@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using System.Text.Json;
 using JobMaster.Extensibility;
@@ -889,7 +890,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         var mine = NewSchedule(def);
         await Fixture.MasterRecurringSchedules.AddAsync(mine);
 
-        var otherClusterId = ((JobMaster.Engine.Abstractions.Ioc.Markups.IJobMasterClusterAwareComponent)Fixture.OtherClusterMasterRecurringSchedules).ClusterConnConfig.ClusterId;
+        var otherClusterId = ((JobMaster.Sdk.IJobMasterClusterAwareComponent)Fixture.OtherClusterMasterRecurringSchedules).ClusterConnConfig.ClusterId;
         var others = Clone(NewSchedule(def), otherClusterId);
         await Fixture.OtherClusterMasterRecurringSchedules.AddAsync(others);
         Assert.NotNull(await Fixture.OtherClusterMasterRecurringSchedules.GetAsync(others.Id));

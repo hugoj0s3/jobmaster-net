@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
@@ -8,7 +10,6 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
 
@@ -44,13 +45,13 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
         cacheKeys = new JobMasterInMemoryKeys(ClusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
-            new RetryDeadlockPolicy(knownExceptionIdentifier, TimeSpan.FromMilliseconds(250), 3);
+            new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
 
         this.sentinelCachedReader =
             new SentinelCachedReader(cache, masterChangesSentinelService);
     }
 
-    public ClusterConfigurationModel? Get()
+    public ClusterConfigurationRecord? Get()
     {
         return retryDeadlockPolicy.Exec(() => sentinelCachedReader.GetOrFetch(
             cacheKey: cacheKeys.MasterConfiguration(),
@@ -61,7 +62,7 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
             durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
     }
 
-    public ClusterConfigurationModel? GetFresh()
+    public ClusterConfigurationRecord? GetFresh()
     {
         // Bypass the sentinel check but still warm the cache so subsequent Get() calls
         // don't double-fetch.
@@ -70,17 +71,20 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
         return configurationModel;
     }
 
-    private ClusterConfigurationModel FetchFromRepo()
+    private ClusterConfigurationRecord FetchFromRepo()
     {
         var configurationRecord = repository.Get(MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId);
-        return configurationRecord?.ToObject<ClusterConfigurationModel>()
-               ?? new ClusterConfigurationModel(ClusterConnConfig.ClusterId);
+        // Read into the engine model so fields a stored configuration doesn't have keep their defaults.
+        var model = configurationRecord?.ToObject<ClusterConfigurationModel>()
+                    ?? new ClusterConfigurationModel(ClusterConnConfig.ClusterId);
+        return ClusterConfigurationMapper.ToRecord(model);
     }
 
-    public void Save(ClusterConfigurationModel clusterConfiguration)
+    public void Save(ClusterConfigurationRecord clusterConfiguration)
     {
         masterChangesSentinelService.NotifyChanges(sentinelKeys.GetMasterConfiguration(), DateTime.UtcNow);
-        var record = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId, clusterConfiguration);
+        var record = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId,
+            ClusterConfigurationMapper.ToModel(clusterConfiguration));
         repository.Upsert(record);
     }
 

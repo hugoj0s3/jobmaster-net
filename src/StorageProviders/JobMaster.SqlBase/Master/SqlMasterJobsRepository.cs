@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -6,17 +7,6 @@ using System.Linq.Expressions;
 using System.Text;
 using System.Threading.Tasks;
 using Dapper;
-using JobMaster.Engine.Utils;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils.Extensions;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Models.Jobs;
@@ -34,17 +24,17 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
     protected string connString = string.Empty;
     protected JobMasterConfigDictionary additionalConnConfig = null!;
     protected GenericRecordSqlUtil genericUtil = null!;
-    protected readonly IKnownExceptionIdentifier knownExceptionIdentifier;
+    protected readonly IStorageExceptionClassifier exceptionClassifier;
     private readonly RetryDeadlockPolicy perRowDeadlockRetry;
 
     protected SqlMasterJobsRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IDbConnectionManager connManager,
-        IKnownExceptionIdentifier knownExceptionIdentifier) : base(clusterConnectionConfig)
+        IStorageExceptionClassifier exceptionClassifier) : base(clusterConnectionConfig)
     {
         this.connManager = connManager;
-        this.knownExceptionIdentifier = knownExceptionIdentifier;
-        perRowDeadlockRetry = new RetryDeadlockPolicy(knownExceptionIdentifier, TimeSpan.FromMilliseconds(50), 3);
+        this.exceptionClassifier = exceptionClassifier;
+        perRowDeadlockRetry = new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(50), 3);
         sql = SqlGeneratorFactory.Get(this.MasterRepoTypeId);
         connString = clusterConnectionConfig.ConnectionString;
         additionalConnConfig = clusterConnectionConfig.AdditionalConnConfig;
@@ -80,7 +70,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
             trans.Commit();
             
             // Update the in-memory model with the new version
-            jobRaw.SetVersion(rec.Version);
+            jobRaw.Version = rec.Version;
         }
         catch (Exception ex) when (IsDupeViolation(jobRaw.Id, ex))
         {
@@ -123,7 +113,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
             trans.Commit();
             
             // Update the in-memory model with the new version
-            jobRaw.SetVersion(rec.Version);
+            jobRaw.Version = rec.Version;
         }
         catch (Exception ex) when (IsDupeViolation(jobRaw.Id, ex))
         {
@@ -167,7 +157,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
             }
 
             trans.Commit();
-            jobRaw.SetVersion(rec.Version);
+            jobRaw.Version = rec.Version;
         }
         catch
         {
@@ -206,7 +196,7 @@ internal abstract class SqlMasterJobsRepository : JobMasterClusterAwareRepositor
             }
 
             trans.Commit();
-            jobRaw.SetVersion(rec.Version);
+            jobRaw.Version = rec.Version;
         }
         catch
         {
@@ -252,7 +242,7 @@ ORDER BY started_at DESC";
         if (jobIds.Count == 0) return new List<JobExecutionRecord>();
 
         var t = JobExecutionTableName();
-        var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatch = SqlRepositoryConstants.MaxBatchSize;
         var results = new List<JobExecutionRecord>();
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -462,7 +452,7 @@ FROM {t} j
 
         foreach (var job in updated)
         {
-            job.SetVersion(newVersions[job.Id]);
+            job.Version = newVersions[job.Id];
         }
 
         return updated;
@@ -602,7 +592,7 @@ FROM jobs_page j
         try
         {
             var affected = 0;
-            var maxBatchSize = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+            var maxBatchSize = SqlRepositoryConstants.MaxBatchSize;
             foreach (var idsPartition in ids.Partition(maxBatchSize).ToList())
             {
                 // Delete Jobs
@@ -677,14 +667,14 @@ FROM jobs_page j
 
     private bool IsBatchConflict(Exception ex)
     {
-        var id = knownExceptionIdentifier.Identify(this.ClusterConnConfig.RepositoryTypeId, ex);
+        var id = exceptionClassifier.Classify(ex);
         return id is StorageErrorKind.DuplicateKey or StorageErrorKind.Deadlock;
     }
 
     private async Task<IList<Guid>> InsertIfNotExistsInOneTransactionAsync(IList<JobRecord> jobs, ILookup<Guid, JobExecutionRecord> executionsByJobId)
     {
         var t = TableName();
-        var maxBatch = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatch = SqlRepositoryConstants.MaxBatchSize;
         var insertedIds = new List<Guid>();
 
         using var conn = await connManager.OpenAsync(connString, additionalConnConfig);
@@ -760,7 +750,7 @@ FROM jobs_page j
             var rec = SqlJobPersistenceConvertUtil.ToPersistence(job);
             rec.Version = JobMasterRandomUtil.NewGuid4().ToString("N").ToLowerInvariant();
             // Like the single insert: the caller dispatches this model, and the next update is checked against it.
-            job.SetVersion(rec.Version);
+            job.Version = rec.Version;
 
             selects.Add($@"SELECT @ClusterId_{i}, @Id_{i}, @JobDefinitionId_{i}, @TriggerSourceType_{i}, @BucketId_{i}, @AgentConnectionId_{i}, @AgentWorkerId_{i}, @Priority_{i}, @ScheduledAt_{i}, @NextPlanExecutionAt_{i}, @MsgData_{i}, @MetadataJson_{i}, @Status_{i}, @NumberOfFailures_{i}, @TimeoutTicks_{i}, @MaxNumberOfRetries_{i}, @CreatedAt_{i}, @SourceId_{i}, @PartitionLockId_{i}, @PartitionLockExpiresAt_{i}, @ProcessDeadline_{i}, @ProcessStartedAt_{i}, @FinalizedAt_{i}, @WorkerLane_{i}, @Version_{i}, @HostId_{i}, @HostDisplayName_{i}
 WHERE NOT EXISTS (SELECT 1 FROM {t} WHERE {cClusterId} = @ExistsClusterId_{i} AND {cId} = @ExistsId_{i})");
@@ -806,7 +796,7 @@ WHERE NOT EXISTS (SELECT 1 FROM {t} WHERE {cClusterId} = @ExistsClusterId_{i} AN
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
         if (queryCriteria == null) throw new ArgumentNullException(nameof(queryCriteria));
 
-        var nowUtcWithSkew = JobMasterConstants.NowUtcWithSkewTolerance();
+        var nowUtcWithSkew = JobMasterClock.NowUtcWithSkewTolerance();
         var expiresAtUtcKind = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
         
         var unlockedGuard = $"({Col(x => x.PartitionLockId)} IS NULL OR {Col(x => x.PartitionLockExpiresAt)} < @LockNowUtc)";
@@ -892,7 +882,7 @@ WHERE j.{cClusterId} = @ClusterId
     
     protected virtual bool IsDupeViolation(Guid jobId, Exception ex)
     {
-        return knownExceptionIdentifier.Identify(this.ClusterConnConfig.RepositoryTypeId, ex) == StorageErrorKind.DuplicateKey;
+        return exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey;
     }
 
     // SQL builders
@@ -1071,7 +1061,7 @@ FROM jobs_page j
                 ? $"(j.{Col(x => x.PartitionLockId)} IS NOT NULL AND j.{Col(x => x.PartitionLockExpiresAt)} > @NowUtc)"
                 : $"(j.{Col(x => x.PartitionLockId)} IS NULL OR j.{Col(x => x.PartitionLockExpiresAt)} < @NowUtcWithSkewPadding)");
             args.Add("NowUtc", DateTime.UtcNow);
-            args.Add("NowUtcWithSkewPadding", JobMasterConstants.NowUtcWithSkewTolerance());
+            args.Add("NowUtcWithSkewPadding", JobMasterClock.NowUtcWithSkewTolerance());
         }
 
         if (partitionLockId.HasValue)
@@ -1140,7 +1130,7 @@ FROM jobs_page j
 
     protected string TableName()
     {
-        return sql.TableNameFor<Job>(additionalConnConfig);
+        return sql.TableNameFor(SqlTableNames.Job, additionalConnConfig);
     }
 
     private string JobExecutionTableName()

@@ -1,4 +1,5 @@
-using JobMaster.Engine.Abstractions.Ioc.Markups;
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Sdk.Repositories;
@@ -30,6 +31,9 @@ internal interface IClusterIocRegistration
         where TService : class
         where TImplementation : class, TService;
     
+    void AddFingerprintResolver<TFingerprintResolver>(string repositoryTypeId)
+        where TFingerprintResolver : class, IAgentRawFingerprintResolver;
+
     void AddRepositoryDispatcher<TSavePendingRepository, TProcessingRepository>(string repositoryTypeId)
         where TSavePendingRepository : class, IAgentRawMessagesDispatcherRepository
         where TProcessingRepository : class, IAgentRawMessagesDispatcherRepository;

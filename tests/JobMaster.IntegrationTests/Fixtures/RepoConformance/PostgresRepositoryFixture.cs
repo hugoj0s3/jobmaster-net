@@ -54,7 +54,7 @@ public sealed class PostgresRepositoryFixture : RepositoryFixtureBase
 
         var rawRepo = factory.ClusterServiceProvider
             .GetRequiredKeyedService<IAgentRawMessagesDispatcherRepository>(
-                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(PostgresRepositoryConstants.RepositoryTypeId)
+                ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(PostgresRepositoryConstants.RepoType)
             );
         rawRepo.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         AgentMessages = rawRepo;

@@ -1,9 +1,11 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc;
 using JobMaster.Engine.Abstractions.Ioc.Definitions;
-using JobMaster.Engine.Abstractions.Ioc.Markups;
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Background;
 using JobMaster.Engine.Ioc;
@@ -29,6 +31,7 @@ internal class ClusterIocRegistration : IClusterIocRegistration
         this.mainServices = mainServices;
         
         ClusterServices.AddSingleton<JobMasterClusterConnectionConfig>(sp => JobMasterClusterConnectionConfig.Get(ClusterId, includeNotReady: true));
+        ClusterServices.AddSingleton<IClusterConnectionConfig>(sp => sp.GetRequiredService<JobMasterClusterConnectionConfig>());
     }
     
     public IJobMasterClusterAwareComponentFactory BuildFactory()

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -30,7 +31,7 @@ internal class CleanupDeadHostsRunner : JobMasterRunner
             
             if (deadHosts.Any())
             {
-                var deadHostIds = deadHosts.Select(h => h.Id.IdValue).ToList();
+                var deadHostIds = deadHosts.Select(h => h.Id).ToList();
                 await masterHostService.DeleteHostsAsync(deadHostIds);
                 
                 logger.Info($"Deleted {deadHosts.Count} dead hosts: {string.Join(", ", deadHostIds)}");

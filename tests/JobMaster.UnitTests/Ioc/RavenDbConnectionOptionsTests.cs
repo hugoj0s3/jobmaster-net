@@ -1,3 +1,4 @@
+using JobMaster.Engine.Ioc.Setup.Binders;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using FluentAssertions;
@@ -26,7 +27,7 @@ public class RavenDbConnectionOptionsTests : IDisposable
         }
     }
 
-    private static RavenDbConnectionOptionsBinder Binder() => new();
+    private static ProviderOptionsBinderAdapter Binder() => new(new RavenDbConnectionOptionsBinder());
 
     private static ClusterConfigBuilder Cluster() => new(null, new ServiceCollection());
 
@@ -132,7 +133,7 @@ public class RavenDbConnectionOptionsTests : IDisposable
 
         standalone.UseRavenDB("Urls=http://localhost:8080;Database=Test", collectionPrefix: "Custom_");
 
-        clusterDefinition.RepoType.Should().Be(RavenDbRepositoryConstants.RepositoryTypeId);
+        clusterDefinition.RepoType.Should().Be(RavenDbRepositoryConstants.RepoType);
         clusterDefinition.ConnString.Should().Be("Urls=http://localhost:8080;Database=Test");
         clusterDefinition.AdditionalConnConfig!
             .TryGetValue<string>(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CollectionPrefixKey)
@@ -309,7 +310,7 @@ public class RavenDbConnectionOptionsTests : IDisposable
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [{
                 "Name": "RavenDb-1",
-                "RepositoryType": "RavenDB",
+                "RepoType": "RavenDB",
                 "ConnectionString": "Urls=http://localhost:8080;Database=Test",
                 "ConnectionOptions": { "collectionPrefix": "Custom_" }
             }]

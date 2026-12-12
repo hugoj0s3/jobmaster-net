@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
@@ -55,7 +57,7 @@ public class MasterAgentConnectionServiceTests
             heartbeat.Object, buckets.Object, locker.Object);
 
         var connId = new AgentConnectionId(clusterId, "agent");
-        var model = await sut.SaveConnectionAsync(connId, "repo", "fp1", protectChanges: true);
+        var model = await sut.SaveConnectionAsync(connId.IdValue, "repo", "fp1", protectChanges: true);
 
         model.ProtectConnectionChanges.Should().BeTrue();
         upserted.Should().NotBeNull();
@@ -100,7 +102,7 @@ public class MasterAgentConnectionServiceTests
             clusterConfig, repo.Object, cache.Object, sentinel.Object, knownEx.Object,
             heartbeat.Object, buckets.Object, locker.Object);
 
-        var model = await sut.SaveConnectionAsync(connId, "repo", "fp1", protectChanges: false);
+        var model = await sut.SaveConnectionAsync(connId.IdValue, "repo", "fp1", protectChanges: false);
 
         model.ProtectConnectionChanges.Should().BeFalse();
     }
@@ -171,7 +173,7 @@ public class MasterAgentConnectionServiceTests
             heartbeat.Object, buckets.Object, locker.Object);
 
         var connId = new AgentConnectionId(clusterId, "agent");
-        var result = await sut.SafeDeleteConnectionAsync(connId);
+        var result = await sut.SafeDeleteConnectionAsync(connId.IdValue);
 
         result.Should().BeFalse();
         repo.Verify(x => x.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -200,7 +202,7 @@ public class MasterAgentConnectionServiceTests
             clusterConfig, repo.Object, cache.Object, sentinel.Object, knownEx.Object,
             heartbeat.Object, buckets.Object, locker.Object);
 
-        var result = await sut.SafeDeleteConnectionAsync(connId);
+        var result = await sut.SafeDeleteConnectionAsync(connId.IdValue);
 
         result.Should().BeFalse();
         repo.Verify(x => x.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
@@ -231,7 +233,7 @@ public class MasterAgentConnectionServiceTests
             clusterConfig, repo.Object, cache.Object, sentinel.Object, knownEx.Object,
             heartbeat.Object, buckets.Object, locker.Object);
 
-        var result = await sut.SafeDeleteConnectionAsync(connId);
+        var result = await sut.SafeDeleteConnectionAsync(connId.IdValue);
 
         result.Should().BeTrue();
         repo.Verify(x => x.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, connId.IdValue), Times.Once);

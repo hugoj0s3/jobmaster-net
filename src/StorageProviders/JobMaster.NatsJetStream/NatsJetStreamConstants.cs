@@ -5,7 +5,7 @@ namespace JobMaster.NatsJetStream;
 
 internal class NatsJetStreamConstants
 {
-    public const string RepositoryTypeId = "NatsJetStream";
+    public const string RepoType = "NatsJetStream";
     
     public const string Prefix = $"jobmaster.";
     

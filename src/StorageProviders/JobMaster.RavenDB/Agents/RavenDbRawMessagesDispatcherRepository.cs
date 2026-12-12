@@ -1,11 +1,5 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.RavenDB.Connections;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils;
 using Raven.Client;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
@@ -35,20 +29,20 @@ internal sealed class RavenDbRawMessagesDispatcherRepository :
     private static TimeSpan RetryDelayFor(int retryNumber) => TimeSpan.FromMilliseconds(retryNumber * 250);
 
     private readonly IRavenDbDocumentStoreManager storeManager;
-    private readonly IJobMasterLogger logger;
+    private readonly IJobMasterLogWriter logger;
     private IDocumentStore store = null!;
     private string prefix = RavenDbConfigKeys.DefaultCollectionPrefix;
 
     public RavenDbRawMessagesDispatcherRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IRavenDbDocumentStoreManager storeManager,
-        IJobMasterLogger logger) : base(clusterConnectionConfig)
+        IJobMasterLogWriter logger) : base(clusterConnectionConfig)
     {
         this.storeManager = storeManager;
         this.logger = logger;
     }
 
-    public string AgentRepoTypeId => RavenDbRepositoryConstants.RepositoryTypeId;
+    public string AgentRepoTypeId => RavenDbRepositoryConstants.RepoType;
 
     public bool IsPollingBased => true;
 

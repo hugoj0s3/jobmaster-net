@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Hosts;
@@ -34,7 +35,7 @@ internal class Job : JobMasterBaseModel
         int? maxNumberOfRetries = null,
         IWritableMetadata? writableMetadata = null,
         JobTriggerSourceType triggerSourceType = JobTriggerSourceType.Once,
-        ClusterConfigurationModel? masterConfig = null,
+        ClusterConfigurationRecord? masterConfig = null,
         Guid? sourceId = null,
         string? workerLane = null)
     {
@@ -59,7 +60,7 @@ internal class Job : JobMasterBaseModel
         Type jobHandlerType,
         RecurringSchedule recurringSchedule, 
         DateTime scheduleAt,
-        ClusterConfigurationModel? masterConfig = null)
+        ClusterConfigurationRecord? masterConfig = null)
     {
         var job = New(
             clusterId,
@@ -93,7 +94,7 @@ internal class Job : JobMasterBaseModel
         int? maxNumberOfRetries = null,
         IWritableMetadata? writableMetadata = null,
         JobTriggerSourceType triggerSourceType = JobTriggerSourceType.Once,
-        ClusterConfigurationModel? masterConfig = null,
+        ClusterConfigurationRecord? masterConfig = null,
         string? workerLane = null)
         where T : IJobMasterHandler
     {
@@ -117,7 +118,7 @@ internal class Job : JobMasterBaseModel
         IWritableMessageData? data = null,
         DateTime? scheduledAt = null,
         JobTriggerSourceType triggerSourceType = JobTriggerSourceType.Once,
-        ClusterConfigurationModel? masterConfig = null,
+        ClusterConfigurationRecord? masterConfig = null,
         Guid? sourceId = null)
     {
         var job = NewBase(clusterId, data, scheduledAt, triggerSourceType, sourceId);

@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
 using System;
 using System.Collections.Concurrent;
@@ -17,7 +20,6 @@ using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Sdk.Models;
@@ -61,7 +63,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public async Task<BucketModel?> ScheduleAsync(JobRecord rawModel)
     {
         var config = masterClusterConfigurationService.Get();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -70,7 +72,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
 
         var bucket = await GetBucketAvailableForJobAsync(rawModel);
 
-        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
         {
             rawModel.MarkAsHeldOnMaster();
             await masterJobsService.AddAsync(rawModel);
@@ -85,7 +87,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public async Task BulkScheduleAsync(List<JobRecord> rawModels)
     {
         var config = masterClusterConfigurationService.Get();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -102,7 +104,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         foreach (var jobRawModel in rawModels)
         {
             var bucket = await GetBucketAvailableForJobAsync(jobRawModel);
-            if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+            if (config?.ClusterMode == ClusterConfigurationRecordMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
             {
                 jobRawModel.MarkAsHeldOnMaster();
                 await masterJobsService.AddAsync(jobRawModel);
@@ -133,7 +135,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public BucketModel? Schedule(RecurringScheduleRecord rawModel)
     {
         var config = masterClusterConfigurationService.Get();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -142,7 +144,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
 
         var bucket = GetBucketAvailableForJob(rawModel);
 
-        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
         {
             rawModel.Active();
             masterRecurringSchedulesService.Add(rawModel);
@@ -157,7 +159,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public BucketModel? Schedule(JobRecord job)
     {
         var config = masterClusterConfigurationService.Get();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -166,7 +168,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
 
         var bucket = GetBucketAvailableForJob(job);
 
-        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
         {
             job.MarkAsHeldOnMaster();
             masterJobsService.Add(job);
@@ -181,7 +183,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public async Task<BucketModel?> ScheduleAsync(RecurringScheduleRecord rawModel)
     {
         var config = masterClusterConfigurationService.Get();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -189,7 +191,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         EnforceSizeLimit(rawModel);
 
         var bucket = await GetBucketAvailableForJobAsync(rawModel);
-        if (config?.ClusterMode == ClusterMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Migrating || bucket == null || string.IsNullOrEmpty(bucket.AgentWorkerId))
         {
             rawModel.Active();
             await masterRecurringSchedulesService.AddAsync(rawModel);
@@ -204,7 +206,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public async Task ConfirmJobsOnMasterAsync(IList<JobRecord> jobs)
     {
         var config = masterClusterConfigurationService.GetFresh();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -222,7 +224,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         foreach (var partition in jobs.Partition(maxBatchSize))
         {
             var result = await masterJobsService.BulkInsertIfNotExistsAsync(partition.ToList());
-            unConfirmed.AddRange(result[BulkInsertStatus.Unknow]);
+            unConfirmed.AddRange(result[BulkInsertStatus.Unknown]);
         }
 
         if (unConfirmed.Count > 0)
@@ -235,7 +237,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public async Task ConfirmRecurringSchedulesOnMasterAsync(IList<RecurringScheduleRecord> schedules)
     {
         var config = masterClusterConfigurationService.GetFresh();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -251,7 +253,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         foreach (var partition in schedules.Partition(maxBatchSize))
         {
             var result = await masterRecurringSchedulesService.BulkInsertIfNotExistsAsync(partition.ToList());
-            unConfirmed.AddRange(result[BulkInsertStatus.Unknow]);
+            unConfirmed.AddRange(result[BulkInsertStatus.Unknown]);
         }
 
         if (unConfirmed.Count > 0)
@@ -369,7 +371,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public async Task<bool> RescheduleAsync(Guid jobId, DateTime scheduledAt)
     {
         var config = masterClusterConfigurationService.Get();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }
@@ -396,7 +398,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     public bool Reschedule(Guid jobId, DateTime scheduledAt)
     {
         var config = masterClusterConfigurationService.Get();
-        if (config?.ClusterMode == ClusterMode.Archived)
+        if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
         {
             throw new InvalidOperationException("Cluster mode is archived");
         }

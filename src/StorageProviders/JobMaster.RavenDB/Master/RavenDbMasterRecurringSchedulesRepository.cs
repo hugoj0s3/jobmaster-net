@@ -1,18 +1,6 @@
+using JobMaster.Sdk.Utils;
 using System.Collections.Concurrent;
 using JobMaster.RavenDB.Connections;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.Agents;
-using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Utils.Extensions;
 using Raven.Client;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
@@ -41,18 +29,18 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
     };
 
     private readonly IDocumentStore store;
-    private readonly IJobMasterLogger logger;
+    private readonly IJobMasterLogWriter logger;
 
     public RavenDbMasterRecurringSchedulesRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IRavenDbDocumentStoreManager storeManager,
-        IJobMasterLogger logger) : base(clusterConnectionConfig)
+        IJobMasterLogWriter logger) : base(clusterConnectionConfig)
     {
         store = storeManager.GetOrCreateStore(clusterConnectionConfig.ConnectionString, clusterConnectionConfig.GetCertificate(), clusterConnectionConfig.GetRequestTimeout(), clusterConnectionConfig.GetPooledConnectionLifetime(), clusterConnectionConfig.GetPooledConnectionIdleTimeout());
         this.logger = logger;
     }
 
-    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepoType;
 
     private string CollectionName => RavenDbDocumentNaming.CollectionName(ClusterConnConfig, RavenDbCollectionNames.RecurringSchedule);
     private string DocumentId(Guid scheduleId) => RavenDbDocumentNaming.DocumentId(ClusterConnConfig, RavenDbCollectionNames.RecurringSchedule, scheduleId.ToString("N"));
@@ -74,7 +62,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
             throw new StorageDuplicateException(scheduleRaw.Id, "RecurringSchedule", ex);
         }
 
-        scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        scheduleRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     public async Task AddAsync(RecurringScheduleRecord scheduleRaw)
@@ -92,7 +80,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
             throw new StorageDuplicateException(scheduleRaw.Id, "RecurringSchedule", ex);
         }
 
-        scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        scheduleRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     // ==================== Update ====================
@@ -119,7 +107,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
             throw new StorageVersionConflictException(scheduleRaw.Id, "RecurringSchedule", scheduleRaw.Version);
         }
 
-        scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        scheduleRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     public async Task UpdateAsync(RecurringScheduleRecord scheduleRaw)
@@ -144,7 +132,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
             throw new StorageVersionConflictException(scheduleRaw.Id, "RecurringSchedule", scheduleRaw.Version);
         }
 
-        scheduleRaw.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+        scheduleRaw.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
     }
 
     // Metadata is immutable after insert (conformance-verified, matches Jobs) -- Update must never let the
@@ -286,7 +274,7 @@ internal sealed class RavenDbMasterRecurringSchedulesRepository : JobMasterClust
     {
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must not be empty", nameof(partitionLockId));
 
-        var lockNow = JobMasterConstants.NowUtcWithSkewTolerance();
+        var lockNow = JobMasterClock.NowUtcWithSkewTolerance();
         var lockExpiresAt = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
 
         // Step 1: candidate selection -- see RavenDbMasterJobsRepository.AcquireAndFetchAsync for the
@@ -445,7 +433,7 @@ update {{
         if (ids.Count == 0) return 0;
 
         var totalDeleted = 0;
-        var maxBatchSize = OperationThrottlerSettingsTemplateFactory.GetMasterMaxBatchSize(ClusterConnConfig.RepositoryTypeId);
+        var maxBatchSize = RavenDbRepositoryConstants.MaxBatchSize;
         for (var i = 0; i < ids.Count; i += maxBatchSize)
         {
             var batch = ids.Skip(i).Take(maxBatchSize).ToArray();
@@ -523,7 +511,7 @@ update {{
 
         foreach (var (schedule, doc) in pendingInserts)
         {
-            schedule.SetVersion(session.Advanced.GetChangeVectorFor(doc) ?? string.Empty);
+            schedule.Version = session.Advanced.GetChangeVectorFor(doc) ?? string.Empty;
         }
 
         return pendingInserts.Select(x => x.Model).ToList();
@@ -673,7 +661,7 @@ update {{
         if (isLocked == false)
         {
             where.Add("(e.PartitionLockId = null or e.PartitionLockExpiresAt < $lockNow)");
-            parameters["lockNow"] = JobMasterConstants.NowUtcWithSkewTolerance();
+            parameters["lockNow"] = JobMasterClock.NowUtcWithSkewTolerance();
         }
 
         return (string.Join(" and ", where), parameters);
@@ -790,7 +778,7 @@ update {{
             HostDisplayName = doc.HostDisplayName,
         };
 
-        model.SetVersion(version ?? string.Empty);
+        model.Version = version ?? string.Empty;
         return model;
     }
 

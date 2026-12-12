@@ -1,9 +1,6 @@
+using JobMaster.Sdk.Utils;
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Utils;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
 using JobMaster.Sdk;
@@ -14,16 +11,16 @@ namespace JobMaster.SqlBase.Agents;
 internal abstract class SqlAgentRawFingerprintResolver : IAgentRawFingerprintResolver
 {
     private readonly IDbConnectionManager dbConnectionManager;
-    private readonly IKnownExceptionIdentifier knownExceptionIdentifier;
+    private readonly IStorageExceptionClassifier exceptionClassifier;
 
     private JobMasterConfigDictionary additionalConnConfig = null!;
     private string connString = string.Empty;
     private ISqlGenerator sql = null!;
 
-    protected SqlAgentRawFingerprintResolver(IDbConnectionManager dbConnectionManager, IKnownExceptionIdentifier knownExceptionIdentifier)
+    protected SqlAgentRawFingerprintResolver(IDbConnectionManager dbConnectionManager, IStorageExceptionClassifier exceptionClassifier)
     {
         this.dbConnectionManager = dbConnectionManager;
-        this.knownExceptionIdentifier = knownExceptionIdentifier;
+        this.exceptionClassifier = exceptionClassifier;
     }
 
     public async ValueTask<string> GiveYourFingerprintAsync(string clusterId, string agentConnectionId)
@@ -51,7 +48,7 @@ VALUES (@clusterId, @agentConnectionId, @fingerprint, @lastUpdatedAt);",
 
             return fingerprint;
         }
-        catch (Exception ex) when (knownExceptionIdentifier.Identify(AgentRepoTypeId, ex) == StorageErrorKind.DuplicateKey)
+        catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey)
         {
             // Someone else won the race and inserted first — defer to whatever they persisted
             // instead of returning our own locally-generated value, which would silently

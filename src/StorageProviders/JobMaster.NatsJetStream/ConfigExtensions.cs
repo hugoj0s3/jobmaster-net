@@ -30,7 +30,7 @@ public static class ConfigExtensions
         where T : IAgentConnectionProviderSelector
     {
         agentConfigSelector.AgentConnString(connectionString);
-        agentConfigSelector.AgentRepoType(NatsJetStreamConstants.RepositoryTypeId);
+        agentConfigSelector.AgentRepoType(NatsJetStreamConstants.RepoType);
 
         var advancedSelector = agentConfigSelector;
         if (authOpts is not null)

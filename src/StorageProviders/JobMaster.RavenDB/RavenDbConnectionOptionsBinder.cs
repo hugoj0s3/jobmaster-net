@@ -1,6 +1,5 @@
 using System.Security.Cryptography.X509Certificates;
-using JobMaster.Configuration;
-using JobMaster.Engine.Abstractions.Ioc;
+using JobMaster.Sdk;
 
 namespace JobMaster.RavenDB;
 
@@ -8,7 +7,7 @@ namespace JobMaster.RavenDB;
 // JSON, so this reads a file path + optional password instead and loads the certificate from disk. Mirrors
 // NatsJetStreamConnectionOptionsBinder's shape (auto-discovered by ConnectionOptionsBinderFactory the same
 // way).
-internal sealed class RavenDbConnectionOptionsBinder : IConnectionOptionsBinder
+internal sealed class RavenDbConnectionOptionsBinder : IProviderOptionsBinder
 {
     private static readonly HashSet<string> ClusterKnownKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -25,46 +24,46 @@ internal sealed class RavenDbConnectionOptionsBinder : IConnectionOptionsBinder
         "pooledConnectionIdleTimeoutMs", "collectionPrefix",
     };
 
-    public string RepoType => RavenDbRepositoryConstants.RepositoryTypeId;
+    public string RepoType => RavenDbRepositoryConstants.RepoType;
 
-    public void SetOptions(IClusterConfigSelector selector, IDictionary<string, object> options)
+    public void SetClusterOptions(IProviderConfigTarget target, IDictionary<string, object> options)
     {
         ValidateKeys(options, ClusterKnownKeys);
 
         var certificate = BuildCertificate(options);
         if (certificate != null)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CertificateKey, certificate);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CertificateKey, certificate);
         }
 
         var requestTimeoutMs = TryParseMsOption(options, "requestTimeoutMs");
         if (requestTimeoutMs.HasValue)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.RequestTimeoutKey, requestTimeoutMs.Value);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.RequestTimeoutKey, requestTimeoutMs.Value);
         }
 
         var pooledConnectionLifetimeMs = TryParseMsOption(options, "pooledConnectionLifetimeMs");
         if (pooledConnectionLifetimeMs.HasValue)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionLifetimeKey, pooledConnectionLifetimeMs.Value);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionLifetimeKey, pooledConnectionLifetimeMs.Value);
         }
 
         var pooledConnectionIdleTimeoutMs = TryParseMsOption(options, "pooledConnectionIdleTimeoutMs");
         if (pooledConnectionIdleTimeoutMs.HasValue)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionIdleTimeoutKey, pooledConnectionIdleTimeoutMs.Value);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionIdleTimeoutKey, pooledConnectionIdleTimeoutMs.Value);
         }
 
         var collectionPrefix = GetString(options, "collectionPrefix");
         if (collectionPrefix != null)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CollectionPrefixKey, collectionPrefix);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CollectionPrefixKey, collectionPrefix);
         }
 
         var enableDocumentExpiration = GetString(options, "enableDocumentExpiration");
         if (enableDocumentExpiration != null)
         {
-            selector.AppendAdditionalConnConfigValue(
+            target.SetConnectionValue(
                 RavenDbConfigKeys.NamespaceUniqueKey,
                 RavenDbConfigKeys.EnableDocumentExpirationKey,
                 string.Equals(enableDocumentExpiration, "true", StringComparison.OrdinalIgnoreCase));
@@ -78,42 +77,42 @@ internal sealed class RavenDbConnectionOptionsBinder : IConnectionOptionsBinder
                 throw new ArgumentException($"documentExpirationFrequencySeconds must be an integer number of seconds. Received: '{documentExpirationFrequencySeconds}'.");
             }
 
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.DocumentExpirationFrequencyKey, seconds);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.DocumentExpirationFrequencyKey, seconds);
         }
     }
 
-    public void SetOptions(IAgentConnectionProviderSelector selector, IDictionary<string, object> options)
+    public void SetAgentOptions(IProviderConfigTarget target, IDictionary<string, object> options)
     {
         ValidateKeys(options, AgentKnownKeys);
 
         var certificate = BuildCertificate(options);
         if (certificate != null)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CertificateKey, certificate);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CertificateKey, certificate);
         }
 
         var requestTimeoutMs = TryParseMsOption(options, "requestTimeoutMs");
         if (requestTimeoutMs.HasValue)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.RequestTimeoutKey, requestTimeoutMs.Value);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.RequestTimeoutKey, requestTimeoutMs.Value);
         }
 
         var pooledConnectionLifetimeMs = TryParseMsOption(options, "pooledConnectionLifetimeMs");
         if (pooledConnectionLifetimeMs.HasValue)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionLifetimeKey, pooledConnectionLifetimeMs.Value);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionLifetimeKey, pooledConnectionLifetimeMs.Value);
         }
 
         var pooledConnectionIdleTimeoutMs = TryParseMsOption(options, "pooledConnectionIdleTimeoutMs");
         if (pooledConnectionIdleTimeoutMs.HasValue)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionIdleTimeoutKey, pooledConnectionIdleTimeoutMs.Value);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.PooledConnectionIdleTimeoutKey, pooledConnectionIdleTimeoutMs.Value);
         }
 
         var collectionPrefix = GetString(options, "collectionPrefix");
         if (collectionPrefix != null)
         {
-            selector.AppendAdditionalConnConfigValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CollectionPrefixKey, collectionPrefix);
+            target.SetConnectionValue(RavenDbConfigKeys.NamespaceUniqueKey, RavenDbConfigKeys.CollectionPrefixKey, collectionPrefix);
         }
     }
 

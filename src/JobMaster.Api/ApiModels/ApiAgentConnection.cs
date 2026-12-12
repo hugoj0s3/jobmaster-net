@@ -1,4 +1,5 @@
-﻿using JobMaster.Engine.Abstractions.Models.Agents;
+﻿using JobMaster.Sdk.Models;
+using JobMaster.Engine.Abstractions.Models.Agents;
 
 namespace JobMaster.Api.Models;
 
@@ -10,7 +11,7 @@ public class ApiAgentConnection
     /// <summary>Logical name of the agent connection.</summary>
     public string Name { get; set; } = string.Empty;
     /// <summary>The repository/transport type identifier used by this connection.</summary>
-    public string RepositoryTypeId { get; set; } = string.Empty;
+    public string RepoType { get; set; } = string.Empty;
     /// <summary>Fingerprint hash of the connection configuration, used to detect unauthorized changes.</summary>
     public string Fingerprint { get; set; } = string.Empty;
     /// <summary>UTC timestamp of the last heartbeat received from this connection.</summary>
@@ -22,13 +23,13 @@ public class ApiAgentConnection
     /// <summary>Whether the connection is currently alive (i.e. sending heartbeats).</summary>
     public bool IsAlive { get; set; }
 
-    internal static ApiAgentConnection FromDomain(AgentConnectionModel agentConnection)
+    internal static ApiAgentConnection FromDomain(AgentConnectionRecord agentConnection)
     {
         return new ApiAgentConnection
         {
-            Id = agentConnection.Id.IdValue,
-            Name = agentConnection.Id.Name,
-            RepositoryTypeId = agentConnection.RepositoryTypeId,
+            Id = agentConnection.Id,
+            Name = agentConnection.GetAgentConnectionId().Name,
+            RepoType = agentConnection.RepoType,
             Fingerprint = agentConnection.Fingerprint,
             LastHeartbeat = agentConnection.LastHeartbeatAt,
             CreatedAt = agentConnection.CreatedAt,

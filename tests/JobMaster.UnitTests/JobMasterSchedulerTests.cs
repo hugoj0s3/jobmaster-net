@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Services;
 using System.Reflection;
 using FluentAssertions;
 using JobMaster.Extensibility;
@@ -39,7 +40,7 @@ public class JobMasterSchedulerTests
 
         configServiceMock
             .Setup(x => x.Get())
-            .Returns(new ClusterConfigurationModel(clusterId));
+            .Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         schedulerMock
             .Setup(x => x.Schedule(It.Is<JobRecord>(m => m.ClusterId == clusterId)))
@@ -82,7 +83,7 @@ public class JobMasterSchedulerTests
 
         configServiceMock
             .Setup(x => x.Get())
-            .Returns(new ClusterConfigurationModel(clusterId));
+            .Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         schedulerMock
             .Setup(x => x.ScheduleAsync(It.Is<JobRecord>(m => m.ClusterId == clusterId)))
@@ -124,7 +125,7 @@ public class JobMasterSchedulerTests
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
         configServiceMock
             .Setup(x => x.Get())
-            .Returns(new ClusterConfigurationModel(clusterId));
+            .Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
 
@@ -162,7 +163,7 @@ public class JobMasterSchedulerTests
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
         configServiceMock
             .Setup(x => x.Get())
-            .Returns(new ClusterConfigurationModel(clusterId));
+            .Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
 
@@ -201,7 +202,7 @@ public class JobMasterSchedulerTests
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
         configServiceMock
             .Setup(x => x.Get())
-            .Returns(new ClusterConfigurationModel(clusterId));
+            .Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         schedulerMock
@@ -242,7 +243,7 @@ public class JobMasterSchedulerTests
             isDefault: true);
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         JobRecord? scheduled = null;
@@ -284,7 +285,7 @@ public class JobMasterSchedulerTests
             isDefault: true);
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         JobRecord? scheduled = null;
@@ -334,7 +335,7 @@ public class JobMasterSchedulerTests
             isDefault: true);
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         JobRecord? scheduled = null;
@@ -377,7 +378,7 @@ public class JobMasterSchedulerTests
             isDefault: true);
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         RecurringScheduleRecord? scheduled = null;
@@ -421,7 +422,7 @@ public class JobMasterSchedulerTests
             isDefault: true);
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         RecurringScheduleRecord? scheduled = null;
@@ -473,7 +474,7 @@ public class JobMasterSchedulerTests
             isDefault: true);
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         RecurringScheduleRecord? scheduled = null;
@@ -1056,7 +1057,7 @@ public class JobMasterSchedulerTests
         clusterCfg.MarkAsReady();
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -1124,7 +1125,7 @@ public class JobMasterSchedulerTests
         var capture = new ScheduledCapture();
 
         var configServiceMock = new Mock<IMasterClusterConfigurationService>(MockBehavior.Strict);
-        configServiceMock.Setup(x => x.Get()).Returns(new ClusterConfigurationModel(clusterId));
+        configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRecord>())).Callback<JobRecord>(capture.Jobs.Add).Returns((BucketModel?)null);

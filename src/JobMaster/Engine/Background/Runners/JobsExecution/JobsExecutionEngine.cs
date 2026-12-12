@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -852,7 +855,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             }
 
             var config = this.masterClusterConfigurationService.Get();
-            if (config == null || config.ClusterMode != ClusterMode.Active)
+            if (config == null || config.ClusterMode != ClusterConfigurationRecordMode.Active)
             {
                 jobRawModel.MarkAsHeldOnMaster();
                 await this.UpdateSingleJobAsync(jobRawModel);

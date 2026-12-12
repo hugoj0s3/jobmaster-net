@@ -200,7 +200,7 @@
 					{#each view as r (r.id)}
 						<tr class="hover cursor-pointer" on:click={() => goto(JobMasterConfigUtil.resolveHref(`/agent-connections/${r.id}`, clusterId()))}>
 							<td class="font-medium">{r.name ?? r.id ?? "—"}</td>
-							<td class="font-mono text-sm">{r.repositoryTypeId ?? "—"}</td>
+							<td class="font-mono text-sm">{r.repoType ?? "—"}</td>
 							<td>
 								<span class={"badge badge-sm whitespace-nowrap " + (r.isAlive ? "badge-success" : "badge-error")}>
 									{r.isAlive ? "OK" : "Offline"}

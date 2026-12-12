@@ -1,3 +1,6 @@
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -91,18 +94,18 @@ internal static class WorkersEndpoints
     }
 
     // Shared by the list and count endpoints so their filters can't drift apart (they once compared lanes differently).
-    internal static IList<AgentWorkerModel> FilterWorkers(IList<AgentWorkerModel> workers, ApiAgentWorkerCriteria criteria)
+    internal static IList<AgentWorkerRecord> FilterWorkers(IList<AgentWorkerRecord> workers, ApiAgentWorkerCriteria criteria)
     {
         if (!string.IsNullOrEmpty(criteria.WorkerLane))
             workers = workers.Where(w => string.Equals(w.WorkerLane, criteria.WorkerLane, StringComparison.OrdinalIgnoreCase)).ToList();
         if (criteria.Mode.HasValue)
-            workers = workers.Where(w => w.Mode == criteria.Mode.Value).ToList();
+            workers = workers.Where(w => w.Mode.ToPublic() == criteria.Mode.Value).ToList();
         if (criteria.IsAlive.HasValue)
             workers = workers.Where(w => w.IsAlive() == criteria.IsAlive.Value).ToList();
         if (!string.IsNullOrEmpty(criteria.AgentConnectionId))
-            workers = workers.Where(w => string.Equals(w.AgentConnectionId?.IdValue, criteria.AgentConnectionId, StringComparison.OrdinalIgnoreCase)).ToList();
+            workers = workers.Where(w => string.Equals(w.AgentConnectionId, criteria.AgentConnectionId, StringComparison.OrdinalIgnoreCase)).ToList();
         if (!string.IsNullOrEmpty(criteria.HostId))
-            workers = workers.Where(w => string.Equals(w.HostId?.IdValue, criteria.HostId, StringComparison.OrdinalIgnoreCase)).ToList();
+            workers = workers.Where(w => string.Equals(w.HostId, criteria.HostId, StringComparison.OrdinalIgnoreCase)).ToList();
 
         return workers;
     }

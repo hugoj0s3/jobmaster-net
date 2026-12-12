@@ -1,7 +1,5 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.RavenDB.Connections;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Utils;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations.CompareExchange;
 using JobMaster.Sdk.Repositories;
@@ -20,7 +18,7 @@ internal sealed class RavenDbAgentRawFingerprintResolver : IAgentRawFingerprintR
         this.storeManager = storeManager;
     }
 
-    public string AgentRepoTypeId => RavenDbRepositoryConstants.RepositoryTypeId;
+    public string AgentRepoTypeId => RavenDbRepositoryConstants.RepoType;
 
     private readonly object initializeLock = new();
 

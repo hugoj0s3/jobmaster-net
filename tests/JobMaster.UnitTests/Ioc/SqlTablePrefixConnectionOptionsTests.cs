@@ -1,3 +1,4 @@
+using JobMaster.Engine.Ioc.Setup.Binders;
 using FluentAssertions;
 using JobMaster.MySql;
 using JobMaster.Postgres;
@@ -154,7 +155,7 @@ public class SqlTablePrefixConnectionOptionsTests
     {
         var cluster = Cluster();
 
-        new PostgresConnectionOptionsBinder().SetOptions(cluster, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
+        new ProviderOptionsBinderAdapter(new PostgresConnectionOptionsBinder()).SetOptions(cluster, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
 
         cluster.clusterDefinition.AdditionalConnConfig!
             .TryGetValue<string>(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey)
@@ -167,7 +168,7 @@ public class SqlTablePrefixConnectionOptionsTests
         var cluster = Cluster();
         var agentSel = cluster.AddAgentConnectionConfig("Agent-1", "Postgres", "Host=localhost;");
 
-        new PostgresConnectionOptionsBinder().SetOptions(agentSel, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
+        new ProviderOptionsBinderAdapter(new PostgresConnectionOptionsBinder()).SetOptions(agentSel, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
 
         cluster.clusterDefinition.AgentConnections[0].AgentAdditionalConnConfig!
             .TryGetValue<string>(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey)
@@ -179,7 +180,7 @@ public class SqlTablePrefixConnectionOptionsTests
     {
         var cluster = Cluster();
 
-        var act = () => new PostgresConnectionOptionsBinder().SetOptions(cluster, new Dictionary<string, object> { ["unknownProp"] = "x" });
+        var act = () => new ProviderOptionsBinderAdapter(new PostgresConnectionOptionsBinder()).SetOptions(cluster, new Dictionary<string, object> { ["unknownProp"] = "x" });
 
         act.Should().Throw<ArgumentException>().WithMessage("*unknownProp*");
     }
@@ -189,7 +190,7 @@ public class SqlTablePrefixConnectionOptionsTests
     {
         var cluster = Cluster();
 
-        var act = () => new PostgresConnectionOptionsBinder().SetOptions(
+        var act = () => new ProviderOptionsBinderAdapter(new PostgresConnectionOptionsBinder()).SetOptions(
             cluster,
             new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase) { ["TABLEPREFIX"] = "Custom_" });
 
@@ -203,7 +204,7 @@ public class SqlTablePrefixConnectionOptionsTests
     {
         var cluster = Cluster();
 
-        new MySqlConnectionOptionsBinder().SetOptions(cluster, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
+        new ProviderOptionsBinderAdapter(new MySqlConnectionOptionsBinder()).SetOptions(cluster, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
 
         cluster.clusterDefinition.AdditionalConnConfig!
             .TryGetValue<string>(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey)
@@ -215,7 +216,7 @@ public class SqlTablePrefixConnectionOptionsTests
     {
         var cluster = Cluster();
 
-        var act = () => new MySqlConnectionOptionsBinder().SetOptions(cluster, new Dictionary<string, object> { ["unknownProp"] = "x" });
+        var act = () => new ProviderOptionsBinderAdapter(new MySqlConnectionOptionsBinder()).SetOptions(cluster, new Dictionary<string, object> { ["unknownProp"] = "x" });
 
         act.Should().Throw<ArgumentException>().WithMessage("*unknownProp*");
     }
@@ -225,7 +226,7 @@ public class SqlTablePrefixConnectionOptionsTests
     {
         var cluster = Cluster();
 
-        new SqlServerConnectionOptionsBinder().SetOptions(cluster, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
+        new ProviderOptionsBinderAdapter(new SqlServerConnectionOptionsBinder()).SetOptions(cluster, new Dictionary<string, object> { ["tablePrefix"] = "Custom_" });
 
         cluster.clusterDefinition.AdditionalConnConfig!
             .TryGetValue<string>(SqlBaseConfigKeys.NamespaceUniqueKey, SqlBaseConfigKeys.TablePrefixKey)
@@ -237,7 +238,7 @@ public class SqlTablePrefixConnectionOptionsTests
     {
         var cluster = Cluster();
 
-        var act = () => new SqlServerConnectionOptionsBinder().SetOptions(cluster, new Dictionary<string, object> { ["unknownProp"] = "x" });
+        var act = () => new ProviderOptionsBinderAdapter(new SqlServerConnectionOptionsBinder()).SetOptions(cluster, new Dictionary<string, object> { ["unknownProp"] = "x" });
 
         act.Should().Throw<ArgumentException>().WithMessage("*unknownProp*");
     }
@@ -274,7 +275,7 @@ public class SqlTablePrefixConnectionOptionsTests
             "ConnectionString": "Host=localhost;",
             "AgentConnections": [{
                 "Name": "Postgres-1",
-                "RepositoryType": "Postgres",
+                "RepoType": "Postgres",
                 "ConnectionString": "Host=localhost;",
                 "ConnectionOptions": { "tablePrefix": "Custom_" }
             }]

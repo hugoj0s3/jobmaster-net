@@ -1,6 +1,8 @@
+using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models;
+using JobMaster.Engine.Models;
 using JobMaster.Engine.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -50,17 +52,17 @@ internal static class ClustersEndpoints
             return Results.NotFound();
         }
 
-        var model = service.Get() ?? new ClusterConfigurationModel(clusterConnConfig.ClusterId);
+        var model = service.Get() ?? ClusterConfigurationMapper.Default(clusterConnConfig.ClusterId);
         var api = new ApiClusterModel
         {
             ClusterId = clusterConnConfig.ClusterId,
-            RepositoryTypeId = clusterConnConfig.RepositoryTypeId,
+            RepoType = clusterConnConfig.RepoType,
             DefaultJobTimeout = model.DefaultJobTimeout,
             TransientThreshold = model.TransientThreshold,
             DefaultMaxOfRetryCount = model.DefaultMaxOfRetryCount,
             RetryDelays = model.RetryDelays,
             RetryInterceptor = model.RetryInterceptor,
-            ClusterMode = model.ClusterMode,
+            ClusterMode = model.ClusterMode.ToPublic(),
             MaxMessageByteSize = model.MaxMessageByteSize,
             IanaTimeZoneId = model.IanaTimeZoneId,
             DataRetentionTtl = model.DataRetentionTtl,

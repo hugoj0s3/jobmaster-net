@@ -1,0 +1,43 @@
+namespace JobMaster.Sdk.Models;
+
+/// <summary>A cluster's configuration as saved on master.</summary>
+public class ClusterConfigurationRecord
+{
+    public string ClusterId { get; set; } = string.Empty;
+    public TimeSpan DefaultJobTimeout { get; set; }
+    public TimeSpan TransientThreshold { get; set; }
+    public int DefaultMaxOfRetryCount { get; set; }
+
+    /// <summary>
+    /// For information only (API / dashboard): retries always follow each worker's own code configuration.
+    /// </summary>
+    public IList<TimeSpan> RetryDelays { get; set; } = new List<TimeSpan>();
+
+    public string RetryInterceptor { get; set; } = string.Empty;
+    public ClusterConfigurationRecordMode ClusterMode { get; set; }
+
+    /// <summary>Maximum size in bytes of a job dispatch payload; <c>-1</c> means unlimited.</summary>
+    public int MaxMessageByteSize { get; set; }
+
+    public string IanaTimeZoneId { get; set; } = string.Empty;
+
+    /// <summary>How long finished data is kept; zero or negative keeps it forever.</summary>
+    public TimeSpan DataRetentionTtl { get; set; }
+
+    /// <summary>Cluster that finalized data is archived to before it's purged, if any.</summary>
+    public string? TargetArchivedClusterId { get; set; }
+
+    /// <summary>Cluster that held jobs and schedules are forwarded to while this cluster is migrating.</summary>
+    public string? TargetActiveClusterId { get; set; }
+
+    public bool IsStandalone { get; set; }
+    public JobMasterConfigDictionary AdditionalConfig { get; set; } = new();
+}
+
+/// <summary>A cluster's operational mode. Same values as JobMaster's public <c>ClusterMode</c>.</summary>
+public enum ClusterConfigurationRecordMode
+{
+    Active = 1,
+    Migrating = 2,
+    Archived = 3,
+}

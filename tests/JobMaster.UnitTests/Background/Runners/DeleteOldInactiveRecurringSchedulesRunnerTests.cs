@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -22,8 +24,8 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
 {
     // ── helpers ────────────────────────────────────────────────────────────────
 
-    private static ClusterConfigurationModel ConfigWithTtl(TimeSpan ttl)
-        => new("test-cluster") { DataRetentionTtl = ttl };
+    private static ClusterConfigurationRecord ConfigWithTtl(TimeSpan ttl)
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test-cluster") { DataRetentionTtl = ttl });
 
     private static RecurringScheduleRecord TerminatedSchedule(DateTime terminatedAt)
         => new()
@@ -57,10 +59,10 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
     public async Task OnTickAsync_WhenDataRetentionTtlIsNull_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        f.ClusterConfig.Config = new ClusterConfigurationModel("test-cluster")
+        f.ClusterConfig.Config = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test-cluster")
         {
             DataRetentionTtl = TimeSpan.Zero,
-        };
+        });
 
         var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
@@ -144,7 +146,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
 
         var archiveFactory = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
         archiveFactory.SetupGet(x => x.ClusterId).Returns(archiveClusterId);
-        archiveFactory.Setup(x => x.GetComponent<IMasterRecurringScheduleIntakeService>()).Returns(intakeService.Object);
+        archiveFactory.Setup(x => x.GetService<IMasterRecurringScheduleIntakeService>()).Returns(intakeService.Object);
         JobMasterClusterAwareComponentFactories.AddFactory(archiveClusterId, archiveFactory.Object);
         JobMasterClusterConnectionConfig.Create(archiveClusterId, "repo", "conn"); // target's batch size lookup
 

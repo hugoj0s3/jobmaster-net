@@ -1,20 +1,10 @@
+using JobMaster.Sdk.Utils;
 using System.Collections.Concurrent;
 using System.Data;
 using System.Text;
 using Dapper;
 using JobMaster.SqlBase.Extensions;
-using JobMaster.Engine.Utils;
-using JobMaster.Engine.Utils.Extensions;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Connections;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Repositories.Agent;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
-using JobMaster.Engine.Services.Master;
+using JobMaster.Sdk.Connections;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Scripts;
 using JobMaster.Sdk;
@@ -26,16 +16,16 @@ namespace JobMaster.SqlBase.Agents;
 internal abstract class SqlRawMessagesDispatcherRepositoryBase : JobMasterClusterAwareComponent, IAgentRawMessagesDispatcherRepository
 {
     protected IDbConnectionManager connManager;
-    protected readonly IJobMasterLogger logger;
+    protected readonly IJobMasterLogWriter logger;
     protected JobMasterConfigDictionary additionalConnConfig = null!;
     protected string connString = null!;
     protected ISqlGenerator sql = null!;
 
 
     protected SqlRawMessagesDispatcherRepositoryBase(
-        JobMasterClusterConnectionConfig clusterConnConfig,
+        IClusterConnectionConfig clusterConnConfig,
         IDbConnectionManager connManager,
-        IJobMasterLogger logger) : base(clusterConnConfig)
+        IJobMasterLogWriter logger) : base(clusterConnConfig)
     {
         this.connManager = connManager;
         this.logger = logger;
@@ -140,7 +130,7 @@ WHERE {colBucket} = @Bucket";
         try
         {
             var ids = new List<string>(messages.Count);
-            var partitions = messages.Partition(OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(AgentRepoTypeId));
+            var partitions = messages.Partition(SqlRepositoryConstants.MaxBatchSize);
             foreach (var partition in partitions)
             {
                 var parameters = new Dictionary<string, object>
@@ -257,7 +247,7 @@ WHERE {colBucket} = @Bucket";
         var deleteSql = $"DELETE FROM {table} WHERE bucket_address_id = @Bucket AND {sql.InClauseFor(colMsgId, "@Ids")}";
 
         using var cnn = await connManager.OpenAsync(connString, additionalConnConfig);
-        foreach (var partition in messageIds.Partition(OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(AgentRepoTypeId)))
+        foreach (var partition in messageIds.Partition(SqlRepositoryConstants.MaxBatchSize))
         {
             await cnn.ExecuteAsync(deleteSql, new { Bucket = fullBucketAddressId, Ids = partition.ToArray() });
         }
@@ -273,7 +263,7 @@ WHERE {colBucket} = @Bucket";
         var updateSql = $"UPDATE {table} SET bucket_address_id = @NewBucket, {colLeasedUntil} = NULL WHERE bucket_address_id = @Bucket AND {sql.InClauseFor(colMsgId, "@Ids")}";
 
         using var cnn = await connManager.OpenAsync(connString, additionalConnConfig);
-        foreach (var partition in messageIds.Partition(OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(AgentRepoTypeId)))
+        foreach (var partition in messageIds.Partition(SqlRepositoryConstants.MaxBatchSize))
         {
             await cnn.ExecuteAsync(updateSql, new { Bucket = fullBucketAddressId, NewBucket = newFullBucketAddressId, Ids = partition.ToArray() });
         }

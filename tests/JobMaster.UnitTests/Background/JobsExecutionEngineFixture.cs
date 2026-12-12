@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
 using System.Text.Json;
 using JobMaster.Engine.Abstractions;
@@ -150,8 +153,8 @@ internal static class JobsExecutionEngineFixture
     /// Assign to <c>f.ClusterCfg.Setup(x => x.Get()).Returns(...)</c> to enable
     /// real job execution in simulation tests.
     /// </summary>
-    public static ClusterConfigurationModel ActiveClusterConfig(string clusterId)
-        => new(clusterId) { ClusterMode = ClusterMode.Active };
+    public static ClusterConfigurationRecord ActiveClusterConfig(string clusterId)
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = ClusterMode.Active });
 
     /// <summary>
     /// Creates an InBucket job with a past NextPlanExecutionAt so it passes the onboarding

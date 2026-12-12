@@ -1,3 +1,7 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Services;
 using System.Collections.ObjectModel;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -5,7 +9,7 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Ioc;
 using JobMaster.Engine.Abstractions.Ioc.Definitions;
-using JobMaster.Engine.Abstractions.Ioc.Markups;
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -23,7 +27,6 @@ using JobMaster.Engine.Background.Runners.SavePendingJobs;
 using JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
-using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background;
 
@@ -109,7 +112,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
     }
 
     private ClusterMode? ResolveClusterMode()
-        => this.GetClusterAwareService<IMasterClusterConfigurationService>().Get()?.ClusterMode;
+        => this.GetClusterAwareService<IMasterClusterConfigurationService>().Get()?.ClusterMode.ToPublic();
 
     // Active is the only cluster mode where worker mode drives what loads.
     private async Task LoadActiveRunnersAsync()
@@ -454,7 +457,8 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
         // has available instead of a fixed multiplier that's too low on a beefy container and too
         // high on a constrained one. Capped so a very large container doesn't over-provision slots.
         var parallelismFactor = workerDefinition.ParallelismFactor ?? Math.Min(Environment.ProcessorCount, JobMasterDefaults.Worker.MaxParallelismFactor);
-        var agentWorker = await masterAgentsService.RegisterWorkerAsync(agentConnectionId, workerName!, workerLane, workerDefinition.Mode, parallelismFactor);
+        var agentWorker = new AgentWorkerSnapshot(
+            await masterAgentsService.RegisterWorkerAsync(agentConnectionId, workerName!, workerLane, workerDefinition.Mode.ToRecord(), parallelismFactor));
 
         var qtyOfBuckets = workerDefinition.BucketQty.Sum(x => x.Value);
         var background = new JobMasterBackgroundAgentWorker()

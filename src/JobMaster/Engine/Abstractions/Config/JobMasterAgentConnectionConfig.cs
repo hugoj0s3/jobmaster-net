@@ -1,3 +1,4 @@
+using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk;
@@ -30,9 +31,9 @@ internal class JobMasterAgentConnectionConfig
         if (ReferenceEquals(transportConfig, executionConfig))
             throw new ArgumentException("Transport and execution configs must be different instances for a hybrid connection.");
         
-        var repositoryTypeId = RepoTypeAndFingerprintUtil.FormatHybridRepoType(
-            transportConfig.RepositoryTypeId,
-            executionConfig.RepositoryTypeId);
+        var repositoryTypeId = ProviderAssemblies.FormatHybridRepoType(
+            transportConfig.RepoType,
+            executionConfig.RepoType);
         
         return new JobMasterAgentConnectionConfig(clusterId, name, true, repositoryTypeId, transportConfig, executionConfig);
     }
@@ -51,14 +52,14 @@ internal class JobMasterAgentConnectionConfig
         ClusterId = clusterId;
         Name = name;
         Id = new AgentConnectionId(clusterId, name).IdValue;
-        RepositoryTypeId = repositoryTypeId;
+        RepoType = repositoryTypeId;
         IsHybrid = isHybrid;
     }
 
     public string Id { get; private set; }
     public string ClusterId { get; private set; }
     public string Name { get; private set; }
-    public string RepositoryTypeId { get; private set; }
+    public string RepoType { get; private set; }
     public bool IsHybrid { get; private set; }
 
     /// <summary>Same instance as <see cref="ExecutionConfig"/> for a non-hybrid connection.</summary>

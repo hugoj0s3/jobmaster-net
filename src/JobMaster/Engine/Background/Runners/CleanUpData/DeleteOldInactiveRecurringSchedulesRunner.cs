@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
@@ -80,7 +83,7 @@ internal sealed class DeleteOldInactiveRecurringSchedulesRunner : JobMasterRunne
 
             if (archiveFactory != null)
             {
-                var archiveService = archiveFactory.GetComponent<IMasterRecurringScheduleIntakeService>();
+                var archiveService = archiveFactory.GetService<IMasterRecurringScheduleIntakeService>();
                 var candidates = await schedulesRepo.QueryTerminatedToPurgeAsync(cutoff, BackgroundAgentWorker.TransferBatchSize);
                 var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(cfg.TargetArchivedClusterId!);
                 foreach (var partition in candidates.Partition(maxBatchSize))

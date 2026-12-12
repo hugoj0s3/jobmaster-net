@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Api.Models;
 using JobMaster.Api.Endpoints;
@@ -13,16 +14,17 @@ public class WorkersEndpointsTests
         var billing = Worker("w1", "Billing");
         var other = Worker("w2", "Other");
 
-        var filtered = WorkersEndpoints.FilterWorkers(new List<AgentWorkerModel> { billing, other }, new ApiAgentWorkerCriteria { WorkerLane = "billing" });
+        var filtered = WorkersEndpoints.FilterWorkers(new List<AgentWorkerRecord> { billing, other }, new ApiAgentWorkerCriteria { WorkerLane = "billing" });
 
         filtered.Should().ContainSingle().Which.Should().BeSameAs(billing);
     }
 
-    private static AgentWorkerModel Worker(string id, string lane) => new("cluster")
+    private static AgentWorkerRecord Worker(string id, string lane) => new()
     {
+        ClusterId = "cluster",
         Id = id,
         Name = id,
-        AgentConnectionId = new AgentConnectionId("cluster", "agent"),
+        AgentConnectionId = new AgentConnectionId("cluster", "agent").IdValue,
         WorkerLane = lane,
     };
 }

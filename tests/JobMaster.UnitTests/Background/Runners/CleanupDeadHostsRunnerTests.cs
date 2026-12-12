@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Hosts;
@@ -56,7 +57,7 @@ public class CleanupDeadHostsRunnerTests
 
         result.Status.Should().Be(TicketResultStatus.Success);
         f.HostService.DeletedHostIds.Should().HaveCount(1);
-        f.HostService.Hosts.Should().ContainSingle(h => h.Id.HostDisplayName == "alive-host");
+        f.HostService.Hosts.Should().ContainSingle(h => h.HostDisplayName == "alive-host");
     }
 
     [Fact]
@@ -64,11 +65,8 @@ public class CleanupDeadHostsRunnerTests
     {
         var f = RunnerFixture.Create();
         // Heartbeat is 2 minutes ago — within the 5-minute threshold.
-        var recent = new HostModel(f.ClusterId)
-        {
-            Id = new HostId(f.ClusterId, "recent-host"),
-            LastHeartbeat = DateTime.UtcNow.AddMinutes(-2),
-        };
+        var recent = RunnerFixture.AliveHost(f.ClusterId, "recent-host");
+        recent.LastHeartbeat = DateTime.UtcNow.AddMinutes(-2);
         f.HostService.Hosts.Add(recent);
 
         var runner = new CleanupDeadHostsRunner(f.Worker.Object);
@@ -90,6 +88,6 @@ public class CleanupDeadHostsRunnerTests
 
         result.Status.Should().Be(TicketResultStatus.Success);
         f.HostService.DeletedHostIds.Should().HaveCount(2);
-        f.HostService.Hosts.Should().ContainSingle(h => h.Id.HostDisplayName == "alive-1");
+        f.HostService.Hosts.Should().ContainSingle(h => h.HostDisplayName == "alive-1");
     }
 }

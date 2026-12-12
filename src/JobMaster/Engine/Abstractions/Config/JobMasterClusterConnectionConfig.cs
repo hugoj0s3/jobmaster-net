@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using System.Collections.Concurrent;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
@@ -32,7 +33,7 @@ internal class JobMasterClusterConnectionConfig : IClusterConnectionConfig
     private JobMasterClusterConnectionConfig(string clusterId, string repositoryTypeId, string connectionString) 
     {
         ClusterId = clusterId;
-        RepositoryTypeId = repositoryTypeId;
+        RepoType = repositoryTypeId;
         ConnectionString = connectionString;
     }
     
@@ -51,7 +52,7 @@ internal class JobMasterClusterConnectionConfig : IClusterConnectionConfig
     
     public string ClusterId { get;  }
     public string ConnectionString { get; private set; }
-    public string RepositoryTypeId { get; private set; }
+    public string RepoType { get; private set; }
     
     public Action<LogRecord>? MirrorLog { get; private set; }
     
@@ -147,7 +148,7 @@ internal class JobMasterClusterConnectionConfig : IClusterConnectionConfig
                 this.ClusterId,
                 JobMasterConstants.StandaloneAgentConnName,
                 this.ConnectionString,
-                this.RepositoryTypeId,
+                this.RepoType,
                 this.AdditionalConnConfig);
 
             AgentConnectionConfigs[agentConnConfig.Id] = agentConnConfig;
@@ -164,7 +165,7 @@ internal class JobMasterClusterConnectionConfig : IClusterConnectionConfig
                 this.ClusterId,
                 JobMasterConstants.MasterFallbackAgentConnName,
                 this.ConnectionString,
-                this.RepositoryTypeId,
+                this.RepoType,
                 this.AdditionalConnConfig);
 
             AgentConnectionConfigs[agentConnConfig.Id] = agentConnConfig;

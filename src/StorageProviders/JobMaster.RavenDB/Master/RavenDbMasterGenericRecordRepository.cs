@@ -1,14 +1,11 @@
 using JobMaster.RavenDB.Connections;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Ioc.Markups;
+using JobMaster.Sdk;
 using Raven.Client;
 using Raven.Client.Documents;
 using Raven.Client.Documents.Operations;
 using Raven.Client.Documents.Queries;
 using Raven.Client.Documents.Session;
 using Raven.Client.Json;
-using JobMaster.Engine.Models;
 using JobMaster.Sdk.Serialization;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
@@ -37,13 +34,13 @@ internal sealed class RavenDbMasterGenericRecordRepository : JobMasterClusterAwa
     private readonly IDocumentStore store;
 
     public RavenDbMasterGenericRecordRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IRavenDbDocumentStoreManager storeManager) : base(clusterConnectionConfig)
     {
         store = storeManager.GetOrCreateStore(clusterConnectionConfig.ConnectionString, clusterConnectionConfig.GetCertificate(), clusterConnectionConfig.GetRequestTimeout(), clusterConnectionConfig.GetPooledConnectionLifetime(), clusterConnectionConfig.GetPooledConnectionIdleTimeout());
     }
 
-    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => RavenDbRepositoryConstants.RepoType;
 
     private string CollectionName(string groupId) => RavenDbDocumentNaming.CollectionName(ClusterConnConfig, groupId);
 

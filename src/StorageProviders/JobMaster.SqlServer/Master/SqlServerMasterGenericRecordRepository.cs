@@ -1,7 +1,6 @@
+using JobMaster.Sdk;
 using System.Data;
 using Dapper;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.SqlBase.Connections;
 using JobMaster.SqlBase.Extensions;
 using JobMaster.SqlBase.Master;
@@ -12,12 +11,12 @@ namespace JobMaster.SqlServer.Master;
 internal class SqlServerMasterGenericRecordRepository : SqlMasterGenericRecordRepository
 {
     public SqlServerMasterGenericRecordRepository(
-        JobMasterClusterConnectionConfig clusterConnectionConfig,
+        IClusterConnectionConfig clusterConnectionConfig,
         IDbConnectionManager connectionManager) : base(clusterConnectionConfig, connectionManager)
     {
     }
 
-    public override string MasterRepoTypeId => SqlServerRepositoryConstants.RepositoryTypeId;
+    public override string MasterRepoTypeId => SqlServerRepositoryConstants.RepoType;
 
     public override void Upsert(GenericRecordEntry recordEntry)
     {

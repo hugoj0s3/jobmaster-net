@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models;
@@ -19,8 +20,8 @@ public class MigrateRunnersTests
 {
     private const string UnregisteredCluster = "not-registered-in-this-process";
 
-    private static ClusterConfigurationModel Config(ClusterMode mode, string? target = null)
-        => new("test") { ClusterMode = mode, TargetActiveClusterId = target };
+    private static ClusterConfigurationRecord Config(ClusterMode mode, string? target = null)
+        => ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel("test") { ClusterMode = mode, TargetActiveClusterId = target });
 
     private static JobRecord OnMasterJob()
         => new()

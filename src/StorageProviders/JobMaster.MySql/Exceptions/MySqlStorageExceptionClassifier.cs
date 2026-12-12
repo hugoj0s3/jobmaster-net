@@ -1,4 +1,3 @@
-using JobMaster.Engine.Abstractions.Exceptions;
 using MySqlConnector;
 using JobMaster.Sdk;
 
@@ -6,7 +5,7 @@ namespace JobMaster.MySql.Exceptions;
 
 internal class MySqlStorageExceptionClassifier : IStorageExceptionClassifier
 {
-    public string RepositoryTypeId => MySqlRepositoryConstants.RepositoryTypeId;
+    public string RepoType => MySqlRepositoryConstants.RepoType;
 
     public StorageErrorKind? Classify(Exception ex)
     {

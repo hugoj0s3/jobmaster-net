@@ -1,4 +1,3 @@
-using JobMaster.Engine.Abstractions.Exceptions;
 using Microsoft.Data.SqlClient;
 using JobMaster.Sdk;
 
@@ -6,7 +5,7 @@ namespace JobMaster.SqlServer.Exceptions;
 
 internal class SqlServerStorageExceptionClassifier : IStorageExceptionClassifier
 {
-    public string RepositoryTypeId => SqlServerRepositoryConstants.RepositoryTypeId;
+    public string RepoType => SqlServerRepositoryConstants.RepoType;
 
     public StorageErrorKind? Classify(Exception ex)
     {

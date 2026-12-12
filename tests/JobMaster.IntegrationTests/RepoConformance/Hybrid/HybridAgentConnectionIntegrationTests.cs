@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
 using JobMaster.MySql;
@@ -120,12 +122,12 @@ public sealed class HybridAgentConnectionIntegrationTests : IAsyncLifetime
     {
         var clusterId = RepoConformanceBootstrap.HybridClusterId;
 
-        var transportFp = await NewRawFingerprintResolver(PostgresRepositoryConstants.RepositoryTypeId, agentConfig.TransportConfig)
+        var transportFp = await NewRawFingerprintResolver(PostgresRepositoryConstants.RepoType, agentConfig.TransportConfig)
             .GiveYourFingerprintAsync(clusterId, agentConfig.Id);
-        var executionFp = await NewRawFingerprintResolver(MySqlRepositoryConstants.RepositoryTypeId, agentConfig.ExecutionConfig)
+        var executionFp = await NewRawFingerprintResolver(MySqlRepositoryConstants.RepoType, agentConfig.ExecutionConfig)
             .GiveYourFingerprintAsync(clusterId, agentConfig.Id);
 
-        var resolver = factory.GetFingerprintResolver(agentConfig.RepositoryTypeId);
+        var resolver = factory.GetFingerprintResolver(agentConfig.RepoType);
         resolver.Initialize(agentConfig);
         var hybridFp = await resolver.GiveYourFingerprintAsync(clusterId, agentConfig.Id);
 
@@ -133,16 +135,16 @@ public sealed class HybridAgentConnectionIntegrationTests : IAsyncLifetime
 
         // What startup saved on master must match, or ProtectConnectionChanges would trip on restart.
         var stored = await factory.GetComponent<IMasterAgentConnectionService>()
-            .GetConnectionAsync(agentConnectionId, useCache: false);
+            .GetConnectionAsync(agentConnectionId.IdValue, useCache: false);
         stored.Should().NotBeNull();
-        stored!.RepositoryTypeId.Should().Be("hybrid:Postgres&&MySql");
+        stored!.RepoType.Should().Be("hybrid:Postgres&&MySql");
         stored.Fingerprint.Should().Be(hybridFp);
     }
 
     private IAgentRawMessagesDispatcherRepository TransportRaw()
     {
         var raw = factory.ClusterServiceProvider.GetRequiredKeyedService<IAgentRawMessagesDispatcherRepository>(
-            ClusterServiceKeys.GetAgentRawJobsDispatcherSavingKey(PostgresRepositoryConstants.RepositoryTypeId));
+            ClusterServiceKeys.GetAgentRawJobsDispatcherSavingKey(PostgresRepositoryConstants.RepoType));
         raw.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         return raw;
     }
@@ -150,7 +152,7 @@ public sealed class HybridAgentConnectionIntegrationTests : IAsyncLifetime
     private IAgentRawMessagesDispatcherRepository ExecutionRaw()
     {
         var raw = factory.ClusterServiceProvider.GetRequiredKeyedService<IAgentRawMessagesDispatcherRepository>(
-            ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(MySqlRepositoryConstants.RepositoryTypeId));
+            ClusterServiceKeys.GetAgentRawJobsDispatcherProcessingKey(MySqlRepositoryConstants.RepoType));
         raw.Initialize(agentConfig.Id, agentConfig.ExecutionConfig);
         return raw;
     }

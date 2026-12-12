@@ -4,7 +4,7 @@
 public class ApiClusterModel : ApiClusterBaseModel
 {
     /// <summary>Repository type identifier (e.g. database driver) used by this cluster.</summary>
-    public string RepositoryTypeId { get; set; } = string.Empty;
+    public string RepoType { get; set; } = string.Empty;
     /// <summary>Default maximum execution time per job.</summary>
     public TimeSpan DefaultJobTimeout { get; set; }
     /// <summary>Look-ahead window within which jobs are dispatched from master to a bucket.</summary>

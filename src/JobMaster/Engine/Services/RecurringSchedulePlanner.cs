@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Services;
 using JobMaster.Extensibility;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
@@ -9,7 +12,6 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Ioc.Markups;
 using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
@@ -323,7 +325,7 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
         }
     }
 
-    private JobRecord NewJobRawModel(RecurringScheduleRecord rawModel, Type handlerType, DateTime scheduledAt, ClusterConfigurationModel? config)
+    private JobRecord NewJobRawModel(RecurringScheduleRecord rawModel, Type handlerType, DateTime scheduledAt, ClusterConfigurationRecord? config)
     {
         var recurringSchedule = RecurringScheduleMapper.ToRecurringSchedule(rawModel);
         return Job.FromRecurringSchedule(rawModel.ClusterId, handlerType, recurringSchedule, scheduledAt, masterConfig: config).ToModel();
