@@ -1,11 +1,10 @@
 using System.Globalization;
-using JobMaster.Configuration;
-using JobMaster.Engine.Abstractions.Ioc;
+using JobMaster.Sdk;
 using NATS.Client.Core;
 
 namespace JobMaster.NatsJetStream;
 
-internal sealed class NatsJetStreamConnectionOptionsBinder : IConnectionOptionsBinder
+internal sealed class NatsJetStreamConnectionOptionsBinder : IProviderOptionsBinder
 {
     private static readonly HashSet<string> KnownKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -17,7 +16,7 @@ internal sealed class NatsJetStreamConnectionOptionsBinder : IConnectionOptionsB
 
     public string RepoType => NatsJetStreamConstants.RepoType;
 
-    public void SetOptions(IAgentConnectionProviderSelector selector, IDictionary<string, object> options)
+    public void SetAgentOptions(IProviderConfigTarget target, IDictionary<string, object> options)
     {
         // Keys ignore case whatever comparer the caller's dictionary uses.
         options = new Dictionary<string, object>(options, StringComparer.OrdinalIgnoreCase);
@@ -25,14 +24,14 @@ internal sealed class NatsJetStreamConnectionOptionsBinder : IConnectionOptionsB
 
         var authOpts = BuildAuthOpts(options);
         if (authOpts is not null)
-            selector.AppendAdditionalConnConfigValue(
+            target.SetConnectionValue(
                 NatsJetStreamConfigKey.NamespaceUniqueKey,
                 NatsJetStreamConfigKey.NatsAuthOptsKey,
                 authOpts);
 
         var tlsOpts = BuildTlsOpts(options);
         if (tlsOpts is not null)
-            selector.AppendAdditionalConnConfigValue(
+            target.SetConnectionValue(
                 NatsJetStreamConfigKey.NamespaceUniqueKey,
                 NatsJetStreamConfigKey.NatsTlsOptsKey,
                 tlsOpts);
@@ -42,7 +41,7 @@ internal sealed class NatsJetStreamConnectionOptionsBinder : IConnectionOptionsB
         {
             if (!TimeSpan.TryParse(maxAgeStr, CultureInfo.InvariantCulture, out var maxAge))
                 throw new ArgumentException($"Invalid streamMaxAge '{maxAgeStr}'. Expected a TimeSpan, e.g. \"30.00:00:00\" for 30 days.");
-            selector.AppendAdditionalConnConfigValue(
+            target.SetConnectionValue(
                 NatsJetStreamConfigKey.NamespaceUniqueKey,
                 NatsJetStreamConfigKey.StreamMaxAgeKey,
                 maxAge);
@@ -53,14 +52,14 @@ internal sealed class NatsJetStreamConnectionOptionsBinder : IConnectionOptionsB
         {
             if (!int.TryParse(numReplicasStr, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numReplicas))
                 throw new ArgumentException($"Invalid streamNumReplicas '{numReplicasStr}'. Expected a whole number.");
-            selector.AppendAdditionalConnConfigValue(
+            target.SetConnectionValue(
                 NatsJetStreamConfigKey.NamespaceUniqueKey,
                 NatsJetStreamConfigKey.StreamNumReplicasKey,
                 numReplicas);
         }
     }
 
-    public void SetOptions(IClusterConfigSelector selector, IDictionary<string, object> options)
+    public void SetClusterOptions(IProviderConfigTarget target, IDictionary<string, object> options)
         => throw new InvalidOperationException(
             $"NATS JetStream ({NatsJetStreamConstants.RepoType}) is not supported as a cluster master repository.");
 

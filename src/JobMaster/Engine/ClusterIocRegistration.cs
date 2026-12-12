@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using JobMaster.Engine.Scheduling;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk.Runners;
 
 namespace JobMaster.Engine;
 
@@ -100,29 +101,29 @@ internal class ClusterIocRegistration : IClusterIocRegistration
         ClusterServices.AddTransient<TProcessingRepository>();
     }
     
-    /// <summary>
-    /// Registers a BucketAwareRunner (like IDrainJobsRunner) using the Factory Delegate pattern.
-    /// This allows injecting the 'JobMasterBackgroundAgentWorker' at runtime while resolving other dependencies from DI.
-    /// </summary>
-    public void AddBucketAwareRunner<TRunner, TImplementation>(string repositoryTypeId)
-        where TRunner : class, IBucketAwareRunner
+    public void AddClusterRunner<TRunner, TImplementation>()
+        where TRunner : class, IJobMasterRunner
         where TImplementation : class, TRunner
     {
-        RepoTypeAndFingerprintUtil.ValidateSingleRepoTypeId(repositoryTypeId);
+        // A Func, not the runner: the worker is a constructor argument only known when the runner starts.
+        ClusterServices.AddTransient<Func<IEngineAgentWorker, TRunner>>(
+            sp => worker => ActivatorUtilities.CreateInstance<TImplementation>(sp, worker));
+    }
 
-        // We register a Func<Worker, TRunner> keyed by the repo type ID.
-        // When resolved, this func uses ActivatorUtilities to create the TImplementation,
-        // injecting the 'worker' passed at runtime and resolving everything else (Loggers, Configs, Repos) from the container.
-        ClusterServices.AddKeyedTransient<Func<JobMasterBackgroundAgentWorker, TRunner>>(
-            ClusterServiceKeys.GetAgentJobsDispatcherKey(repositoryTypeId),
-            (sp, key) => (worker) => ActivatorUtilities.CreateInstance<TImplementation>(sp, worker)
-        );
+    public void AddBucketRunner<TRunner, TImplementation>(string repoType)
+        where TRunner : class, IBucketRunner
+        where TImplementation : class, TRunner
+    {
+        RepoTypeAndFingerprintUtil.ValidateSingleRepoTypeId(repoType);
 
-        // Also register the interface-based delegate signature since callers request Func<IJobMasterBackgroundAgentWorker, TRunner>
-        ClusterServices.AddKeyedTransient<Func<IJobMasterBackgroundAgentWorker, TRunner>>(
-            ClusterServiceKeys.GetAgentJobsDispatcherKey(repositoryTypeId),
-            (sp, key) => (worker) => ActivatorUtilities.CreateInstance<TImplementation>(sp, worker)
-        );
+        ClusterServices.AddKeyedTransient<Func<IEngineAgentWorker, TRunner>>(
+            ClusterServiceKeys.GetBucketRunnerKey(repoType),
+            (sp, _) => worker => ActivatorUtilities.CreateInstance<TImplementation>(sp, worker));
+    }
+
+    public void AddRunnersLoader<TImplementation>() where TImplementation : class, IRunnersLoader
+    {
+        ClusterServices.TryAddEnumerable(ServiceDescriptor.Transient<IRunnersLoader, TImplementation>());
     }
 
     private void ValidateTransientAgentRegistrations()

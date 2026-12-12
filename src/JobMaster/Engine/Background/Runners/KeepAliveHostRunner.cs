@@ -1,4 +1,5 @@
-﻿using JobMaster.Engine.Abstractions.Background;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Models.Hosts;
@@ -11,13 +12,13 @@ namespace JobMaster.Engine.Background.Runners;
 /// every tick, keeping the host registration alive and its runtime statistics up to date.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class KeepAliveHostRunner : JobMasterRunner
+internal class KeepAliveHostRunner : EngineRunner, IKeepAliveHostRunner
 {
     private readonly IMasterHeartbeatService masterHeartbeatService;
     private readonly IMasterHostService masterHostService;
 
-    public KeepAliveHostRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: false)
+    public KeepAliveHostRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();
         masterHostService = backgroundAgentWorker.GetClusterAwareService<IMasterHostService>();
@@ -27,8 +28,8 @@ internal class KeepAliveHostRunner : JobMasterRunner
     {
         try
         {
-            masterHeartbeatService.Heartbeat(ResourceHeartbeatType.Host, this.BackgroundAgentWorker.HostId.IdValue);
-            masterHostService.UpdateStatsAsync(this.BackgroundAgentWorker.HostId.IdValue);
+            masterHeartbeatService.Heartbeat(ResourceHeartbeatType.Host, this.BackgroundAgentWorker.HostId);
+            masterHostService.UpdateStatsAsync(this.BackgroundAgentWorker.HostId);
             
             return Task.FromResult(OnTickResult.Success(this));
         }
@@ -38,5 +39,7 @@ internal class KeepAliveHostRunner : JobMasterRunner
         }
     }
     
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(5);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(5);
+
+    public override bool IsKeepAlive => true;
 }

@@ -1,3 +1,6 @@
+using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -13,26 +16,21 @@ namespace JobMaster.Engine.Background.Runners.DrainRunners;
 /// Calls <c>ReadyToDelete()</c> on the bucket model and stops itself after the transition.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class MarkBucketReadyToDeleteRunner : BucketAwareRunner
+internal class MarkBucketReadyToDeleteRunner : EngineBucketRunner, IMarkBucketReadyToDeleteRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
 
     private DateTime? noJobsSinceUtc;
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromMinutes(5);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(5);
 
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(10);
 
-    public MarkBucketReadyToDeleteRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public MarkBucketReadyToDeleteRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
-    }
-
-    public void DefineBucketId(string bucketId)
-    {
-        BucketId = bucketId;
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)
@@ -43,12 +41,12 @@ internal class MarkBucketReadyToDeleteRunner : BucketAwareRunner
         }
 
         var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
-        if (bucket == null || bucket.Status != BucketStatus.Draining)
+        if (bucket == null || bucket.Status != BucketRecordStatus.Draining)
         {
             return OnTickResult.Skipped(this);
         }
 
-        var hasJobs = await agentJobsDispatcherService.HasJobsAsync(bucket.AgentConnectionId, BucketId!);
+        var hasJobs = await agentJobsDispatcherService.HasJobsAsync(bucket.GetAgentConnectionId(), BucketId!);
         if (hasJobs)
         {
             noJobsSinceUtc = null;

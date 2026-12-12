@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Sdk.Utils;
 using System.Collections.Concurrent;
 using System.Threading;
@@ -25,7 +26,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
     JobMasterClusterAwareComponent, 
     IAgentRawMessagesDispatcherRepository
 {
-    private readonly IJobMasterLogger logger;
+    private readonly IJobMasterLogWriter logger;
     
     protected NatsJSContext? jsContext = null!;
     
@@ -36,7 +37,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
     protected string agentConnectionId = null!;
     protected IProviderConnectionConfig config = null!;
     
-    public NatsJetStreamRawMessagesDispatcherRepository(JobMasterClusterConnectionConfig clusterConnConfig, IJobMasterLogger logger) : base(clusterConnConfig)
+    public NatsJetStreamRawMessagesDispatcherRepository(IClusterConnectionConfig clusterConnConfig, IJobMasterLogWriter logger) : base(clusterConnConfig)
     {
         this.logger = logger;
     }
@@ -69,7 +70,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
         var results = new string[messages.Count];
         var parallelOptions = new ParallelOptions
         {
-            MaxDegreeOfParallelism = OperationThrottlerSettingsTemplateFactory.GetAgentMaxBatchSize(NatsJetStreamConstants.RepoType),
+            MaxDegreeOfParallelism = NatsJetStreamConstants.MaxBatchSize,
         };
         await JobMasterParallelUtil.ForEachAsync(messages.Select((message, index) => (message, index)), parallelOptions,
             async (item, _) =>
@@ -184,7 +185,7 @@ internal class NatsJetStreamRawMessagesDispatcherRepository :
             attempt++;
             try
             {
-                using var pubCts = JobMasterRuntimeSingleton.Instance.StopControlFactory.ForOperation(CancellationToken.None, TimeSpan.FromSeconds(15));
+                using var pubCts = JobMasterStopControlFactory.ForOperation(CancellationToken.None, TimeSpan.FromSeconds(15));
                 await jsContext!.PublishAsync(subject, data, headers: headers, cancellationToken: pubCts.Token);
                 return supposedId!; 
             }

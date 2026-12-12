@@ -1,4 +1,5 @@
-﻿using JobMaster.Engine.Abstractions.Services.Agent;
+﻿using JobMaster.Sdk.Models;
+using JobMaster.Engine.Abstractions.Services.Agent;
 
 namespace JobMaster.Engine.Abstractions.Models.Buckets;
 
@@ -10,15 +11,15 @@ internal static class BucketDestroyPolicy
     /// independently through the deadline runner (see AssignedLostBucketsRunner). Every other bucket
     /// type — including standalone buckets, which are ordinary buckets that merely use the reserved
     /// standalone connection — is safe only once it has no jobs left, so this deliberately keys off
-    /// BucketType.Fallback and not "does this bucket use a reserved connection."
+    /// BucketRecordType.Fallback and not "does this bucket use a reserved connection."
     /// </summary>
-    public static async Task<bool> CanBeSafelyDestroyedAsync(IAgentJobsDispatcherService dispatcher, BucketModel bucket)
+    public static async Task<bool> CanBeSafelyDestroyedAsync(IAgentJobsDispatcherService dispatcher, BucketRecord bucket)
     {
-        if (bucket.BucketType == BucketType.Fallback)
+        if (bucket.BucketType == BucketRecordType.Fallback)
         {
             return true;
         }
 
-        return !await dispatcher.HasJobsAsync(bucket.AgentConnectionId, bucket.Id);
+        return !await dispatcher.HasJobsAsync(bucket.GetAgentConnectionId(), bucket.Id);
     }
 }

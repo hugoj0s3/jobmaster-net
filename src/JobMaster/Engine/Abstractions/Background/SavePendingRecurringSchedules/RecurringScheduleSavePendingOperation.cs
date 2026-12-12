@@ -21,7 +21,7 @@ internal class RecurringScheduleSavePendingOperation
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly string clusterId;
 
-    public RecurringScheduleSavePendingOperation(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
+    public RecurringScheduleSavePendingOperation(IEngineAgentWorker backgroundAgentWorker)
     {
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         recentlyInsertedQueue = backgroundAgentWorker.GetClusterAwareService<IRecentlyInsertedRecurringScheduleQueue>();
@@ -56,7 +56,7 @@ internal class RecurringScheduleSavePendingOperation
     /// Returns false when a partition failed or a schedule wasn't confirmed on master (the others are still saved), so
     /// the runner counts the tick as failed.
     /// </summary>
-    public async Task<bool> SaveAndAckAsync(BucketModel currentRunnerBucket, IList<(RecurringScheduleRecord Schedule, string AckKey)> leasedSchedules)
+    public async Task<bool> SaveAndAckAsync(BucketRecord currentRunnerBucket, IList<(RecurringScheduleRecord Schedule, string AckKey)> leasedSchedules)
     {
         var allSaved = true;
         // The same schedule can arrive in more than one message: save it once, ack all of them.
@@ -76,7 +76,7 @@ internal class RecurringScheduleSavePendingOperation
 
                 var savedIds = bulkResult[BulkInsertStatus.Inserted].Concat(bulkResult[BulkInsertStatus.AlreadyInserted]).ToList();
                 var ackKeys = savedIds.SelectMany(id => ackKeysByScheduleId[id]).ToList();
-                await agentJobsDispatcherService.AckSavePendingRecurAsync(currentRunnerBucket.AgentConnectionId, currentRunnerBucket.Id, ackKeys);
+                await agentJobsDispatcherService.AckSavePendingRecurAsync(currentRunnerBucket.GetAgentConnectionId(), currentRunnerBucket.Id, ackKeys);
 
                 // Fast path for planning, as before for a saved (or already saved) schedule.
                 foreach (var id in savedIds)

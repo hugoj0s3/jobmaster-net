@@ -1,6 +1,7 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -19,7 +20,7 @@ internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase
     private readonly IMasterJobsService masterJobsService;
     private JobSavePendingOperation? savePendingOperation;
     
-    public NatsJetStreamDrainSavePendingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker, IMasterJobsService masterJobsService) : base(backgroundAgentWorker)
+    public NatsJetStreamDrainSavePendingJobsRunner(IEngineAgentWorker backgroundAgentWorker, IMasterJobsService masterJobsService) : base(backgroundAgentWorker)
     {
         this.masterJobsService = masterJobsService;
     }
@@ -31,8 +32,8 @@ internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase
 
     protected override string GetRunnerDescription() => "DrainSavePendingJob";
 
-    protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses()
-        => new[] { BucketStatus.Draining };
+    protected override IReadOnlyCollection<BucketRecordStatus> ValidBucketStatuses()
+        => new[] { BucketRecordStatus.Draining };
 
     protected override JobRecord Deserialize(string json)
     {

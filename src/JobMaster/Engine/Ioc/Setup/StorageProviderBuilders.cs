@@ -1,7 +1,9 @@
 using JobMaster.Engine.Abstractions.Ioc;
+using JobMaster.Engine.Background;
 using JobMaster.Engine.Abstractions.Repositories;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk.Runners;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.Engine.Ioc.Setup;
@@ -19,6 +21,14 @@ internal sealed class MasterProviderBuilder : IMasterProviderBuilder
 
     public string ClusterId => registration.ClusterId;
     public IServiceCollection Services => registration.ClusterServices;
+
+    public void AddClusterRunner<TRunner, TImplementation>()
+        where TRunner : class, IJobMasterRunner
+        where TImplementation : class, TRunner
+        => registration.AddClusterRunner<TRunner, TImplementation>();
+
+    public void AddRunnersLoader<TImplementation>() where TImplementation : class, IRunnersLoader
+        => registration.AddRunnersLoader<TImplementation>();
 
     public void AddMasterRepository<TService, TImplementation>()
         where TService : class
@@ -43,6 +53,14 @@ internal sealed class AgentProviderBuilder : IAgentProviderBuilder
     public string ClusterId => registration.ClusterId;
     public IServiceCollection Services => registration.ClusterServices;
 
+    public void AddClusterRunner<TRunner, TImplementation>()
+        where TRunner : class, IJobMasterRunner
+        where TImplementation : class, TRunner
+        => registration.AddClusterRunner<TRunner, TImplementation>();
+
+    public void AddRunnersLoader<TImplementation>() where TImplementation : class, IRunnersLoader
+        => registration.AddRunnersLoader<TImplementation>();
+
     public void AddFingerprintResolver<TResolver>()
         where TResolver : class, IAgentRawFingerprintResolver
         => registration.AddFingerprintResolver<TResolver>(repositoryTypeId);
@@ -54,4 +72,12 @@ internal sealed class AgentProviderBuilder : IAgentProviderBuilder
 
     public void SetThrottling(int maxBatchSize, OperationThrottlerSettingsTemplate internalThrottler, OperationThrottlerSettingsTemplate schedulingThrottler)
         => OperationThrottlerSettingsTemplateFactory.TryRegisterForAgent(repositoryTypeId, maxBatchSize, internalThrottler, schedulingThrottler);
+
+    public void UsePollingBucketRunners()
+        => EngineRunners.AddPollingBucketRunners(registration, repositoryTypeId);
+
+    public void AddBucketRunner<TRunner, TImplementation>()
+        where TRunner : class, IBucketRunner
+        where TImplementation : class, TRunner
+        => registration.AddBucketRunner<TRunner, TImplementation>(repositoryTypeId);
 }

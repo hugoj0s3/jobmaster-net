@@ -1,4 +1,5 @@
 using FluentAssertions;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -48,7 +49,7 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().BeEmpty();
     }
 
@@ -83,11 +84,12 @@ public class AssignedLostBucketsRunnerTests
         var f = RunnerFixture.Create();
         var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
 
-        var lostBucket = new BucketModel(f.ClusterId)
+        var lostBucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "lost-bucket",
-            Status = BucketStatus.Lost,
-            AgentConnectionId = connectionId,
+            Status = BucketRecordStatus.Lost,
+            AgentConnectionId = connectionId.IdValue,
             AgentWorkerId = "dead-worker",
         };
         f.Buckets.Buckets.Add(lostBucket);
@@ -97,7 +99,7 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().BeEmpty();
     }
 
@@ -112,11 +114,12 @@ public class AssignedLostBucketsRunnerTests
 
         foreach (var id in new[] { "lost-1", "lost-2" })
         {
-            f.Buckets.Buckets.Add(new BucketModel(f.ClusterId)
+            f.Buckets.Buckets.Add(new BucketRecord
             {
+                ClusterId = f.ClusterId,
                 Id = id,
-                Status = BucketStatus.Lost,
-                AgentConnectionId = connectionId,
+                Status = BucketRecordStatus.Lost,
+                AgentConnectionId = connectionId.IdValue,
                 LastStatusChangeAt = DateTime.UtcNow.AddMinutes(-lostMinutesAgo),
             });
         }
@@ -140,11 +143,12 @@ public class AssignedLostBucketsRunnerTests
         var f = RunnerFixture.Create();
         var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
 
-        var lostBucket = new BucketModel(f.ClusterId)
+        var lostBucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "lost-bucket",
-            Status = BucketStatus.Lost,
-            AgentConnectionId = connectionId,
+            Status = BucketRecordStatus.Lost,
+            AgentConnectionId = connectionId.IdValue,
             AgentWorkerId = "dead-worker",
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
@@ -156,10 +160,10 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         // The bucket was updated (status changed to ReadyToDrain).
         f.Buckets.UpdatedBuckets.Should().ContainSingle(b => b.Id == "lost-bucket");
-        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketStatus.ReadyToDrain);
+        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketRecordStatus.ReadyToDrain);
     }
 
     [Fact]
@@ -168,11 +172,12 @@ public class AssignedLostBucketsRunnerTests
         var f = RunnerFixture.Create();
         var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
 
-        var lostBucket = new BucketModel(f.ClusterId)
+        var lostBucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "lost-bucket",
-            Status = BucketStatus.Lost,
-            AgentConnectionId = connectionId,
+            Status = BucketRecordStatus.Lost,
+            AgentConnectionId = connectionId.IdValue,
             AgentWorkerId = "dead-worker",
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
@@ -186,9 +191,9 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().ContainSingle(b => b.Id == "lost-bucket");
-        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketStatus.ReadyToDrain);
+        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketRecordStatus.ReadyToDrain);
         f.Buckets.UpdatedBuckets[0].AgentWorkerId.Should().Be("alive-worker");
     }
 
@@ -199,11 +204,12 @@ public class AssignedLostBucketsRunnerTests
         var bucketConnection = new AgentConnectionId(f.ClusterId, "connection-A");
         var workerConnection = new AgentConnectionId(f.ClusterId, "connection-B");
 
-        var lostBucket = new BucketModel(f.ClusterId)
+        var lostBucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "lost-bucket",
-            Status = BucketStatus.Lost,
-            AgentConnectionId = bucketConnection,
+            Status = BucketRecordStatus.Lost,
+            AgentConnectionId = bucketConnection.IdValue,
             AgentWorkerId = "dead-worker",
         };
         f.Buckets.Buckets.Add(lostBucket);
@@ -214,7 +220,7 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().BeEmpty();
     }
 
@@ -224,12 +230,13 @@ public class AssignedLostBucketsRunnerTests
         var f = RunnerFixture.Create();
         var fallbackConnectionId = new AgentConnectionId(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName);
 
-        var lostFallbackBucket = new BucketModel(f.ClusterId)
+        var lostFallbackBucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "lost-fallback-bucket",
-            Status = BucketStatus.Lost,
-            AgentConnectionId = fallbackConnectionId,
-            BucketType = BucketType.Fallback,
+            Status = BucketRecordStatus.Lost,
+            AgentConnectionId = fallbackConnectionId.IdValue,
+            BucketType = BucketRecordType.Fallback,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
         f.Buckets.Buckets.Add(lostFallbackBucket);
@@ -239,8 +246,8 @@ public class AssignedLostBucketsRunnerTests
         var runner = new AssignedLostBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().ContainSingle(b => b.Id == "lost-fallback-bucket");
-        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketStatus.ReadyToDelete);
+        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketRecordStatus.ReadyToDelete);
     }
 }

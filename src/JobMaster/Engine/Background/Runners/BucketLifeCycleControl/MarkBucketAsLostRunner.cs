@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Sdk.Services;
@@ -14,23 +16,21 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// A distributed lock prevents concurrent evaluation across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class MarkBucketAsLostRunner : JobMasterRunner
+internal class MarkBucketAsLostRunner : EngineRunner, IMarkBucketAsLostRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly IMasterAgentWorkersService masterAgentWorkersService;
     private JobMasterLockKeys lockKeys;
 
-    public override TimeSpan SucceedInterval {get;}
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(2.5);
 
-    public MarkBucketAsLostRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker, TimeSpan? succeedInterval = null) : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public MarkBucketAsLostRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         masterAgentWorkersService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentWorkersService>();
-
-        SucceedInterval = succeedInterval ?? TimeSpan.FromMinutes(2.5);
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)
@@ -46,11 +46,11 @@ internal class MarkBucketAsLostRunner : JobMasterRunner
             var buckets = await masterBucketsService.QueryAllNoCacheAsync();
             var bucketsToEvaluate = buckets.Where(
                 b => b.AgentWorkerId != BackgroundAgentWorker.AgentWorkerId
-                && b.Status != BucketStatus.Lost
-                && b.Status != BucketStatus.ReadyToDelete);
+                && b.Status != BucketRecordStatus.Lost
+                && b.Status != BucketRecordStatus.ReadyToDelete);
 
             var workers = await masterAgentWorkersService.QueryWorkersAsync(useCache: false);
-            var bucketsToMarkAsLost = new List<BucketModel>();
+            var bucketsToMarkAsLost = new List<BucketRecord>();
             foreach (var bucket in bucketsToEvaluate)
             {
                 ct.ThrowIfCancellationRequested();

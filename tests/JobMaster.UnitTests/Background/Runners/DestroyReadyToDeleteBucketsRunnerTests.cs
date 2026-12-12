@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -19,12 +21,12 @@ public class DestroyReadyToDeleteBucketsRunnerTests
     /// Returns a ReadyToDelete bucket whose <c>DeletesAt</c> is already in the past so the
     /// runner considers it eligible for destruction.
     /// </summary>
-    private static BucketModel EligibleBucket(string clusterId, string bucketId)
-        => new(clusterId)
-        {
+    private static BucketRecord EligibleBucket(string clusterId, string bucketId)
+        => new()
+        { ClusterId = clusterId,
             Id = bucketId,
-            Status = BucketStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent"),
+            Status = BucketRecordStatus.ReadyToDelete,
+            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
             AgentWorkerId = null,
             DeletesAt = DateTime.UtcNow.AddMinutes(-1),
         };
@@ -40,7 +42,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         var runner = new DestroyReadyToDeleteBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.Buckets.DestroyedBucketIds.Should().BeEmpty();
     }
 
@@ -53,7 +55,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         var runner = new DestroyReadyToDeleteBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.DestroyedBucketIds.Should().BeEmpty();
     }
 
@@ -61,11 +63,12 @@ public class DestroyReadyToDeleteBucketsRunnerTests
     public async Task OnTickAsync_WhenBucketDeletesAtIsInFuture_ShouldNotDestroyIt()
     {
         var f = RunnerFixture.Create();
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "future-bucket",
-            Status = BucketStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent"),
+            Status = BucketRecordStatus.ReadyToDelete,
+            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
             DeletesAt = DateTime.UtcNow.AddMinutes(30),
         };
         f.Buckets.Buckets.Add(bucket);
@@ -73,7 +76,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         var runner = new DestroyReadyToDeleteBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.DestroyedBucketIds.Should().BeEmpty();
     }
 
@@ -81,11 +84,12 @@ public class DestroyReadyToDeleteBucketsRunnerTests
     public async Task OnTickAsync_WhenBucketHasNoDeletesAt_ShouldSkipIt()
     {
         var f = RunnerFixture.Create();
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "no-deletes-at-bucket",
-            Status = BucketStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent"),
+            Status = BucketRecordStatus.ReadyToDelete,
+            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
             DeletesAt = null,
         };
         f.Buckets.Buckets.Add(bucket);
@@ -93,7 +97,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         var runner = new DestroyReadyToDeleteBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         // DeletesAt is null → skipped at the initial filter; no update or destroy.
         f.Buckets.DestroyedBucketIds.Should().BeEmpty();
     }
@@ -111,11 +115,11 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         var runner = new DestroyReadyToDeleteBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.DestroyedBucketIds.Should().BeEmpty();
         // Bucket should have been updated to Lost status.
         f.Buckets.UpdatedBuckets.Should().ContainSingle(b => b.Id == "has-jobs-bucket");
-        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketStatus.Lost);
+        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketRecordStatus.Lost);
     }
 
     [Fact]
@@ -131,7 +135,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         var runner = new DestroyReadyToDeleteBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.DestroyedBucketIds.Should().ContainSingle(id => id == "eligible-bucket");
     }
 
@@ -139,12 +143,13 @@ public class DestroyReadyToDeleteBucketsRunnerTests
     public async Task OnTickAsync_WhenFallbackBucketStillHasJobs_ShouldDestroyItAnywayInsteadOfRevertingToLost()
     {
         var f = RunnerFixture.Create();
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "fallback-has-jobs-bucket",
-            Status = BucketStatus.ReadyToDelete,
-            BucketType = BucketType.Fallback,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName),
+            Status = BucketRecordStatus.ReadyToDelete,
+            BucketType = BucketRecordType.Fallback,
+            AgentConnectionId = new AgentConnectionId(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName).IdValue,
             DeletesAt = DateTime.UtcNow.AddMinutes(-1),
         };
         f.Buckets.Buckets.Add(bucket);
@@ -155,8 +160,8 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         var runner = new DestroyReadyToDeleteBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.DestroyedBucketIds.Should().ContainSingle(id => id == "fallback-has-jobs-bucket");
-        f.Buckets.UpdatedBuckets.Should().NotContain(b => b.Id == "fallback-has-jobs-bucket" && b.Status == BucketStatus.Lost);
+        f.Buckets.UpdatedBuckets.Should().NotContain(b => b.Id == "fallback-has-jobs-bucket" && b.Status == BucketRecordStatus.Lost);
     }
 }

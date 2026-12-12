@@ -1,5 +1,5 @@
-using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Cancellation;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 

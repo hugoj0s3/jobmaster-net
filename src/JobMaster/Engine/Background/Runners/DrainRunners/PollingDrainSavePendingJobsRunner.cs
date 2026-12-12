@@ -1,7 +1,8 @@
+using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -17,12 +18,12 @@ namespace JobMaster.Engine.Background.Runners.DrainRunners;
 /// </summary>
 internal class PollingDrainSavePendingJobsRunner : DrainJobsRunnerBase, IDrainSavePendingJobsRunner
 {
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(3);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(3);
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(2.5);
 
     protected JobSavePendingOperation? savePendingOperation;
 
-    public PollingDrainSavePendingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingDrainSavePendingJobsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
     }
     
@@ -40,13 +41,13 @@ internal class PollingDrainSavePendingJobsRunner : DrainJobsRunnerBase, IDrainSa
         
         var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
         
-        if (bucket == null || bucket.Status != BucketStatus.Draining)
+        if (bucket == null || bucket.Status != BucketRecordStatus.Draining)
         {
             return OnTickResult.Skipped(this);
         }
 
         var leasedJobs = await agentJobsDispatcherService.LeaseSavePendingJobsAsync(
-            bucket.AgentConnectionId,
+            bucket.GetAgentConnectionId(),
             BucketId!,
             BackgroundAgentWorker.BucketBufferSize,
             JobSavePendingOperation.LeaseFor(BackgroundAgentWorker.BucketBufferSize));
@@ -62,7 +63,7 @@ internal class PollingDrainSavePendingJobsRunner : DrainJobsRunnerBase, IDrainSa
             job.MarkAsHeldOnMaster();
         }
 
-        var saved = await savePendingOperation.SaveAndAckAsync(bucket, leasedJobs, new Dictionary<Guid, BucketModel>());
+        var saved = await savePendingOperation.SaveAndAckAsync(bucket, leasedJobs, new Dictionary<Guid, BucketRecord>());
         return saved ? OnTickResult.Success(this) : OnTickResult.Failed(this);
     }
 }

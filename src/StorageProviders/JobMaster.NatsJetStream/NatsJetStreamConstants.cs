@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using System;
 using JobMaster.Engine.Abstractions;
 
@@ -6,6 +7,12 @@ namespace JobMaster.NatsJetStream;
 internal class NatsJetStreamConstants
 {
     public const string RepoType = "NatsJetStream";
+
+    /// <summary>Most messages one bulk publish sends at once.</summary>
+    public const int MaxBatchSize = 50;
+
+    /// <summary>The NATS provider's page in the docs.</summary>
+    public const string DocsPage = "configuration/providers/nats";
     
     public const string Prefix = $"jobmaster.";
     
@@ -20,7 +27,7 @@ internal class NatsJetStreamConstants
     public const uint MaxMsgRetriesForNoLostRisk = 5;
 
     // Centralized timing configuration
-    public static readonly TimeSpan AckWaitSafetyMargin = JobMasterConstants.ClockSkewPadding + TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan AckWaitSafetyMargin = JobMasterClock.ClockSkewPadding + TimeSpan.FromSeconds(30);
     public static readonly TimeSpan AckOperationTimeout = TimeSpan.FromSeconds(5);
     
     public const int MinMaxAckPending = 100;

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
@@ -12,7 +13,7 @@ using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Utils;
 using Moq;
 using JobMaster.Sdk.Models;
@@ -21,7 +22,7 @@ using JobMaster.Sdk.Repositories;
 namespace JobMaster.UnitTests.Background.Runners;
 
 internal sealed record RunnerFixture(
-    Mock<IJobMasterBackgroundAgentWorker> Worker,
+    Mock<IEngineAgentWorker> Worker,
     RunnerFakes.FakeDistributedLocker Locker,
     RunnerFakes.FakeAgentWorkersService AgentWorkers,
     RunnerFakes.FakeJobsService JobsService,
@@ -97,10 +98,12 @@ internal sealed record RunnerFixture(
                 (func, _, _) => func(workerClusterOps.Object));
 
         // â”€â”€ background worker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        var worker = new Mock<IJobMasterBackgroundAgentWorker>(MockBehavior.Loose);
+        var worker = new Mock<IEngineAgentWorker>(MockBehavior.Loose);
         worker.SetupGet(x => x.ClusterConnConfig).Returns(clusterConnConfig);
         worker.SetupGet(x => x.AgentWorkerId).Returns(workerId);
-        worker.SetupGet(x => x.HostId).Returns(hostId);
+        worker.SetupGet(x => x.ClusterId).Returns(clusterId);
+        worker.SetupGet(x => x.AgentConnectionId).Returns(agentConnectionId.IdValue);
+        worker.SetupGet(x => x.HostId).Returns(hostId.IdValue);
         worker.SetupGet(x => x.TransferBatchSize).Returns(50);
         worker.SetupGet(x => x.BucketBufferSize).Returns(10);
         worker.SetupGet(x => x.GracefulStopRequested).Returns(false);
@@ -113,7 +116,14 @@ internal sealed record RunnerFixture(
         worker.SetupGet(x => x.StopControl).Returns(StopControl.CreateLinked(runtime.StopControl));
         worker.SetupGet(x => x.BucketAwareSemaphoreSlim).Returns(new SemaphoreSlim(1, 1));
         worker.SetupGet(x => x.MainSemaphoreSlim).Returns(new SemaphoreSlim(1, 1));
-        worker.SetupGet(x => x.Runners).Returns(new RunnerRegistry());
+        // Runners started through the worker really run, each in its life cycle, like on a real worker.
+        var runnerLifeCycles = new RunnerRegistry();
+        worker.SetupGet(x => x.RunnerLifeCycles).Returns(runnerLifeCycles);
+        worker.SetupGet(x => x.Runners).Returns(() => runnerLifeCycles.Runners());
+        worker.Setup(x => x.StartRunnerAsync(It.IsAny<IJobMasterRunner>()))
+            .Returns<IJobMasterRunner>(r => new RunnerLifeCycle(worker.Object, r).StartAsync());
+        worker.Setup(x => x.StopRunnerAsync(It.IsAny<IJobMasterRunner>()))
+            .Returns<IJobMasterRunner>(r => runnerLifeCycles.Find(r)?.StopAsync() ?? Task.CompletedTask);
         worker.SetupGet(x => x.WorkerClusterOperations).Returns(workerClusterOps.Object);
         worker.SetupGet(x => x.IsInitialized).Returns(true);
 
@@ -166,52 +176,55 @@ internal sealed record RunnerFixture(
 
     // â”€â”€ bucket helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    public static BucketModel ActiveBucket(string clusterId, string bucketId, string workerId = "fake-worker")
-        => new(clusterId)
-        {
+    /// <summary>The bucket a bucket runner is given; its stored state comes from <see cref="Buckets"/>.</summary>
+    public BucketRecord Bucket(string bucketId) => ActiveBucket(ClusterId, bucketId, WorkerId);
+
+    public static BucketRecord ActiveBucket(string clusterId, string bucketId, string workerId = "fake-worker")
+        => new()
+        { ClusterId = clusterId,
             Id = bucketId,
-            Status = BucketStatus.Active,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent"),
+            Status = BucketRecordStatus.Active,
+            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
 
-    public static BucketModel CompletingBucket(string clusterId, string bucketId, string workerId = "fake-worker")
-        => new(clusterId)
-        {
+    public static BucketRecord CompletingBucket(string clusterId, string bucketId, string workerId = "fake-worker")
+        => new()
+        { ClusterId = clusterId,
             Id = bucketId,
-            Status = BucketStatus.Completing,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent"),
+            Status = BucketRecordStatus.Completing,
+            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
 
-    public static BucketModel LostBucket(string clusterId, string bucketId, string workerId = "fake-worker")
-        => new(clusterId)
-        {
+    public static BucketRecord LostBucket(string clusterId, string bucketId, string workerId = "fake-worker")
+        => new()
+        { ClusterId = clusterId,
             Id = bucketId,
-            Status = BucketStatus.Lost,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent"),
+            Status = BucketRecordStatus.Lost,
+            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
 
-    public static BucketModel DrainingBucket(string clusterId, string bucketId, string workerId = "fake-worker")
-        => new(clusterId)
-        {
+    public static BucketRecord DrainingBucket(string clusterId, string bucketId, string workerId = "fake-worker")
+        => new()
+        { ClusterId = clusterId,
             Id = bucketId,
-            Status = BucketStatus.Draining,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent"),
+            Status = BucketRecordStatus.Draining,
+            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
 
-    public static BucketModel ReadyToDeleteBucket(string clusterId, string bucketId, string workerId = "fake-worker")
-        => new(clusterId)
-        {
+    public static BucketRecord ReadyToDeleteBucket(string clusterId, string bucketId, string workerId = "fake-worker")
+        => new()
+        { ClusterId = clusterId,
             Id = bucketId,
-            Status = BucketStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent"),
+            Status = BucketRecordStatus.ReadyToDelete,
+            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };

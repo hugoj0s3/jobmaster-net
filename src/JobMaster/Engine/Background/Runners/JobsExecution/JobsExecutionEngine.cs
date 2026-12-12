@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -8,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Jobs;
@@ -34,7 +35,7 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 /// through scheduling, execution, deadline enforcement, and drain.
 ///
 /// <para><b>Onboarding</b> — <see cref="TryOnBoardingJobAsync"/> admits incoming jobs into
-/// a staging list (<c>jobsToFlush</c>). Jobs for a <see cref="BucketStatus.Completing"/> bucket
+/// a staging list (<c>jobsToFlush</c>). Jobs for a <see cref="BucketRecordStatus.Completing"/> bucket
 /// are immediately redirected to master. Jobs present in <c>recentlyHeldOnMasterIdsGuard</c>
 /// are skipped to prevent re-onboarding a job that was just moved to master, avoiding
 /// version conflicts. The guard entry expires after <see cref="ErrorHoldDuration"/>.</para>
@@ -63,11 +64,11 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 /// <see cref="MinPostponeDuration"/> alone when a recent pulse error is still within the
 /// <see cref="ErrorHoldDuration"/> expiry window.</para>
 ///
-/// <para><b>Completing drain</b> — when the bucket enters <see cref="BucketStatus.Completing"/>,
+/// <para><b>Completing drain</b> — when the bucket enters <see cref="BucketRecordStatus.Completing"/>,
 /// <c>PullPendingJobsAsync</c> flushes pending jobs from <see cref="OnBoardingControl"/>
 /// back to master on each pulse. Once <see cref="IsIdle"/> confirms all four engine
 /// components are empty (staging, onboarding, waiting, running), the bucket is transitioned
-/// to <see cref="BucketStatus.ReadyToDrain"/>.</para>
+/// to <see cref="BucketRecordStatus.ReadyToDrain"/>.</para>
 ///
 /// <para><b>Stop</b> — <see cref="FlushToMasterAsync"/> drains
 /// <see cref="OnBoardingControl"/>, the waiting queue of <see cref="TaskQueueControl"/>,
@@ -83,7 +84,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 {
     private readonly IJobMasterLogger logger;
     private readonly IMasterDistributedLockerService distributedLockerService;
-    private readonly IJobMasterBackgroundAgentWorker backgroundAgentWorker;
+    private readonly IEngineAgentWorker backgroundAgentWorker;
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
@@ -126,7 +127,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     public ITaskQueueControl<JobRecord> TaskQueueControl { get; }
 
     public JobsExecutionEngine(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
+        IEngineAgentWorker backgroundAgentWorker,
         StopControl runnerStopControl,
         string bucketId,
         JobPriority priority)
@@ -177,7 +178,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         }
 
         var bucket = masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
-        if (bucket?.Status == BucketStatus.Completing)
+        if (bucket?.Status == BucketRecordStatus.Completing)
         {
             payload.MarkAsHeldOnMaster();
             await this.UpdateSingleJobAsync(payload);
@@ -254,13 +255,13 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         TaskQueueControl.StartQueuedTasksIfHasSlotAvailable();
 
         var bucket = this.masterBucketsService.Get(bucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
-        if (bucket?.Status == BucketStatus.Active || 
-            bucket?.Status == BucketStatus.Completing)
+        if (bucket?.Status == BucketRecordStatus.Active || 
+            bucket?.Status == BucketRecordStatus.Completing)
         {
             await CheckDeadlineJobsAsync();
         }
         
-        if (bucket?.Status == BucketStatus.Completing)
+        if (bucket?.Status == BucketRecordStatus.Completing)
         {
             await PullPendingJobsAsync();
 
@@ -434,7 +435,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 
         bool hasFailed = false;
 
-        if (bucket?.Status == BucketStatus.Active)
+        if (bucket?.Status == BucketRecordStatus.Active)
         {
             foreach (var job in batch)
             {
@@ -703,7 +704,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                     continue;
                 }
 
-                if (bucket?.Status != BucketStatus.Active)
+                if (bucket?.Status != BucketRecordStatus.Active)
                 {
                     toHoldOnMaster.Add(job);
                     continue;
@@ -788,7 +789,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 
     /// <summary>
     /// Drains pending (not-yet-executing) jobs from <see cref="OnBoardingControl"/> back to
-    /// the master when the bucket is in <see cref="BucketStatus.Completing"/> state.
+    /// the master when the bucket is in <see cref="BucketRecordStatus.Completing"/> state.
     /// Version conflicts during update indicate another runner already claimed the job;
     /// if the bucket is no longer Completing, draining stops early.
     /// </summary>
@@ -813,7 +814,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 await Task.Delay(TimeSpan.FromSeconds(1));
 
                 var bucket = this.masterBucketsService.Get(bucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
-                if (bucket?.Status != BucketStatus.Completing)
+                if (bucket?.Status != BucketRecordStatus.Completing)
                 {
                     break;
                 }
@@ -863,7 +864,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             }
 
             var bucket = masterBucketsService.Get(this.bucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
-            if (bucket is null || (bucket.Status != BucketStatus.Active && bucket.Status != BucketStatus.Completing))
+            if (bucket is null || (bucket.Status != BucketRecordStatus.Active && bucket.Status != BucketRecordStatus.Completing))
             {
                 jobRawModel.MarkAsHeldOnMaster();
                 await this.UpdateSingleJobAsync(jobRawModel);

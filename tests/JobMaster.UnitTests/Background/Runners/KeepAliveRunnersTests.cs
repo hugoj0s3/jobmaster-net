@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -24,7 +25,7 @@ public class KeepAliveRunnersTests
         var runner = new KeepAliveWorkerRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HeartbeatService.HeartbeatCalls.Should().ContainSingle(
             c => c.Type == ResourceHeartbeatType.AgentWorker && c.ResourceId == f.WorkerId);
     }
@@ -38,7 +39,7 @@ public class KeepAliveRunnersTests
         await runner.OnTickAsync(CancellationToken.None);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HeartbeatService.HeartbeatCalls.Should().HaveCount(2);
     }
 
@@ -50,10 +51,10 @@ public class KeepAliveRunnersTests
         var f = RunnerFixture.Create();
         var expectedId = f.AgentConnectionId.IdValue;
 
-        var runner = new KeepAliveAgentConnectionRunner(f.Worker.Object, f.AgentConnectionId);
+        var runner = new KeepAliveAgentConnectionRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HeartbeatService.HeartbeatCalls.Should().ContainSingle(
             c => c.Type == ResourceHeartbeatType.AgentConnection && c.ResourceId == expectedId);
     }
@@ -64,12 +65,12 @@ public class KeepAliveRunnersTests
     public async Task KeepAliveHostRunner_OnTickAsync_ShouldSendHostHeartbeat()
     {
         var f = RunnerFixture.Create();
-        var expectedId = f.Worker.Object.HostId.IdValue;
+        var expectedId = f.Worker.Object.HostId;
 
         var runner = new KeepAliveHostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HeartbeatService.HeartbeatCalls.Should().ContainSingle(
             c => c.Type == ResourceHeartbeatType.Host && c.ResourceId == expectedId);
     }

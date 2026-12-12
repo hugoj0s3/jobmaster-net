@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -21,7 +22,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// multiple coordinator workers. Delegates to <c>IRecurringSchedulePlanner</c> per schedule.
 /// Runs approximately every <see cref="SucceedInterval"/>, adjusted by the scan plan.
 /// </summary>
-internal class ScheduleRecurringJobsRunner : JobMasterRunner
+internal class ScheduleRecurringJobsRunner : EngineRunner, IScheduleRecurringJobsRunner
 {
     private IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private IMasterClusterConfigurationService masterClusterConfigurationService;
@@ -31,7 +32,7 @@ internal class ScheduleRecurringJobsRunner : JobMasterRunner
     private IMasterDistributedLockerService distributedLockerService;
     
     public ScheduleRecurringJobsRunner(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+        IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
@@ -124,5 +125,5 @@ internal class ScheduleRecurringJobsRunner : JobMasterRunner
         }
     }
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(10);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(10);
 }

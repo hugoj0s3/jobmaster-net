@@ -4,7 +4,7 @@ using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Engine.Models;

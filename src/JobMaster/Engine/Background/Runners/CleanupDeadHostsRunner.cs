@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Extensions;
@@ -10,14 +11,14 @@ namespace JobMaster.Engine.Background.Runners;
 /// Removes host records that have not sent a heartbeat within the dead-host threshold.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CleanupDeadHostsRunner : JobMasterRunner
+internal class CleanupDeadHostsRunner : EngineRunner, ICleanupDeadHostsRunner
 {
     private static readonly TimeSpan DeleteHostThreshold = TimeSpan.FromMinutes(5);
     
     private readonly IMasterHostService masterHostService;
 
-    public CleanupDeadHostsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: false)
+    public CleanupDeadHostsRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterHostService = backgroundAgentWorker.GetClusterAwareService<IMasterHostService>();
     }
@@ -45,5 +46,5 @@ internal class CleanupDeadHostsRunner : JobMasterRunner
         }
     }
     
-    public override TimeSpan SucceedInterval => TimeSpan.FromMinutes(5);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(5);
 }

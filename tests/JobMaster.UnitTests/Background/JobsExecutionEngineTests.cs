@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk;
 using FluentAssertions;
@@ -185,7 +186,7 @@ public class JobsExecutionEngineTests
     {
         var f = JobsExecutionEngineFixture.Create();
         f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
-            .Returns(new BucketModel(f.ClusterId) { Id = f.BucketId, Status = BucketStatus.Lost });
+            .Returns(new BucketRecord { ClusterId = f.ClusterId, Id = f.BucketId, Status = BucketRecordStatus.Lost });
 
         await f.Engine.PulseAsync();
 

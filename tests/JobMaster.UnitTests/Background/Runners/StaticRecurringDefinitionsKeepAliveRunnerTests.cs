@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
@@ -39,7 +40,7 @@ public class StaticRecurringDefinitionsKeepAliveRunnerTests : IDisposable
         var runner = new StaticRecurringDefinitionsKeepAliveRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.RecurringSchedulesService.BulkUpdateLastEnsuredCalls.Should().BeEmpty();
         f.RecurringSchedulesService.InactivateCallCount.Should().Be(0);
     }
@@ -53,7 +54,7 @@ public class StaticRecurringDefinitionsKeepAliveRunnerTests : IDisposable
         var runner = new StaticRecurringDefinitionsKeepAliveRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedulesService.BulkUpdateLastEnsuredCalls.Should().BeEmpty();
         f.RecurringSchedulesService.InactivateCallCount.Should().Be(1);
     }
@@ -71,7 +72,7 @@ public class StaticRecurringDefinitionsKeepAliveRunnerTests : IDisposable
         var runner = new StaticRecurringDefinitionsKeepAliveRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedulesService.BulkUpdateLastEnsuredCalls.Should().ContainSingle();
         f.RecurringSchedulesService.BulkUpdateLastEnsuredCalls[0].Ids.Should().Contain(staticId1);
         f.RecurringSchedulesService.BulkUpdateLastEnsuredCalls[0].Ids.Should().Contain(staticId2);
@@ -87,7 +88,7 @@ public class StaticRecurringDefinitionsKeepAliveRunnerTests : IDisposable
         await runner.OnTickAsync(CancellationToken.None);
         var result2 = await runner.OnTickAsync(CancellationToken.None);
 
-        result2.Status.Should().Be(TicketResultStatus.Success);
+        result2.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedulesService.InactivateCallCount.Should().Be(2);
     }
 

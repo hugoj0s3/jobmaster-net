@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.Postgres;
 
-internal sealed class PostgresStorageProvider : IJobMasterStorageProvider
+internal sealed class PostgresStorageProvider : IMasterStorageProvider, IAgentStorageProvider
 {
     public string RepoType => PostgresRepositoryConstants.RepoType;
 
@@ -33,6 +33,7 @@ internal sealed class PostgresStorageProvider : IJobMasterStorageProvider
         builder.Services.AddKeyedSingleton<IDbConnectionManager, PostgresDbConnectionManager>(RepoType);
         builder.AddFingerprintResolver<PostgresAgentRawFingerprintResolver>();
         builder.AddRawMessagesDispatcher<PostgresRawMessagesDispatcherRepository, PostgresRawMessagesDispatcherRepository>();
+        builder.UsePollingBucketRunners();
         builder.Services.AddSingleton<IStorageExceptionClassifier, PostgresStorageExceptionClassifier>();
 
         builder.SetThrottling(

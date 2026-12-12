@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -27,7 +28,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// to cancel and multiple workers can run in parallel when the backlog is large.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRunner
+internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : EngineRunner, ICancelJobsFromRecurScheduleInactiveOrCanceledRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly JobMasterLockKeys lockKeys;
@@ -35,7 +36,7 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRu
     private readonly IMasterJobsService masterJobsService;
 
     public CancelJobsFromRecurScheduleInactiveOrCanceledRunner(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+        IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         distributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
@@ -162,5 +163,5 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRu
         await masterRecurringSchedulesService.UpdateAsync(recurringScheduleRawModel);
     }
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(30);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(30);
 }

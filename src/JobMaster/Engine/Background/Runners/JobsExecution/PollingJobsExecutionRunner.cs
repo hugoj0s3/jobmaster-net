@@ -1,7 +1,9 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
@@ -14,37 +16,23 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 
-internal class PollingJobsExecutionRunner : BucketAwareRunner, IJobsExecutionRunner
+internal class PollingJobsExecutionRunner : EngineBucketRunner, IJobsExecutionRunner
 {
     private DateTime lastOnBoardingRunAtUtc = DateTime.MinValue;
     private IJobsExecutionEngine? jobExecutionEngine;
     
     private readonly IWorkerClusterOperations clusterOperations;
     private readonly IMasterBucketsService masterBucketsService;
-    public IJobsOnboardingSource JobsOnboardingSource { get; }
+    private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
+    private IJobsOnboardingSource? jobsOnboardingSource;
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromMilliseconds(250);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMilliseconds(250);
     
-    private PollingJobsExecutionRunner(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
-        IJobsOnboardingSource jobsOnboardingSource,
-        IJobsExecutionEngine? jobExecutionEngine) : base(backgroundAgentWorker)
+    public PollingJobsExecutionRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
-        this.JobsOnboardingSource = jobsOnboardingSource ?? throw new ArgumentNullException(nameof(jobsOnboardingSource));
-        this.jobExecutionEngine = jobExecutionEngine;
         this.clusterOperations = backgroundAgentWorker.WorkerClusterOperations;
         this.masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
-    }
-
-    internal static PollingJobsExecutionRunner Create(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
-        IJobsOnboardingSource jobsOnboardingSource,
-        IJobsExecutionEngine? jobExecutionEngine = null)
-    {
-        return new PollingJobsExecutionRunner(
-            backgroundAgentWorker,
-            jobsOnboardingSource,
-            jobExecutionEngine);
+        this.agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)
@@ -62,7 +50,7 @@ internal class PollingJobsExecutionRunner : BucketAwareRunner, IJobsExecutionRun
             return await Task.FromResult(OnTickResult.Skipped(this));
         }
 
-        if (bucket.Status != BucketStatus.Active && bucket.Status != BucketStatus.Completing)
+        if (bucket.Status != BucketRecordStatus.Active && bucket.Status != BucketRecordStatus.Completing)
         {
             return await Task.FromResult(OnTickResult.Skipped(this));
         }
@@ -102,7 +90,7 @@ internal class PollingJobsExecutionRunner : BucketAwareRunner, IJobsExecutionRun
         }
         
         var jobs = 
-            await JobsOnboardingSource.PullAsync(
+            await jobsOnboardingSource!.PullAsync(
                 countAvailability, 
                 DateTime.UtcNow.Add(BackgroundAgentWorker.BucketBufferLeadTime));
         
@@ -142,7 +130,7 @@ internal class PollingJobsExecutionRunner : BucketAwareRunner, IJobsExecutionRun
         }
     }
 
-    public JobPriority Priority { get; private set; }
+    public JobRecordPriority Priority { get; private set; }
     
     public override async Task OnStopAsync()
     {
@@ -154,11 +142,12 @@ internal class PollingJobsExecutionRunner : BucketAwareRunner, IJobsExecutionRun
         await jobExecutionEngine.FlushToMasterAsync();
     }
     
-    public void DefineBucketId(string bucketId, JobPriority priority)
+    public override void DefineBucket(BucketRecord bucket)
     {
-        this.BucketId = bucketId;
-        this.Priority = priority;
-        
-        logger.Debug($"Bucket defined. bucketId {bucketId}, priority {priority}", JobMasterLogCategory.Bucket, bucketId);
+        base.DefineBucket(bucket);
+        this.Priority = bucket.Priority;
+        this.jobsOnboardingSource = new StandardBucketJobsOnboardingSource(agentJobsDispatcherService, bucket.GetAgentConnectionId(), bucket.Id);
+
+        logger.Debug($"Bucket defined. bucketId {bucket.Id}, priority {Priority}", JobMasterLogCategory.Bucket, bucket.Id);
     }
 }

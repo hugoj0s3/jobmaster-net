@@ -1,4 +1,6 @@
 using JobMaster.Engine.Abstractions.Models.Buckets;
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
@@ -34,25 +36,25 @@ public class ApiBucketModel : ApiClusterBaseModel
     /// <summary>Classification of this bucket (Standard or Fallback).</summary>
     public BucketType BucketType { get; set; }
 
-    internal static ApiBucketModel FromDomain(BucketModel model)
+    internal static ApiBucketModel FromDomain(BucketRecord model)
     {
         return new ApiBucketModel()
         {
-            AgentConnectionId = model.AgentConnectionId.IdValue,
-            AgentConnectionName = model.AgentConnectionId.Name,
+            AgentConnectionId = model.AgentConnectionId,
+            AgentConnectionName = model.GetAgentConnectionId().Name,
             AgentWorkerId = model.AgentWorkerId,
-            HostId = model.HostId?.IdValue,
-            HostDisplayName = model.HostId?.HostDisplayName,
-            Priority = model.Priority,
-            Status = model.Status,
+            HostId = string.IsNullOrEmpty(model.HostId) ? null : model.HostId,
+            HostDisplayName = string.IsNullOrEmpty(model.HostId) ? null : model.HostDisplayName,
+            Priority = model.Priority.ToPublic(),
+            Status = model.Status.ToPublic(),
             WorkerLane = model.WorkerLane,
             Id = model.Id,
             Name = model.Name,
             CreatedAt = model.CreatedAt,
             LastStatusChangeAt = model.LastStatusChangeAt,
-            BucketType = model.BucketType,
+            BucketType = model.BucketType.ToPublic(),
             ClusterId = model.ClusterId,
-            RepoType = model.RepositoryTypeId,
+            RepoType = model.RepoType,
         };
     }
 }

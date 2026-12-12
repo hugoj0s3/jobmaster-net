@@ -1,4 +1,6 @@
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Services;
 using System.Diagnostics;
 using System.Text;
@@ -22,7 +24,7 @@ using JobMaster.Sdk;
 
 namespace JobMaster.NatsJetStream.Background;
 
-internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
+internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
 {
     protected readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
@@ -45,7 +47,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> lockMessages = new();
     private readonly HashSet<(string MessageId, DateTime UnlockAt)> messagesToUnlock = new();
 
-    protected NatsJetStreamRunnerBase(IJobMasterBackgroundAgentWorker backgroundAgentWorker)  : base(backgroundAgentWorker)
+    protected NatsJetStreamRunnerBase(IEngineAgentWorker backgroundAgentWorker)  : base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterClusterConfigurationService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
@@ -170,7 +172,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
             {
                 logger.Error($"{GetRunnerDescription()}: Consumer unresponsive for {timeSinceLastMessage.TotalSeconds:F0}s (no messages or heartbeats), marking bucket {BucketId} as lost", JobMasterLogCategory.Bucket, BucketId);
                 await BackgroundAgentWorker.WorkerClusterOperations.MarkBucketAsLostAsync(BucketId!);
-                await this.StopAsync();
+                await BackgroundAgentWorker.StopRunnerAsync(this);
                 return OnTickResult.Failed(TimeSpan.FromMinutes(1));
             }
         }
@@ -226,7 +228,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
                             // Send AckProgress to reset AckWait timer now that we're actually processing this message
                             // This prevents NATS from redelivering due to AckWait timeout while message sits in buffer
                             // Use an independent CTS — must not be tied to the consumer lifecycle token
-                            using var progressCts = StopControlFactory.Cleanup(NatsJetStreamConstants.AckOperationTimeout);
+                            using var progressCts = JobMasterStopControlFactory.Cleanup(NatsJetStreamConstants.AckOperationTimeout);
                             await msg.AckProgressAsync(cancellationToken: progressCts.Token).ConfigureAwait(false);
 
                             // Check if this is a heartbeat message and skip processing
@@ -238,13 +240,13 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
                                 {
                                     LogCriticalOrError($"{GetRunnerDescription()}: signature mismatch for heartbeat. Sig={signatureValue}");
 
-                                    using var termCts = StopControlFactory.Cleanup(NatsJetStreamConstants.AckOperationTimeout);
+                                    using var termCts = JobMasterStopControlFactory.Cleanup(NatsJetStreamConstants.AckOperationTimeout);
                                     await msg.AckTerminateAsync(cancellationToken: termCts.Token).ConfigureAwait(false);
                                     continue;
                                 }
 
                                 logger.Debug($"{GetRunnerDescription()}: Heartbeat message received for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
-                                using var ackCts = StopControlFactory.Cleanup(NatsJetStreamConstants.AckOperationTimeout);
+                                using var ackCts = JobMasterStopControlFactory.Cleanup(NatsJetStreamConstants.AckOperationTimeout);
                                 await msg.AckAsync(cancellationToken: ackCts.Token).ConfigureAwait(false);
                                 continue;
                             }
@@ -276,11 +278,10 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
         }
     }
 
-    public void DefineBucketId(string bucketId)
+    public override void DefineBucket(BucketRecord bucket)
     {
-        BucketId = bucketId;
-        var bucketModel = this.masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
-        agentConnectionId = bucketModel!.AgentConnectionId;
+        base.DefineBucket(bucket);
+        agentConnectionId = bucket.GetAgentConnectionId();
         var rootConfig = BackgroundAgentWorker.ClusterConnConfig.GetAgentConnectionConfig(agentConnectionId.IdValue);
         agentConnectionConfig = ResolveLegConfig(rootConfig);
     }
@@ -302,7 +303,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
             var subjectName = NatsJetStreamUtils.GetSubjectName(agentConnectionId.IdValue, fullBucketAddressId);
             var data = Encoding.UTF8.GetBytes(string.Empty);
             
-            using var pubCts = StopControlFactory.ForOperation(ct, TimeSpan.FromSeconds(5));
+            using var pubCts = JobMasterStopControlFactory.ForOperation(ct, TimeSpan.FromSeconds(5));
             var headers = new NatsHeaders
             {
                 [NatsJetStreamConstants.HeaderSignature] = NatsJetStreamConfigKey.NamespaceUniqueKey.ToString(),
@@ -323,7 +324,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
     private async Task ProcessMessageAsync(INatsJSMsg<byte[]> msg, CancellationToken ct)
     {
         var (signature, correlationId, referenceTimeUtc, messageId) = NatsJetStreamUtils.GetHeaderValues(msg.Headers);
-        using var ackGuard = new MsgAckGuard(msg, messageId ?? JobMasterRandomUtil.NewGuid4().ToString(), StopControlFactory);
+        using var ackGuard = new MsgAckGuard(msg, messageId ?? JobMasterRandomUtil.NewGuid4().ToString());
         var attempts = ackGuard.FailureCount;
         var natsDeliveryCount = msg.Metadata?.NumDelivered ?? 0;
         
@@ -487,7 +488,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
         }
     }
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(1);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(1);
 
     public override async Task OnStopAsync()
     {
@@ -515,7 +516,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
 
         if (consumptionTask != null)
         {
-            using var timeoutCts = StopControlFactory.Cleanup(TimeSpan.FromSeconds(7));
+            using var timeoutCts = JobMasterStopControlFactory.Cleanup(TimeSpan.FromSeconds(7));
             try
             {
                 await consumptionTask.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
@@ -556,7 +557,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketAwareRunner
     }
     
     protected abstract string GetRunnerDescription();
-    protected abstract IReadOnlyCollection<BucketStatus> ValidBucketStatuses();
+    protected abstract IReadOnlyCollection<BucketRecordStatus> ValidBucketStatuses();
     protected abstract TPayload Deserialize(string json);
     protected abstract Task ProcessPayloadAsync(TPayload payload, MsgAckGuard ackGuard);
     protected abstract Task<bool> ShouldAckAfterLockAsync(TPayload payload, CancellationToken ct);

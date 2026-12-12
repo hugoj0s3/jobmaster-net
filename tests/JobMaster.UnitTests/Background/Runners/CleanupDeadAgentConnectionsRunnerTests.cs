@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -51,7 +52,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var runner = new CleanupDeadAgentConnectionsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().BeEmpty();
     }
 
@@ -63,7 +64,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var runner = new CleanupDeadAgentConnectionsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().BeEmpty();
     }
 
@@ -77,7 +78,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var runner = new CleanupDeadAgentConnectionsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().ContainSingle();
         f.AgentConnectionService.Connections.Should().ContainSingle(c => c.GetAgentConnectionId().Name == "alive-conn");
     }
@@ -93,7 +94,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var runner = new CleanupDeadAgentConnectionsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().ContainSingle();
         f.AgentConnectionService.Connections.Should().BeEmpty();
     }
@@ -116,7 +117,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var runner = new CleanupDeadAgentConnectionsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().BeEmpty();
         f.AgentConnectionService.Connections.Should().ContainSingle(c => c.GetAgentConnectionId().Name == "recent-protected-conn");
     }
@@ -154,7 +155,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var runner = new CleanupDeadAgentConnectionsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentConnectionService.DeletedConnectionIds.Should().BeEmpty();
         f.AgentConnectionService.Connections.Should().ContainSingle(c => c.GetAgentConnectionId().Name == reservedName);
     }

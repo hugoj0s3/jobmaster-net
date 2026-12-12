@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Jobs;
@@ -19,7 +20,7 @@ public class PollingDrainSavePendingJobsRunnerTests
     private static PollingDrainSavePendingJobsRunner CreateRunner(RunnerFixture f)
     {
         var runner = new PollingDrainSavePendingJobsRunner(f.Worker.Object);
-        runner.DefineBucketId(TestBucketId);
+        runner.DefineBucket(f.Bucket(TestBucketId));
         return runner;
     }
 
@@ -41,7 +42,7 @@ public class PollingDrainSavePendingJobsRunnerTests
 
         var result = await CreateRunner(f).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         f.JobsDispatcher.PendingQueue.Should().HaveCount(1);
     }
 
@@ -55,7 +56,7 @@ public class PollingDrainSavePendingJobsRunnerTests
 
         var result = await CreateRunner(f).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.OnMaster);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
         f.JobsDispatcher.LeasedJobs.Should().BeEmpty();
@@ -73,7 +74,7 @@ public class PollingDrainSavePendingJobsRunnerTests
 
         var result = await CreateRunner(f).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Failed);
+        result.Status.Should().Be(TickResultStatus.Failed);
         f.JobsDispatcher.AckedKeys.Should().BeEmpty();
         f.JobsDispatcher.LeasedJobs.Values.Should().ContainSingle(j => j.Id == job.Id);
     }

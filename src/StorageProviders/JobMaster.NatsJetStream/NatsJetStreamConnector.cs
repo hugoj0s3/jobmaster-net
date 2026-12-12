@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Ioc.Definitions;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -47,10 +47,9 @@ internal sealed class NatsJetStreamConnector
     public static (NatsConnection nats, NatsJSContext jsContext, string streamName) GetOrCreateConnection(string agentConnectionId, IProviderConnectionConfig config)
         => Instance.GetOrCreateConnectionInternal(agentConnectionId, config);
 
-    public static Task EnsureStreamAsync(string agentConnectionId, IProviderConnectionConfig config, IJobMasterLogger logger, CancellationToken ct = default)
+    public static Task EnsureStreamAsync(string agentConnectionId, IProviderConnectionConfig config, IJobMasterLogWriter logger, CancellationToken ct = default)
         => Instance.EnsureStreamInternalAsync(agentConnectionId, config, logger, ct);
 
-    private static JobMasterStopControlFactory StopControlFactory => JobMasterRuntimeSingleton.Instance.StopControlFactory;
     
     public static ValueTask<INatsJSConsumer> GetOrCreateConsumerAsync(string agentConnectionId, IProviderConnectionConfig config, string fullBucketAddressId)
         => Instance.GetOrCreateConsumerInternalAsync(agentConnectionId, config, fullBucketAddressId);
@@ -123,7 +122,7 @@ internal sealed class NatsJetStreamConnector
 
     // Creates the stream, or brings an existing one to the configured MaxAge / replicas (last process to start wins).
     // logger is null only from the consumer path, which runs after its callers ensured the stream.
-    private async Task EnsureStreamInternalAsync(string agentConnectionId, IProviderConnectionConfig config, IJobMasterLogger? logger, CancellationToken ct)
+    private async Task EnsureStreamInternalAsync(string agentConnectionId, IProviderConnectionConfig config, IJobMasterLogWriter? logger, CancellationToken ct)
     {
         GetOrCreateConnectionInternal(agentConnectionId, config);
         var e = entries[GetEntryKey(agentConnectionId, config)];
@@ -143,7 +142,7 @@ internal sealed class NatsJetStreamConnector
 
             if (e.StreamEnsured) return;
             // The whole setup (look up, create or update): with the caller, at most 10 s so a boot doesn't hang.
-            using var cts = StopControlFactory.ForOperation(ct, TimeSpan.FromSeconds(10));
+            using var cts = JobMasterStopControlFactory.ForOperation(ct, TimeSpan.FromSeconds(10));
             INatsJSStream? existing = null;
             try
             {
@@ -219,13 +218,13 @@ internal sealed class NatsJetStreamConnector
 
                 // 2. With the caller (none for repository/dispatcher calls), at most 10 s so a boot doesn't hang if NATS
                 // is unreachable.
-                using var cts = StopControlFactory.ForOperation(ct, TimeSpan.FromSeconds(10));
+                using var cts = JobMasterStopControlFactory.ForOperation(ct, TimeSpan.FromSeconds(10));
                 var token = cts.Token;
 
                 var consumerName = NatsJetStreamUtils.GetConsumerName(fullBucketAddressId);
                 var subject = NatsJetStreamUtils.GetSubjectName(agentConnectionId, fullBucketAddressId);
 
-                bufferSize ??= new WorkerDefinition().BucketBufferSize; // Get default buffer size if not specified.
+                bufferSize ??= JobMasterDefaults.Worker.BucketBufferSize;
                 var effectiveThreshold = transientThreshold ?? NatsJetStreamConstants.MaxThreshold;
                 if (effectiveThreshold > NatsJetStreamConstants.MaxThreshold)
                 {
@@ -234,7 +233,7 @@ internal sealed class NatsJetStreamConnector
 
                 var maxAckPending = NatsJetStreamConstants.CalcMaxAckPending(bufferSize.Value, effectiveThreshold);
                 
-                bucketBufferLeadTime ??= new WorkerDefinition().BucketBufferLeadTime;
+                bucketBufferLeadTime ??= JobMasterDefaults.Worker.BucketBufferLeadTime;
                 var ackWait = NatsJetStreamConstants.CalcAckWait(bucketBufferLeadTime.Value);
                 
                 var consumerConfig = new ConsumerConfig(consumerName)

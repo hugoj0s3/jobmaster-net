@@ -1,9 +1,10 @@
+using JobMaster.Engine.Abstractions;
 using JobMaster.Sdk.Utils;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Background.Runners.JobsExecution;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
@@ -152,7 +153,7 @@ public class JobRetryDeciderTests
         var clusterConfig = JobMasterClusterConnectionConfig.Create($"retry-{JobMasterRandomUtil.NewGuid4():N}", "repo", "conn");
         clusterConfig.SetRetrySettings(settings);
         return new JobRetryDecider(clusterConfig, serviceProvider ?? new ServiceCollection().BuildServiceProvider(),
-            Mock.Of<IJobMasterLogger>(), new JobMasterStopControlFactory(), interceptorTimeout);
+            Mock.Of<IJobMasterLogger>(), new JobMasterStopControlFactory(JobMasterConstants.ImmediateGracefulStopPeriod), interceptorTimeout);
     }
 
     private static JobRecord NewJob(int numberOfFailures) => new("retry-cluster")

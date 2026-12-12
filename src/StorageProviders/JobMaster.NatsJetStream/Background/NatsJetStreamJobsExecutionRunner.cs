@@ -1,9 +1,10 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Engine.Models;
 using System.Diagnostics;
 using JobMaster.Engine.Utils;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
@@ -20,7 +21,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
     private readonly Stopwatch lifetimeSw = new();
     private volatile TaskCompletionSource<bool> pulseSignal = new();
     
-    public NatsJetStreamJobsExecutionRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamJobsExecutionRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         lifetimeSw.Start();
     }
@@ -31,7 +32,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
 
     protected override string GetRunnerDescription() => "JobExecution";
 
-    protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses() => new[] { BucketStatus.Active, BucketStatus.Completing };
+    protected override IReadOnlyCollection<BucketRecordStatus> ValidBucketStatuses() => new[] { BucketRecordStatus.Active, BucketRecordStatus.Completing };
 
     protected override JobRecord Deserialize(string json)
     {
@@ -70,7 +71,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
         if (onBoardingResult == OnBoardingResult.TooEarly)
         {
             // Scheduling guard: avoid onboarding too early
-            if (payload.GetSafeNextPlanExecutionAt() > utcNow + NatsJetStreamConstants.MaxThreshold.Add(JobMasterConstants.ClockSkewPadding))
+            if (payload.GetSafeNextPlanExecutionAt() > utcNow + NatsJetStreamConstants.MaxThreshold.Add(JobMasterClock.ClockSkewPadding))
             {
                 payload.MarkAsHeldOnMaster();
                 await this.BackgroundAgentWorker.WorkerClusterOperations.ExecWithRetryAsync(o => o.Upsert(payload));
@@ -137,12 +138,12 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
 
     protected override Task<bool> ShouldAckAfterLockAsync(JobRecord payload, CancellationToken ct) => Task.FromResult(true);
 
-    public void DefineBucketId(string bucketId, JobPriority priority)
+    public override void DefineBucket(BucketRecord bucket)
     {
-        this.DefineBucketId(bucketId);
-        this.Priority = priority;
-        
-        logger.Debug($"Bucket defined. bucketId {bucketId}, priority {priority}", JobMasterLogCategory.Bucket, bucketId);
+        base.DefineBucket(bucket);
+        this.Priority = bucket.Priority;
+
+        logger.Debug($"Bucket defined. bucketId {bucket.Id}, priority {Priority}", JobMasterLogCategory.Bucket, bucket.Id);
     }
     
     public override async Task OnStopAsync()
@@ -158,10 +159,10 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
         }
     }
 
-    public JobPriority Priority { get; internal set; }
+    public JobRecordPriority Priority { get; internal set; }
 
     public override TimeSpan WarmUpInterval => TimeSpan.FromMilliseconds(125);
     
-    public override TimeSpan SucceedInterval => TimeSpan.FromMilliseconds(250);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMilliseconds(250);
 
 }

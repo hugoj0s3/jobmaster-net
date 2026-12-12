@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -13,37 +14,37 @@ public class StopImmediatelyBucketHandOverTests
     private const string ClusterId = "test-cluster";
     private const string WorkerId = "worker-1";
 
-    private static BucketModel Bucket(string id, BucketStatus status, string? workerId = WorkerId) => new(ClusterId)
-    {
+    private static BucketRecord Bucket(string id, BucketRecordStatus status, string? workerId = WorkerId) => new()
+    { ClusterId = ClusterId,
         Id = id,
         Status = status,
         AgentWorkerId = workerId,
-        AgentConnectionId = new AgentConnectionId(ClusterId, "agent-1"),
+        AgentConnectionId = new AgentConnectionId(ClusterId, "agent-1").IdValue,
     };
 
     [Fact]
     public void SelectBucketsToHandOver_IncludesDrainingBuckets_ExcludesLostAndReadyToDelete()
     {
-        var buckets = Enum.GetValues(typeof(BucketStatus)).Cast<BucketStatus>()
+        var buckets = Enum.GetValues(typeof(BucketRecordStatus)).Cast<BucketRecordStatus>()
             .Select(s => Bucket(s.ToString(), s))
             .ToList();
 
         var selected = JobMasterBackgroundAgentWorker.SelectBucketsToHandOver(buckets, WorkerId);
 
         selected.Select(b => b.Status).Should().BeEquivalentTo(
-            Enum.GetValues(typeof(BucketStatus)).Cast<BucketStatus>()
-                .Where(s => s is not (BucketStatus.Lost or BucketStatus.ReadyToDelete)));
-        selected.Select(b => b.Status).Should().Contain(new[] { BucketStatus.Draining, BucketStatus.ReadyToDrain });
+            Enum.GetValues(typeof(BucketRecordStatus)).Cast<BucketRecordStatus>()
+                .Where(s => s is not (BucketRecordStatus.Lost or BucketRecordStatus.ReadyToDelete)));
+        selected.Select(b => b.Status).Should().Contain(new[] { BucketRecordStatus.Draining, BucketRecordStatus.ReadyToDrain });
     }
 
     [Fact]
     public void SelectBucketsToHandOver_SkipsBucketsOfOtherWorkers()
     {
-        var buckets = new List<BucketModel>
+        var buckets = new List<BucketRecord>
         {
-            Bucket("mine", BucketStatus.Active),
-            Bucket("other", BucketStatus.Active, workerId: "worker-2"),
-            Bucket("unowned", BucketStatus.Active, workerId: null),
+            Bucket("mine", BucketRecordStatus.Active),
+            Bucket("other", BucketRecordStatus.Active, workerId: "worker-2"),
+            Bucket("unowned", BucketRecordStatus.Active, workerId: null),
         };
 
         var selected = JobMasterBackgroundAgentWorker.SelectBucketsToHandOver(buckets, WorkerId);

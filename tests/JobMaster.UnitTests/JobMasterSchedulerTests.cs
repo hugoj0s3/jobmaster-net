@@ -44,7 +44,7 @@ public class JobMasterSchedulerTests
 
         schedulerMock
             .Setup(x => x.Schedule(It.Is<JobRecord>(m => m.ClusterId == clusterId)))
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -87,7 +87,7 @@ public class JobMasterSchedulerTests
 
         schedulerMock
             .Setup(x => x.ScheduleAsync(It.Is<JobRecord>(m => m.ClusterId == clusterId)))
-            .ReturnsAsync((BucketModel?)null)
+            .ReturnsAsync((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -207,7 +207,7 @@ public class JobMasterSchedulerTests
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
         schedulerMock
             .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -250,7 +250,7 @@ public class JobMasterSchedulerTests
         schedulerMock
             .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
             .Callback<JobRecord>(m => scheduled = m)
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -292,7 +292,7 @@ public class JobMasterSchedulerTests
         schedulerMock
             .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
             .Callback<JobRecord>(m => scheduled = m)
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -342,7 +342,7 @@ public class JobMasterSchedulerTests
         schedulerMock
             .Setup(x => x.Schedule(It.IsAny<JobRecord>()))
             .Callback<JobRecord>(m => scheduled = m)
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -385,7 +385,7 @@ public class JobMasterSchedulerTests
         schedulerMock
             .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
             .Callback<RecurringScheduleRecord>(m => scheduled = m)
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -429,7 +429,7 @@ public class JobMasterSchedulerTests
         schedulerMock
             .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
             .Callback<RecurringScheduleRecord>(m => scheduled = m)
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -481,7 +481,7 @@ public class JobMasterSchedulerTests
         schedulerMock
             .Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
             .Callback<RecurringScheduleRecord>(m => scheduled = m)
-            .Returns((BucketModel?)null)
+            .Returns((BucketRecord?)null)
             .Verifiable();
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
@@ -831,7 +831,7 @@ public class JobMasterSchedulerTests
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var schedulerMock = RegisterMockCluster("c-receipt", isDefault: true);
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRecord>())).Returns((BucketModel?)null);
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRecord>())).Returns((BucketRecord?)null);
 
         var receipt = JobMasterScheduler.Instance.OnceNow<TestJobMasterHandler>();
 
@@ -862,7 +862,7 @@ public class JobMasterSchedulerTests
         receipt.Status.Should().Be(ScheduleReceiptStatus.AcceptedOnTransport);
         receipt.BucketId.Should().Be(bucket.Id);
         receipt.AgentWorkerId.Should().Be(bucket.AgentWorkerId);
-        receipt.AgentConnectionId.Should().Be(bucket.AgentConnectionId!.IdValue);
+        receipt.AgentConnectionId.Should().Be(bucket.AgentConnectionId);
         receipt.Context.Id.Should().Be(scheduledId!.Value);
     }
 
@@ -871,7 +871,7 @@ public class JobMasterSchedulerTests
     {
         using var _ = new StaticStateScope(new FakeRuntime(started: true));
         var schedulerMock = RegisterMockCluster("c-receipt", isDefault: true);
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>())).Returns((BucketModel?)null);
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>())).Returns((BucketRecord?)null);
 
         var receipt = JobMasterScheduler.Instance.Recurring<TestJobMasterHandler>(new NeverRecursCompiledExpr());
 
@@ -893,7 +893,7 @@ public class JobMasterSchedulerTests
 
         receipt.Status.Should().Be(ScheduleReceiptStatus.AcceptedOnTransport);
         receipt.BucketId.Should().Be(bucket.Id);
-        receipt.AgentConnectionId.Should().Be(bucket.AgentConnectionId!.IdValue);
+        receipt.AgentConnectionId.Should().Be(bucket.AgentConnectionId);
     }
 
     [Fact]
@@ -1069,14 +1069,14 @@ public class JobMasterSchedulerTests
         return schedulerMock;
     }
 
-    private static BucketModel NewBucket(string clusterId) => new(clusterId)
-    {
+    private static BucketRecord NewBucket(string clusterId) => new()
+    { ClusterId = clusterId,
         Id = $"{clusterId}.bucket",
         Name = $"{clusterId}.bucket",
-        AgentConnectionId = new AgentConnectionId(clusterId, "a"),
+        AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
         AgentWorkerId = "w",
-        Status = BucketStatus.Active,
-        Priority = JobPriority.Medium,
+        Status = BucketRecordStatus.Active,
+        Priority = JobRecordPriority.Medium,
     };
 
     private static JobRecord NewJobModel(string clusterId) => new(clusterId)
@@ -1128,12 +1128,12 @@ public class JobMasterSchedulerTests
         configServiceMock.Setup(x => x.Get()).Returns(ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId)));
 
         var schedulerMock = new Mock<IJobMasterSchedulerClusterAware>(MockBehavior.Strict);
-        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRecord>())).Callback<JobRecord>(capture.Jobs.Add).Returns((BucketModel?)null);
+        schedulerMock.Setup(x => x.Schedule(It.IsAny<JobRecord>())).Callback<JobRecord>(capture.Jobs.Add).Returns((BucketRecord?)null);
         schedulerMock.Setup(x => x.ScheduleAsync(It.IsAny<JobRecord>()))
             .Callback<JobRecord>(capture.Jobs.Add)
-            .ReturnsAsync((BucketModel?)null);
+            .ReturnsAsync((BucketRecord?)null);
         schedulerMock.Setup(x => x.Schedule(It.IsAny<RecurringScheduleRecord>()))
-            .Callback<RecurringScheduleRecord>(capture.Recurring.Add).Returns((BucketModel?)null);
+            .Callback<RecurringScheduleRecord>(capture.Recurring.Add).Returns((BucketRecord?)null);
 
         var factoryMock = new Mock<IJobMasterClusterAwareComponentFactory>(MockBehavior.Strict);
         factoryMock.SetupGet(x => x.ClusterId).Returns(clusterId);

@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -26,7 +27,7 @@ public class PollingSaveRecurringScheduleRunnerTests
     {
         var runner = new PollingSaveRecurringScheduleRunner(f.Worker.Object);
         if (bucketId != null)
-            runner.DefineBucketId(bucketId);
+            runner.DefineBucket(f.Bucket(bucketId));
         return runner;
     }
 
@@ -44,11 +45,11 @@ public class PollingSaveRecurringScheduleRunnerTests
     public async Task OnTickAsync_WhenBucketIdNotDefined_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        var runner = new PollingSaveRecurringScheduleRunner(f.Worker.Object); // no DefineBucketId
+        var runner = new PollingSaveRecurringScheduleRunner(f.Worker.Object); // no DefineBucket
 
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -60,23 +61,24 @@ public class PollingSaveRecurringScheduleRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
     public async Task OnTickAsync_WhenBucketIsNotActiveOrCompleting_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        f.Buckets.Buckets.Add(new BucketModel(f.ClusterId)
+        f.Buckets.Buckets.Add(new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = TestBucketId,
-            Status = BucketStatus.ReadyToDelete,
+            Status = BucketRecordStatus.ReadyToDelete,
         });
 
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -89,7 +91,7 @@ public class PollingSaveRecurringScheduleRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     // ── OnTickAsync — processing paths ────────────────────────────────────────
@@ -105,7 +107,7 @@ public class PollingSaveRecurringScheduleRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedulesService.Schedules.Should().ContainSingle(s => s.Id == schedule.Id && s.Status == RecurringScheduleRecordStatus.Active);
         f.JobsDispatcher.AckedRecurKeys.Should().HaveCount(1);
         f.JobsDispatcher.LeasedRecurSchedules.Should().BeEmpty();
@@ -121,7 +123,7 @@ public class PollingSaveRecurringScheduleRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
     }
 
     [Fact]
@@ -153,7 +155,7 @@ public class PollingSaveRecurringScheduleRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Failed);
+        result.Status.Should().Be(TickResultStatus.Failed);
         f.JobsDispatcher.AckedRecurKeys.Should().BeEmpty();
         f.JobsDispatcher.LeasedRecurSchedules.Values.Should().ContainSingle(s => s.Id == schedule.Id);
     }

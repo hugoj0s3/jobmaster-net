@@ -1,10 +1,12 @@
-using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Utils;
 
 namespace JobMaster.Engine.Abstractions.Models.Buckets;
 
+/// <summary>
+/// A bucket as saved in generic records. Renaming or retyping a property changes what is stored; everything outside
+/// <c>MasterBucketsService</c> works with <see cref="JobMaster.Sdk.Models.BucketRecord"/> (see <see cref="BucketMapper"/>).
+/// </summary>
 internal class BucketModel : JobMasterBaseModel
 {
     public BucketModel(string clusterId) : base(clusterId)
@@ -34,121 +36,4 @@ internal class BucketModel : JobMasterBaseModel
     public DateTime LastStatusChangeAt { get; internal set; }
     
     public DateTime? DeletesAt { get; internal set; }
-
-    public override bool IsValid()
-    {
-        // "{ClusterId}", so Id starts with "{ClusterId}." and may have 3+ segments.
-        if (string.IsNullOrWhiteSpace(Id) || !Id.StartsWith($"{ClusterId}.")) return false;
-
-        return base.IsValid() && JobMasterStringUtils.IsValidForId(Id) && JobMasterStringUtils.IsValidForId(Name);
-    }
-
-    public void MarkAsLost()
-    {
-        Status = BucketStatus.Lost;
-        AgentWorkerId = null;
-        LastStatusChangeAt = DateTime.UtcNow;
-    }
-        
-    public void MarkAsCompleting()
-    {
-        if (Status != BucketStatus.Active || string.IsNullOrEmpty(AgentWorkerId))
-        {
-            return;
-        }
-
-        Status = BucketStatus.Completing;
-        LastStatusChangeAt = DateTime.UtcNow;
-        return;
-    }
-    
-    public bool MarkAsDraining(string agentWorkerId)
-    {
-        if (!CanTransitionStatusNow())
-        {
-            return false;
-        }
-        
-        if (Status != BucketStatus.ReadyToDrain || string.IsNullOrEmpty(AgentWorkerId))
-        {
-            return false;
-        }
-        
-        if (AgentWorkerId != agentWorkerId)
-        {
-            return false;
-        }
-
-        AgentWorkerId = agentWorkerId;
-        Status = BucketStatus.Draining;
-        LastStatusChangeAt = DateTime.UtcNow;
-        return true;
-    }
-
-    public bool ReadyToDrainFromCompleting()
-    {
-        if (!CanTransitionStatusNow()) return false;
-        if (Status != BucketStatus.Completing) return false;
-
-        Status = BucketStatus.ReadyToDrain;
-        LastStatusChangeAt = DateTime.UtcNow;
-        return true;
-    }
-
-    public bool ReadyToDrain(string agentWorkerId)
-    {
-        if (!CanTransitionStatusNow())
-        {
-            return false;
-        }
-        
-        if (Status != BucketStatus.Lost)
-        {
-            return false;
-        }
-        
-        AgentWorkerId = agentWorkerId;
-        Status = BucketStatus.ReadyToDrain;
-        LastStatusChangeAt = DateTime.UtcNow;
-        return true;
-    }
-
-    public bool ReadyToDelete()
-    {
-        if (!CanTransitionStatusNow())
-        {
-            return false;
-        }
-        
-        if (Status != BucketStatus.Draining && BucketType != BucketType.Fallback)
-        {
-            return false;
-        }
-        
-        Status = BucketStatus.ReadyToDelete;
-        LastStatusChangeAt = DateTime.UtcNow;
-        DeletesAt = DateTime.UtcNow.Add(JobMasterConstants.BucketNoJobsBeforeReadyToDelete);
-        AgentWorkerId = null;
-        return true;
-    }
-    
-    private bool CanTransitionStatusNow()
-    {
-        return DateTime.UtcNow.Subtract(LastStatusChangeAt) > JobMasterConstants.MinBucketStatusTransitionInterval;
-    }
-
-    public bool IsStandaloneBucket(string clusterDefinitionClusterId)
-    {
-        return ClusterId == clusterDefinitionClusterId && AgentConnectionId.Name == JobMasterConstants.StandaloneAgentConnName;
-    }
-
-    public bool CanAssign()
-    {
-        if (string.IsNullOrEmpty(Id) || !AgentConnectionId.IsNotNullAndValid() || string.IsNullOrEmpty(AgentWorkerId))
-        {
-            return  false;
-        }
-
-        return true;
-    }
 }

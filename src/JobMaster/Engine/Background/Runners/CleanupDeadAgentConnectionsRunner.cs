@@ -1,4 +1,5 @@
-﻿using JobMaster.Engine.Abstractions;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
@@ -20,14 +21,14 @@ namespace JobMaster.Engine.Background.Runners;
 /// more consequential than an unprotected one going down.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CleanupDeadAgentConnectionsRunner : JobMasterRunner
+internal class CleanupDeadAgentConnectionsRunner : EngineRunner, ICleanupDeadAgentConnectionsRunner
 {
     private static readonly TimeSpan DeleteAgentConnectionThreshold = TimeSpan.FromMinutes(30);
 
     private readonly IMasterAgentConnectionService masterAgentConnectionService;
 
-    public CleanupDeadAgentConnectionsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: false)
+    public CleanupDeadAgentConnectionsRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterAgentConnectionService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentConnectionService>();
     }
@@ -100,5 +101,5 @@ internal class CleanupDeadAgentConnectionsRunner : JobMasterRunner
         }
     }
     
-    public override TimeSpan SucceedInterval => TimeSpan.FromMinutes(5);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(5);
 }

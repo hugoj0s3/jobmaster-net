@@ -57,30 +57,30 @@ internal static class JobRecordTransitions
 
     // ---- transitions -----------------------------------------------------------------------------
 
-    public static void AssignToBucket(this JobRecord job, BucketModel bucketModel)
+    public static void AssignToBucket(this JobRecord job, BucketRecord bucketModel)
     {
         AssignBucket(job, bucketModel);
         job.Status = JobRecordStatus.InBucket;
         job.RefreshDeadline(JobMasterConstants.JobProcessDeadlineDefaultDuration);
     }
 
-    public static void AssignSavePendingJobToBucket(this JobRecord job, BucketModel bucketModel)
+    public static void AssignSavePendingJobToBucket(this JobRecord job, BucketRecord bucketModel)
     {
         AssignBucket(job, bucketModel);
         job.Status = JobRecordStatus.PendingSave;
     }
 
-    private static void AssignBucket(JobRecord job, BucketModel bucketModel)
+    private static void AssignBucket(JobRecord job, BucketRecord bucketModel)
     {
         if (!bucketModel.CanAssign())
         {
             throw new InvalidOperationException("invalid bucketId or agentConnectionId or agentWorkerId");
         }
 
-        job.SetAgentConnectionId(bucketModel.AgentConnectionId);
+        job.SetAgentConnectionId(bucketModel.GetAgentConnectionId());
         job.AgentWorkerId = bucketModel.AgentWorkerId;
         job.BucketId = bucketModel.Id;
-        job.SetHostId(bucketModel.HostId);
+        job.SetHostId(bucketModel.GetHostId());
     }
 
     public static bool Onboard(this JobRecord job)

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.BucketSelector;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -23,7 +24,7 @@ internal class SophisticatedBucketSelectorAlgorithm : IBucketSelectorAlgorithm
     private const double NewBucketBoostProbability = 0.75; // 75% chance to boost very new buckets
     private const double CooldownRandomProbability = 0.75;  // 75% chance to use random during cooldown
 
-    public BucketModel? Select(IList<BucketModel> availableBuckets)
+    public BucketRecord? Select(IList<BucketRecord> availableBuckets)
     {
         // Remove buckets that are older than 24 hours since creation and have been selected less than once in the last 2 hours
         CleanUpBucketSelectionStats(availableBuckets);
@@ -63,7 +64,7 @@ internal class SophisticatedBucketSelectorAlgorithm : IBucketSelectorAlgorithm
         }   
 
         // Single-pass selection with skip-last and tuple tie-breakers
-        BucketModel? best = null;
+        BucketRecord? best = null;
         (int sel, DateTime last, long createdNegTicks) bestKey = default;
         
         for (int i = 0; i < availableBuckets.Count; i++)
@@ -99,7 +100,7 @@ internal class SophisticatedBucketSelectorAlgorithm : IBucketSelectorAlgorithm
         return best;
     }
 
-    private BucketModel? RandomSelect(IList<BucketModel> availableBuckets)
+    private BucketRecord? RandomSelect(IList<BucketRecord> availableBuckets)
     {
         var randomBucket = availableBuckets.Random();
         
@@ -115,7 +116,7 @@ internal class SophisticatedBucketSelectorAlgorithm : IBucketSelectorAlgorithm
 
     }
 
-    private void RegisterAvailableBuckets(IList<BucketModel> availableBuckets)
+    private void RegisterAvailableBuckets(IList<BucketRecord> availableBuckets)
     {
         foreach (var availableBucket in availableBuckets)
         {
@@ -136,7 +137,7 @@ internal class SophisticatedBucketSelectorAlgorithm : IBucketSelectorAlgorithm
     // - To control memory growth without losing buckets that are still in rotation, we only remove stats when the
     //   bucket is currently unavailable AND it hasn't been selected for at least 24 hours.
     // - The 24h retention window is a conservative default that tolerates diurnal patterns; tune if real usage suggests otherwise.
-    private void CleanUpBucketSelectionStats(IList<BucketModel> availableBuckets)
+    private void CleanUpBucketSelectionStats(IList<BucketRecord> availableBuckets)
     {
         bucketSelectionStats
             .Where(x => !availableBuckets.Any(y => y.Id == x.Key))

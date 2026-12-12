@@ -39,4 +39,10 @@ internal static class RecordEnumExtensions
 
     public static ClusterConfigurationRecordMode ToRecord(this ClusterMode mode) => (ClusterConfigurationRecordMode)mode;
     public static ClusterMode ToPublic(this ClusterConfigurationRecordMode mode) => (ClusterMode)mode;
+
+    public static BucketRecordStatus ToRecord(this BucketStatus status) => (BucketRecordStatus)status;
+    public static BucketStatus ToPublic(this BucketRecordStatus status) => (BucketStatus)status;
+
+    public static BucketRecordType ToRecord(this BucketType type) => (BucketRecordType)type;
+    public static BucketType ToPublic(this BucketRecordType type) => (BucketType)type;
 }

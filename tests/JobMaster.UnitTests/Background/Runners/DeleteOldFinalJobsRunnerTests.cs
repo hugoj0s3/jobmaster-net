@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
@@ -38,7 +39,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         f.JobsRepository.Jobs.Should().BeEmpty();
     }
 
@@ -54,7 +55,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -70,7 +71,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.JobsRepository.Jobs.Should().HaveCount(1); // not deleted
     }
 
@@ -91,7 +92,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsRepository.Jobs.Should().HaveCount(1);
         f.JobsRepository.Jobs.Single().FinalizedAt.Should().BeCloseTo(DateTime.UtcNow.AddDays(-1), TimeSpan.FromSeconds(5));
     }
@@ -106,7 +107,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
     }
 
     [Fact]
@@ -146,7 +147,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsRepository.Jobs.Should().BeEmpty();
         f.LogsRepository.Logs.Should().ContainSingle().Which.Should().Be(unrelatedLog);
     }
@@ -202,7 +203,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
 
         receivedJobs.Should().ContainSingle(j => j.Id == oldJob.Id);
         receivedExecutions.Should().ContainSingle(e => e.JobId == oldJob.Id);
@@ -247,7 +248,7 @@ public class DeleteOldFinalJobsRunnerTests
         var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsRepository.Jobs.Should().ContainSingle().Which.Id.Should().Be(unconfirmedJob.Id);
         f.LogsRepository.Logs.Should().ContainSingle(l => l.Id == unconfirmedLog.Id);
     }

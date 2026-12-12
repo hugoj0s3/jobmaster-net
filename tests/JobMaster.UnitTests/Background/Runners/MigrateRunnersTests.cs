@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models;
@@ -45,7 +46,7 @@ public class MigrateRunnersTests
 
         var result = await new MigrateJobsRunner(f.Worker.Object).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         VerifyLogged(f, JobMasterLogLevel.Critical, Times.Never());
     }
 
@@ -59,7 +60,7 @@ public class MigrateRunnersTests
 
         var result = await new MigrateJobsRunner(f.Worker.Object).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         VerifyLogged(f, JobMasterLogLevel.Critical, Times.Once());
         job.ProcessDeadline.Should().BeNull("the job must not be acquired when it can't be moved");
     }
@@ -73,7 +74,7 @@ public class MigrateRunnersTests
 
         var result = await new MigrateJobsRunner(f.Worker.Object).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         VerifyLogged(f, JobMasterLogLevel.Critical, Times.Once());
     }
 
@@ -86,7 +87,7 @@ public class MigrateRunnersTests
 
         var result = await new MigrateJobsRunner(f.Worker.Object).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         VerifyLogged(f, JobMasterLogLevel.Error, Times.Once());
         VerifyLogged(f, JobMasterLogLevel.Critical, Times.Never());
     }
@@ -114,7 +115,7 @@ public class MigrateRunnersTests
 
         var result = await new MigrateRecurringSchedulesRunner(f.Worker.Object).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         VerifyLogged(f, JobMasterLogLevel.Critical, Times.Never());
     }
 
@@ -127,7 +128,7 @@ public class MigrateRunnersTests
 
         var result = await new MigrateRecurringSchedulesRunner(f.Worker.Object).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         VerifyLogged(f, JobMasterLogLevel.Critical, Times.Once());
     }
 
@@ -140,7 +141,7 @@ public class MigrateRunnersTests
 
         var result = await new MigrateRecurringSchedulesRunner(f.Worker.Object).OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         VerifyLogged(f, JobMasterLogLevel.Critical, Times.Once());
     }
 

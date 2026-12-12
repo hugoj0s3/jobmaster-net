@@ -1,8 +1,9 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
@@ -18,7 +19,7 @@ namespace JobMaster.Engine.Background.Runners.SavePendingJobs;
 
 /// <summary>
 /// Saves the <c>PendingSave</c> jobs queued for a specific bucket on master.
-/// Must be activated via <see cref="DefineBucketId"/> before ticking; skips immediately
+/// Must be activated via <see cref="JobMaster.Sdk.Runners.BucketRunner.DefineBucket"/> before ticking; skips immediately
 /// if no bucket ID is set or the bucket is not in an Active or Completing state.
 /// Each tick leases a batch, picks each job's destination (held on master past the transient threshold or when no
 /// bucket is available, this worker's engine, or a selected bucket), bulk inserts it, acks the messages of every job
@@ -26,7 +27,7 @@ namespace JobMaster.Engine.Background.Runners.SavePendingJobs;
 /// the worker stopped) is leased again once its lease (<see cref="JobSavePendingOperation.LeaseFor"/>) ends.
 /// Runs every <see cref="SucceedInterval"/> while the bucket is healthy.
 /// </summary>
-internal class PollingSavePendingJobsRunner : BucketAwareRunner, ISavePendingJobsRunner
+internal class PollingSavePendingJobsRunner : EngineBucketRunner, ISavePendingJobsRunner
 {
     protected readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     protected readonly IMasterBucketsService masterBucketsService;
@@ -34,11 +35,11 @@ internal class PollingSavePendingJobsRunner : BucketAwareRunner, ISavePendingJob
 
     private readonly TimeSpan interval = TimeSpan.FromSeconds(2.5);
 
-    public override TimeSpan SucceedInterval => interval;
+    protected override TimeSpan DefaultSucceedInterval => interval;
 
     private JobSavePendingOperation? savePendingOperation;
 
-    public PollingSavePendingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingSavePendingJobsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
@@ -55,13 +56,13 @@ internal class PollingSavePendingJobsRunner : BucketAwareRunner, ISavePendingJob
         }
 
         var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
-        if (bucket == null || (bucket.Status != BucketStatus.Active && bucket.Status != BucketStatus.Completing))
+        if (bucket == null || (bucket.Status != BucketRecordStatus.Active && bucket.Status != BucketRecordStatus.Completing))
         {
             return OnTickResult.Skipped(this);
         }
 
         var leasedJobs = await agentJobsDispatcherService
-            .LeaseSavePendingJobsAsync(bucket.AgentConnectionId, BucketId!, BackgroundAgentWorker.BucketBufferSize, JobSavePendingOperation.LeaseFor(BackgroundAgentWorker.BucketBufferSize));
+            .LeaseSavePendingJobsAsync(bucket.GetAgentConnectionId(), BucketId!, BackgroundAgentWorker.BucketBufferSize, JobSavePendingOperation.LeaseFor(BackgroundAgentWorker.BucketBufferSize));
         if (leasedJobs.Count <= 0)
         {
             return OnTickResult.Skipped(TimeSpan.FromMilliseconds(interval.TotalMilliseconds * 5));
@@ -79,7 +80,7 @@ internal class PollingSavePendingJobsRunner : BucketAwareRunner, ISavePendingJob
 
         // Held on master or assigned to a bucket; the dispatch decides between this process's engine for that bucket
         // and a publish.
-        var bucketAssignments = new Dictionary<Guid, BucketModel>();
+        var bucketAssignments = new Dictionary<Guid, BucketRecord>();
         foreach (var job in jobs)
         {
             var targetBucket = await savePendingOperation.AssignAsync(bucket, job, cutOffDate);
@@ -92,15 +93,4 @@ internal class PollingSavePendingJobsRunner : BucketAwareRunner, ISavePendingJob
         var saved = await savePendingOperation.SaveAndAckAsync(bucket, leasedJobs, bucketAssignments);
         return saved ? OnTickResult.Success(this) : OnTickResult.Failed(this);
      }
-    
-    public void DefineBucketId(string bucketId)
-    {
-        if (string.IsNullOrEmpty(bucketId))
-            throw new ArgumentNullException(nameof(bucketId));
-        
-        if (!string.IsNullOrEmpty(BucketId))
-            throw new InvalidOperationException("BucketId is already defined.");
-        
-        this.BucketId = bucketId;
-    }
 }

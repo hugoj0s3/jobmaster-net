@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
@@ -25,15 +26,15 @@ namespace JobMaster.Engine.Background.Runners.Migration;
 /// deleted here — jobs simply stay held until the next tick, since (unlike purging) there's no TTL
 /// forcing a decision.
 /// </summary>
-internal sealed class MigrateJobsRunner : JobMasterRunner
+internal sealed class MigrateJobsRunner : EngineRunner, IMigrateJobsRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterJobsService masterJobsService;
     private readonly IMasterJobsRepository jobsRepo;
     private readonly IMasterLogsRepository logsRepo;
 
-    public MigrateJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public MigrateJobsRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
@@ -140,6 +141,6 @@ internal sealed class MigrateJobsRunner : JobMasterRunner
     }
 
     // Archived clusters only get the odd late job; Migrating ones are draining real traffic.
-    public override TimeSpan SucceedInterval =>
+    protected override TimeSpan DefaultSucceedInterval =>
         clusterConfigService.Get()?.ClusterMode == ClusterConfigurationRecordMode.Archived ? TimeSpan.FromMinutes(2.5) : TimeSpan.FromSeconds(30);
 }

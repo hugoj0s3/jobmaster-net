@@ -131,7 +131,7 @@ public class AgentJobsDispatcherServiceTests
             MaxNumberOfRetries = 0,
         };
 
-        job.AssignToBucket(new BucketModel(clusterId) { Id = bucketId, AgentConnectionId = agentConnId, AgentWorkerId = workerId, HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost") });
+        job.AssignToBucket(new BucketRecord { ClusterId = clusterId, Id = bucketId, AgentConnectionId = agentConnId.IdValue, AgentWorkerId = workerId, HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost").IdValue, HostDisplayName = "testhost" });
 
         await sut.PushForProcessingAsync(job);
 

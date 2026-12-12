@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Sdk.Services;
@@ -27,7 +28,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// multiple coordinator workers. Active-bucket jobs are always excluded from the update.
 /// Runs approximately every <see cref="SucceedInterval"/>, adjusted by the scan plan.
 /// </summary>
-internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner
+internal class HeldOnMasterDeadlineTimeoutJobsRunner : EngineRunner, IHeldOnMasterDeadlineTimeoutJobsRunner
 {
     private readonly IMasterJobsService masterJobsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -37,10 +38,10 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner
     
     private readonly JobMasterLockKeys lockKeys;
     
-    public override TimeSpan SucceedInterval => TimeSpan.FromMinutes(1);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(1);
     
-    public HeldOnMasterDeadlineTimeoutJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) 
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public HeldOnMasterDeadlineTimeoutJobsRunner(IEngineAgentWorker backgroundAgentWorker) 
+        : base(backgroundAgentWorker)
     {
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
@@ -62,10 +63,10 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner
 
         var bucketQueryCriteria = new MasterBucketQueryCriteria()
         {
-            Statuses = new List<BucketStatus>()
+            Statuses = new List<BucketRecordStatus>()
             {
-                BucketStatus.Active,
-                BucketStatus.Completing
+                BucketRecordStatus.Active,
+                BucketRecordStatus.Completing
             }
         };
 

@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Hosts;
@@ -27,7 +28,7 @@ public class CleanupDeadHostsRunnerTests
         var runner = new CleanupDeadHostsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HostService.DeletedHostIds.Should().BeEmpty();
     }
 
@@ -41,7 +42,7 @@ public class CleanupDeadHostsRunnerTests
         var runner = new CleanupDeadHostsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HostService.DeletedHostIds.Should().BeEmpty();
     }
 
@@ -55,7 +56,7 @@ public class CleanupDeadHostsRunnerTests
         var runner = new CleanupDeadHostsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HostService.DeletedHostIds.Should().HaveCount(1);
         f.HostService.Hosts.Should().ContainSingle(h => h.HostDisplayName == "alive-host");
     }
@@ -86,7 +87,7 @@ public class CleanupDeadHostsRunnerTests
         var runner = new CleanupDeadHostsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.HostService.DeletedHostIds.Should().HaveCount(2);
         f.HostService.Hosts.Should().ContainSingle(h => h.HostDisplayName == "alive-1");
     }

@@ -10,7 +10,7 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Background.Runners.JobsExecution;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,7 +32,7 @@ internal sealed record EngineFixture(
     int BufferSize,
     IList<JobRecord> BulkUpdateWatcher,
     IList<JobRecord> SingleUpdateWatcher,
-    Mock<IJobMasterBackgroundAgentWorker> Worker,
+    Mock<IEngineAgentWorker> Worker,
     Mock<IServiceProvider> ScopeServices);
 
 internal static class JobsExecutionEngineFixture
@@ -65,7 +65,7 @@ internal static class JobsExecutionEngineFixture
         scopeFactory.Setup(x => x.CreateScope()).Returns(serviceScope.Object);
         serviceProvider.Setup(x => x.GetService(typeof(IServiceScopeFactory))).Returns(scopeFactory.Object);
 
-        var worker = new Mock<IJobMasterBackgroundAgentWorker>(MockBehavior.Loose);
+        var worker = new Mock<IEngineAgentWorker>(MockBehavior.Loose);
         worker.SetupGet(x => x.ClusterConnConfig).Returns(clusterConfig);
         worker.SetupGet(x => x.BucketBufferSize).Returns(bufferSize);
         worker.SetupGet(x => x.ParallelismFactor).Returns(1.0);
@@ -226,11 +226,11 @@ internal static class JobsExecutionEngineFixture
         };
     }
 
-    public static BucketModel ActiveBucket(string clusterId, string bucketId)
-        => new(clusterId) { Id = bucketId, Status = BucketStatus.Active };
+    public static BucketRecord ActiveBucket(string clusterId, string bucketId)
+        => new() { ClusterId = clusterId, Id = bucketId, Status = BucketRecordStatus.Active };
 
-    public static BucketModel CompletingBucket(string clusterId, string bucketId)
-        => new(clusterId) { Id = bucketId, Status = BucketStatus.Completing };
+    public static BucketRecord CompletingBucket(string clusterId, string bucketId)
+        => new() { ClusterId = clusterId, Id = bucketId, Status = BucketRecordStatus.Completing };
 
     /// <summary>
     /// Returns a deep clone of <paramref name="job"/> by round-tripping through JSON,

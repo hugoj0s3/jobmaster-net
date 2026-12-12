@@ -29,14 +29,15 @@ public class JobMasterSchedulerClusterAwareTests
         var clusterConfig = CreateClusterConfigWithActiveAgent(clusterId, agentName: "a");
 
         var agentConnId = new AgentConnectionId(clusterId, "a");
-        var bucket = new BucketModel(clusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = clusterId,
             Id = $"{clusterId}.bucket",
             Name = $"{clusterId}.bucket",
-            AgentConnectionId = agentConnId,
+            AgentConnectionId = agentConnId.IdValue,
             AgentWorkerId = "w",
-            Status = BucketStatus.Active,
-            Priority = JobPriority.Medium,
+            Status = BucketRecordStatus.Active,
+            Priority = JobRecordPriority.Medium,
         };
 
         var dispatcher = new Mock<IAgentJobsDispatcherService>(MockBehavior.Strict);
@@ -53,7 +54,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
         
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
             .Returns(bucket);
 
         dispatcher
@@ -106,7 +107,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
             .Returns(() => null);
 
         jobs
@@ -186,15 +187,16 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
-            .ReturnsAsync(new BucketModel(clusterId)
+            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .ReturnsAsync(new BucketRecord
             {
+                ClusterId = clusterId,
                 Id = $"{clusterId}.bucket",
                 Name = $"{clusterId}.bucket",
-                AgentConnectionId = new AgentConnectionId(clusterId, "a"),
+                AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
                 AgentWorkerId = "w",
-                Status = BucketStatus.Active,
-                Priority = JobPriority.Medium,
+                Status = BucketRecordStatus.Active,
+                Priority = JobRecordPriority.Medium,
             });
 
         jobs
@@ -239,7 +241,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
             .Returns(() => null);
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -277,7 +279,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
             .Returns(() => null);
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -358,15 +360,16 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
-            .Returns(new BucketModel(clusterId)
+            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Returns(new BucketRecord
             {
+                ClusterId = clusterId,
                 Id = $"{clusterId}.bucket",
                 Name = $"{clusterId}.bucket",
-                AgentConnectionId = new AgentConnectionId(clusterId, "a"),
+                AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
                 AgentWorkerId = "w",
-                Status = BucketStatus.Active,
-                Priority = JobPriority.Medium,
+                Status = BucketRecordStatus.Active,
+                Priority = JobRecordPriority.Medium,
             });
 
         jobs
@@ -397,7 +400,7 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var bucket = NewBucket(clusterId);
         mocks.Buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
+            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
             .ReturnsAsync(bucket);
         mocks.Dispatcher
             .Setup(x => x.PushSavePendingRecurAsync(It.IsAny<RecurringScheduleRecord>(), It.IsAny<OperationThrottler>()))
@@ -414,8 +417,8 @@ public class JobMasterSchedulerClusterAwareTests
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         mocks.Buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobPriority.Medium, null))
-            .ReturnsAsync((BucketModel?)null);
+            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .ReturnsAsync((BucketRecord?)null);
         mocks.Recurs
             .Setup(x => x.AddAsync(It.Is<RecurringScheduleRecord>(m => m.Status == RecurringScheduleRecordStatus.Active)))
             .Returns(Task.CompletedTask)
@@ -873,14 +876,14 @@ public class JobMasterSchedulerClusterAwareTests
             new Mock<IJobMasterLogger>().Object);
     }
 
-    private static BucketModel NewBucket(string clusterId) => new(clusterId)
-    {
+    private static BucketRecord NewBucket(string clusterId) => new()
+    { ClusterId = clusterId,
         Id = $"{clusterId}.bucket",
         Name = $"{clusterId}.bucket",
-        AgentConnectionId = new AgentConnectionId(clusterId, "a"),
+        AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
         AgentWorkerId = "w",
-        Status = BucketStatus.Active,
-        Priority = JobPriority.Medium,
+        Status = BucketRecordStatus.Active,
+        Priority = JobRecordPriority.Medium,
     };
 
     private static RecurringScheduleRecord NewRecurring(string clusterId) => new(clusterId)

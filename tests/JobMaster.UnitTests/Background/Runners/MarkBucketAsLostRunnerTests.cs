@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -47,9 +48,9 @@ public class MarkBucketAsLostRunnerTests
         var runner = new MarkBucketAsLostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.WorkerClusterOps.Verify(
-            x => x.MarkBucketAsLostAsync(It.IsAny<BucketModel>()),
+            x => x.MarkBucketAsLostAsync(It.IsAny<BucketRecord>()),
             Times.Never);
     }
 
@@ -58,21 +59,22 @@ public class MarkBucketAsLostRunnerTests
     {
         var f = RunnerFixture.Create();
         // Bucket is owned by the current worker — runner must skip it.
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = TestBucketId,
-            Status = BucketStatus.Active,
+            Status = BucketRecordStatus.Active,
             AgentWorkerId = f.WorkerId,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent"),
+            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 
         var runner = new MarkBucketAsLostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.WorkerClusterOps.Verify(
-            x => x.MarkBucketAsLostAsync(It.IsAny<BucketModel>()),
+            x => x.MarkBucketAsLostAsync(It.IsAny<BucketRecord>()),
             Times.Never);
     }
 
@@ -85,9 +87,9 @@ public class MarkBucketAsLostRunnerTests
         var runner = new MarkBucketAsLostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.WorkerClusterOps.Verify(
-            x => x.MarkBucketAsLostAsync(It.IsAny<BucketModel>()),
+            x => x.MarkBucketAsLostAsync(It.IsAny<BucketRecord>()),
             Times.Never);
     }
 
@@ -99,21 +101,22 @@ public class MarkBucketAsLostRunnerTests
         var aliveWorker = AliveWorker(f.ClusterId, "other-worker", connectionId);
         f.AgentWorkers.Workers.Add(aliveWorker);
 
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = TestBucketId,
-            Status = BucketStatus.Active,
+            Status = BucketRecordStatus.Active,
             AgentWorkerId = aliveWorker.Id,
-            AgentConnectionId = connectionId,
+            AgentConnectionId = connectionId.IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 
         var runner = new MarkBucketAsLostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.WorkerClusterOps.Verify(
-            x => x.MarkBucketAsLostAsync(It.IsAny<BucketModel>()),
+            x => x.MarkBucketAsLostAsync(It.IsAny<BucketRecord>()),
             Times.Never);
     }
 
@@ -125,25 +128,26 @@ public class MarkBucketAsLostRunnerTests
         var deadWorker = DeadWorker(f.ClusterId, "dead-worker", connectionId);
         f.AgentWorkers.Workers.Add(deadWorker);
 
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = TestBucketId,
-            Status = BucketStatus.Active,
+            Status = BucketRecordStatus.Active,
             AgentWorkerId = deadWorker.Id,
-            AgentConnectionId = connectionId,
+            AgentConnectionId = connectionId.IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 
         f.WorkerClusterOps
-            .Setup(x => x.MarkBucketAsLostAsync(It.IsAny<BucketModel>()))
+            .Setup(x => x.MarkBucketAsLostAsync(It.IsAny<BucketRecord>()))
             .Returns(Task.CompletedTask);
 
         var runner = new MarkBucketAsLostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.WorkerClusterOps.Verify(
-            x => x.MarkBucketAsLostAsync(It.Is<BucketModel>(b => b.Id == TestBucketId)),
+            x => x.MarkBucketAsLostAsync(It.Is<BucketRecord>(b => b.Id == TestBucketId)),
             Times.Once);
     }
 
@@ -152,25 +156,26 @@ public class MarkBucketAsLostRunnerTests
     {
         var f = RunnerFixture.Create();
         // Bucket references a worker ID that is not in the workers list.
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = TestBucketId,
-            Status = BucketStatus.Active,
+            Status = BucketRecordStatus.Active,
             AgentWorkerId = "missing-worker",
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent"),
+            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 
         f.WorkerClusterOps
-            .Setup(x => x.MarkBucketAsLostAsync(It.IsAny<BucketModel>()))
+            .Setup(x => x.MarkBucketAsLostAsync(It.IsAny<BucketRecord>()))
             .Returns(Task.CompletedTask);
 
         var runner = new MarkBucketAsLostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.WorkerClusterOps.Verify(
-            x => x.MarkBucketAsLostAsync(It.Is<BucketModel>(b => b.Id == TestBucketId)),
+            x => x.MarkBucketAsLostAsync(It.Is<BucketRecord>(b => b.Id == TestBucketId)),
             Times.Once);
     }
 
@@ -178,25 +183,26 @@ public class MarkBucketAsLostRunnerTests
     public async Task OnTickAsync_WhenBucketHasNullWorkerField_ShouldMarkBucketAsLost()
     {
         var f = RunnerFixture.Create();
-        var bucket = new BucketModel(f.ClusterId)
+        var bucket = new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = TestBucketId,
-            Status = BucketStatus.Active,
+            Status = BucketRecordStatus.Active,
             AgentWorkerId = null,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent"),
+            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 
         f.WorkerClusterOps
-            .Setup(x => x.MarkBucketAsLostAsync(It.IsAny<BucketModel>()))
+            .Setup(x => x.MarkBucketAsLostAsync(It.IsAny<BucketRecord>()))
             .Returns(Task.CompletedTask);
 
         var runner = new MarkBucketAsLostRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.WorkerClusterOps.Verify(
-            x => x.MarkBucketAsLostAsync(It.Is<BucketModel>(b => b.Id == TestBucketId)),
+            x => x.MarkBucketAsLostAsync(It.Is<BucketRecord>(b => b.Id == TestBucketId)),
             Times.Once);
     }
 }

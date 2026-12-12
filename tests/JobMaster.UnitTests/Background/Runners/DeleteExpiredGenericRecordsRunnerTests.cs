@@ -1,4 +1,5 @@
 using FluentAssertions;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Background.Runners.CleanUpData;
 
@@ -21,7 +22,7 @@ public class DeleteExpiredGenericRecordsRunnerTests
         var runner = new DeleteExpiredGenericRecordsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         f.GenericRecords.DeleteExpiredCallCount.Should().Be(0);
     }
 
@@ -34,7 +35,7 @@ public class DeleteExpiredGenericRecordsRunnerTests
         var runner = new DeleteExpiredGenericRecordsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.GenericRecords.DeleteExpiredCallCount.Should().Be(0);
     }
 
@@ -47,7 +48,7 @@ public class DeleteExpiredGenericRecordsRunnerTests
         var runner = new DeleteExpiredGenericRecordsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.GenericRecords.DeleteExpiredCallCount.Should().Be(1);
     }
 
@@ -61,7 +62,7 @@ public class DeleteExpiredGenericRecordsRunnerTests
         var runner = new DeleteExpiredGenericRecordsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         // Burst interval (5 min) is much shorter than SucceedInterval (1 h).
         result.Delay.Should().BeLessThan(runner.SucceedInterval);
     }
@@ -76,7 +77,7 @@ public class DeleteExpiredGenericRecordsRunnerTests
         var runner = new DeleteExpiredGenericRecordsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         result.Delay.Should().Be(runner.SucceedInterval);
     }
 
@@ -91,7 +92,7 @@ public class DeleteExpiredGenericRecordsRunnerTests
 
         // After the tick the lock should be released, allowing a second tick to acquire it.
         var result2 = await runner.OnTickAsync(CancellationToken.None);
-        result2.Status.Should().Be(TicketResultStatus.Success);
+        result2.Status.Should().Be(TickResultStatus.Success);
         f.GenericRecords.DeleteExpiredCallCount.Should().Be(2);
     }
 }

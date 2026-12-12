@@ -1,9 +1,10 @@
-﻿using System.Text;
+﻿using JobMaster.Sdk.Utils;
+using System.Text;
 using JobMaster.Sdk.Services;
 using JobMaster.NatsJetStream.Agents;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models;
@@ -27,7 +28,7 @@ internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBa
     private JobSavePendingOperation? savePendingOperation;
 
 
-    public NatsJetStreamSavePendingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamSavePendingJobsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
         masterClusterConfigurationService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
@@ -35,8 +36,8 @@ internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBa
 
     protected override string GetRunnerDescription() => "SavePendingJob";
 
-    protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses()
-        => new[] { BucketStatus.Active, BucketStatus.Completing };
+    protected override IReadOnlyCollection<BucketRecordStatus> ValidBucketStatuses()
+        => new[] { BucketRecordStatus.Active, BucketRecordStatus.Completing };
 
     protected override string GetFullBucketAddressId(string bucketId)
         => FullBucketAddressIdsUtil.GetJobSavePendingBucketAddress(bucketId);

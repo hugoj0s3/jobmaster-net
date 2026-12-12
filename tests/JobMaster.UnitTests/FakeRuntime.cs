@@ -1,6 +1,6 @@
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 
 namespace JobMaster.UnitTests;
 
@@ -17,11 +17,11 @@ internal sealed class FakeRuntime : IJobMasterRuntime
     public FakeRuntime(bool started)
     {
         Started = started;
-        StopControlFactory = new JobMasterStopControlFactory();
+        StopControlFactory = new JobMasterStopControlFactory(JobMasterConstants.ImmediateGracefulStopPeriod);
         StopControl = StopControlFactory.ForRoot();
     }
 
-    public IReadOnlyList<IJobMasterBackgroundAgentWorker> GetAllWorkers() => new List<IJobMasterBackgroundAgentWorker>();
+    public IReadOnlyList<IEngineAgentWorker> GetAllWorkers() => new List<IEngineAgentWorker>();
 
     public bool IsOnWarmUpTime() => Started;
 

@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -19,7 +21,7 @@ public class MarkBucketReadyToDeleteRunnerTests
     {
         var runner = new MarkBucketReadyToDeleteRunner(f.Worker.Object);
         if (bucketId != null)
-            runner.DefineBucketId(bucketId);
+            runner.DefineBucket(f.Bucket(bucketId));
         return runner;
     }
 
@@ -29,11 +31,11 @@ public class MarkBucketReadyToDeleteRunnerTests
     public async Task OnTickAsync_WhenBucketIdNotDefined_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        var runner = new MarkBucketReadyToDeleteRunner(f.Worker.Object); // no DefineBucketId
+        var runner = new MarkBucketReadyToDeleteRunner(f.Worker.Object); // no DefineBucket
 
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -45,7 +47,7 @@ public class MarkBucketReadyToDeleteRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -57,7 +59,7 @@ public class MarkBucketReadyToDeleteRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -71,7 +73,7 @@ public class MarkBucketReadyToDeleteRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().BeEmpty(); // not yet transitioned
     }
 
@@ -90,8 +92,8 @@ public class MarkBucketReadyToDeleteRunnerTests
         // Second tick immediately (idle period = 10 min, so not elapsed).
         var result2 = await runner.OnTickAsync(CancellationToken.None);
 
-        result1.Status.Should().Be(TicketResultStatus.Success);
-        result2.Status.Should().Be(TicketResultStatus.Success);
+        result1.Status.Should().Be(TickResultStatus.Success);
+        result2.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().BeEmpty();
     }
 
@@ -115,9 +117,9 @@ public class MarkBucketReadyToDeleteRunnerTests
 
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().ContainSingle(b => b.Id == TestBucketId);
-        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketStatus.ReadyToDelete);
+        f.Buckets.UpdatedBuckets[0].Status.Should().Be(BucketRecordStatus.ReadyToDelete);
     }
 
     [Fact]

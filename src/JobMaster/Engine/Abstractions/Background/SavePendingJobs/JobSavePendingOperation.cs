@@ -30,7 +30,7 @@ internal class JobSavePendingOperation
     protected readonly IMasterBucketsService masterBucketsService;
     protected readonly IWorkerClusterOperations workerClusterOperations;
     protected readonly IJobMasterLogger logger;
-    protected readonly IJobMasterBackgroundAgentWorker backgroundAgentWorker;
+    protected readonly IEngineAgentWorker backgroundAgentWorker;
     private readonly string bucketId;
 
     /// <summary>
@@ -52,7 +52,7 @@ internal class JobSavePendingOperation
     /// <param name="bucketId">
     /// The bucket this operation is associated with, used for engine look-ups and fallback bucket retrieval.
     /// </param>
-    public JobSavePendingOperation(IJobMasterBackgroundAgentWorker backgroundAgentWorker, string bucketId)
+    public JobSavePendingOperation(IEngineAgentWorker backgroundAgentWorker, string bucketId)
     {
         
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
@@ -112,7 +112,7 @@ internal class JobSavePendingOperation
     /// has room: it then starts from memory, with no processing message to write and pull. Otherwise the bucket
     /// <c>SelectBucketAsync</c> picks. Which engine or queue then runs it is the dispatch's choice.
     /// </summary>
-    public async Task<BucketModel?> AssignAsync(BucketModel? currentRunnerBucket, JobRecord job, DateTime cutOffDate)
+    public async Task<BucketRecord?> AssignAsync(BucketRecord? currentRunnerBucket, JobRecord job, DateTime cutOffDate)
     {
         if (job.GetSafeNextPlanExecutionAt() > cutOffDate)
         {
@@ -131,7 +131,7 @@ internal class JobSavePendingOperation
 
         var selectedBucket = await masterBucketsService.SelectBucketAsync(
             JobMasterConstants.BucketFastAllowDiscrepancy,
-            job.Priority.ToPublic(),
+            job.Priority,
             job.WorkerLane);
 
         if (selectedBucket is null)
@@ -149,7 +149,7 @@ internal class JobSavePendingOperation
     /// it into a bucket, dispatches it. Returns whether the job is on master now (inserted or already there); false
     /// means not saved, so the caller keeps its message.
     /// </summary>
-    public async Task<bool> SaveAndDispatchAsync(JobRecord job, BucketModel? targetBucket)
+    public async Task<bool> SaveAndDispatchAsync(JobRecord job, BucketRecord? targetBucket)
     {
         var result = await masterJobsService.BulkInsertIfNotExistsAsync(new List<JobRecord> { job });
         if (result[BulkInsertStatus.Unknown].Contains(job.Id))
@@ -163,7 +163,7 @@ internal class JobSavePendingOperation
             try
             {
                 await workerClusterOperations
-                    .BulkDispatchJobsToBucketAsync(backgroundAgentWorker, targetBucket, new List<JobRecord> { job });
+                    .BulkDispatchJobsToBucketAsync(targetBucket, new List<JobRecord> { job });
             }
             catch (Exception e)
             {
@@ -183,9 +183,9 @@ internal class JobSavePendingOperation
     /// runner counts the tick as failed.
     /// </summary>
     public async Task<bool> SaveAndAckAsync(
-        BucketModel currentRunnerBucket,
+        BucketRecord currentRunnerBucket,
         IList<(JobRecord Job, string AckKey)> leasedJobs,
-        IDictionary<Guid, BucketModel> bucketAssignments)
+        IDictionary<Guid, BucketRecord> bucketAssignments)
     {
         var allSaved = true;
         // The same job can arrive in more than one message: save it once, ack all of them.
@@ -216,9 +216,9 @@ internal class JobSavePendingOperation
 
     // Returns whether every job of the partition is on master (none Unknow).
     private async Task<bool> SaveAndAckPartitionAsync(
-        BucketModel currentRunnerBucket,
+        BucketRecord currentRunnerBucket,
         IList<JobRecord> jobs,
-        IDictionary<Guid, BucketModel> bucketAssignments,
+        IDictionary<Guid, BucketRecord> bucketAssignments,
         ILookup<Guid, string> ackKeysByJobId)
     {
         var bulkResult = await masterJobsService.BulkInsertIfNotExistsAsync(jobs);
@@ -230,7 +230,7 @@ internal class JobSavePendingOperation
             .Concat(bulkResult[BulkInsertStatus.AlreadyInserted])
             .SelectMany(id => ackKeysByJobId[id])
             .ToList();
-        await agentJobsDispatcherService.AckSavePendingJobsAsync(currentRunnerBucket.AgentConnectionId, bucketId, ackKeys);
+        await agentJobsDispatcherService.AckSavePendingJobsAsync(currentRunnerBucket.GetAgentConnectionId(), bucketId, ackKeys);
 
         // Only what this call inserted is dispatched: an AlreadyInserted job was saved, and dispatched, before.
         var insertedIds = new HashSet<Guid>(bulkResult[BulkInsertStatus.Inserted]);
@@ -241,13 +241,13 @@ internal class JobSavePendingOperation
         foreach (var bucketJobs in jobsByBucket)
         {
             var targetBucket = bucketAssignments[bucketJobs.First().Id];
-            var agentMaxBatchSize = OperationThrottlerSettingsFactory.GetAgentExecutionMaxBatchSize(targetBucket.AgentConnectionId.IdValue);
+            var agentMaxBatchSize = OperationThrottlerSettingsFactory.GetAgentExecutionMaxBatchSize(targetBucket.AgentConnectionId);
             foreach (var partition in bucketJobs.ToList().Partition(agentMaxBatchSize))
             {
                 try
                 {
                     // Short-circuits into the bucket's engine when it runs in this process, publishes otherwise.
-                    await workerClusterOperations.BulkDispatchJobsToBucketAsync(backgroundAgentWorker, targetBucket, partition.ToList());
+                    await workerClusterOperations.BulkDispatchJobsToBucketAsync(targetBucket, partition.ToList());
                 }
                 catch (Exception e)
                 {

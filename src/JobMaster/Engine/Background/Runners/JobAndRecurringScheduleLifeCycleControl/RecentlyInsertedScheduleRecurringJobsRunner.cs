@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Sdk.Services;
@@ -23,7 +24,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// the IDs are re-enqueued for the next tick.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class RecentlyInsertedScheduleRecurringJobsRunner : JobMasterRunner
+internal class RecentlyInsertedScheduleRecurringJobsRunner : EngineRunner, IRecentlyInsertedScheduleRecurringJobsRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IRecurringSchedulePlanner recurringSchedulePlanner;
@@ -34,7 +35,7 @@ internal class RecentlyInsertedScheduleRecurringJobsRunner : JobMasterRunner
     private const int MinPartitionLockId = 5 * ScanPlanner.LaneWidth + 1;
 
     public RecentlyInsertedScheduleRecurringJobsRunner(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+        IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         recurringSchedulePlanner = backgroundAgentWorker.GetClusterAwareService<IRecurringSchedulePlanner>();
@@ -97,5 +98,5 @@ internal class RecentlyInsertedScheduleRecurringJobsRunner : JobMasterRunner
         return OnTickResult.Success(this);
     }
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(1);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(1);
 }

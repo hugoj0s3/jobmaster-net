@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Reflection;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
@@ -40,8 +41,35 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Ioc.Setup;
 
-internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTarget
+internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTarget, IClusterExtensionBuilder
 {
+    // Applied in Finish, after the engine's and the providers' registrations.
+    private readonly List<Action<IClusterIocRegistration>> extensionRegistrations = new();
+
+    IClusterExtensionBuilder IClusterExtensionBuilder.AddClusterRunner<TRunner, TImplementation>()
+    {
+        extensionRegistrations.Add(r => r.AddClusterRunner<TRunner, TImplementation>());
+        return this;
+    }
+
+    IClusterExtensionBuilder IClusterExtensionBuilder.AddBucketRunner<TRunner, TImplementation>(string repoType)
+    {
+        extensionRegistrations.Add(r => r.AddBucketRunner<TRunner, TImplementation>(repoType));
+        return this;
+    }
+
+    IClusterExtensionBuilder IClusterExtensionBuilder.AddRunnersLoader<TImplementation>()
+    {
+        extensionRegistrations.Add(r => r.AddRunnersLoader<TImplementation>());
+        return this;
+    }
+
+    IClusterExtensionBuilder IClusterExtensionBuilder.ConfigureServices(Action<string, IServiceCollection> configure)
+    {
+        extensionRegistrations.Add(r => configure(r.ClusterId, r.ClusterServices));
+        return this;
+    }
+
     void IProviderConfigTarget.SetRepoType(string repoType) => ClusterRepoType(repoType);
     void IProviderConfigTarget.SetConnectionString(string connectionString) => ClusterConnString(connectionString);
     void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
@@ -71,6 +99,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
     /// schedules) is validated and saved to master by <see cref="JobMasterRuntime.StartAsync"/>.</item>
     /// <item>Registers the cluster's services into the IoC.</item>
     /// <item>Calls each repository provider's IoC registration, for the master and for every agent repository type.</item>
+    /// <item>Applies the extensions' registrations (<see cref="IClusterExtensionBuilder"/>), so they replace the engine's and the providers'.</item>
     /// </list>
     /// </summary>
     public void Finish()
@@ -222,13 +251,15 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         clusterServiceRegistration.AddJobMasterComponent<IRecurringSchedulePlanner, RecurringSchedulePlanner>();
         clusterServiceRegistration.AddJobMasterComponent<IJobMasterLogger, JobMasterLogger>();
         clusterServiceRegistration.ClusterServices.AddSingleton<IJobMasterLogWriter>(sp => sp.GetRequiredService<IJobMasterLogger>());
-        clusterServiceRegistration.AddJobMasterComponent<IBucketRunnersFactory, BucketRunnersFactory>();
         clusterServiceRegistration.AddJobMasterComponent<IWorkerClusterOperations, WorkerClusterOperations>();
         clusterServiceRegistration.AddJobMasterComponent<IMasterAgentConnectionService, MasterAgentConnectionService>();
         clusterServiceRegistration.AddJobMasterComponent<IHostStatsProvider, NullHostStatsProvider>();
         clusterServiceRegistration.AddJobMasterComponent<IMasterHostService, MasterHostService>();
 
-        JobMasterIocRegistrationAttribute.RegisterProviderExtensionsForMaster(clusterServiceRegistration, finalClusterRepoType, finalClusterId!);
+        // Before the providers, so their registrations replace the engine's.
+        EngineRunners.AddDefaults(clusterServiceRegistration);
+
+        StorageProviderRegistration.RegisterMaster(clusterServiceRegistration, finalClusterRepoType, finalClusterId!);
 
         var agentRepoTypes = new HashSet<string>(
             clusterDefinition.AgentConnections.SelectMany(a => a.GetProviderRepoTypes()),
@@ -240,7 +271,12 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
             if (string.IsNullOrEmpty(agentRepoType))
                 continue;
             
-            JobMasterIocRegistrationAttribute.RegisterProviderExtensionsForAgent(clusterServiceRegistration, agentRepoType, finalClusterId!);
+            StorageProviderRegistration.RegisterAgent(clusterServiceRegistration, agentRepoType, finalClusterId!);
+        }
+
+        foreach (var extensionRegistration in extensionRegistrations)
+        {
+            extensionRegistration(clusterServiceRegistration);
         }
         
         // Register runtime setup. get all impl and register for IJobMasterRuntimeSetup

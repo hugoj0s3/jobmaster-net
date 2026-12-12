@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
@@ -10,14 +11,16 @@ namespace JobMaster.Engine.Background.Runners;
 /// registration alive in the master store so other runners can detect it as active.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class KeepAliveWorkerRunner : JobMasterRunner
+internal class KeepAliveWorkerRunner : EngineRunner, IKeepAliveWorkerRunner
 {
     private IMasterHeartbeatService masterHeartbeatService;
     private readonly TimeSpan interval = TimeSpan.FromSeconds(5);
     
-    public override TimeSpan SucceedInterval => interval;
+    protected override TimeSpan DefaultSucceedInterval => interval;
+
+    public override bool IsKeepAlive => true;
     
-    public KeepAliveWorkerRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: false)
+    public KeepAliveWorkerRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();
     }

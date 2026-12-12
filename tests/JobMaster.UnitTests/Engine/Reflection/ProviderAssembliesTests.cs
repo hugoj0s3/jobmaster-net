@@ -1,4 +1,5 @@
 using JobMaster.Sdk;
+using JobMaster.Sdk.Reflection;
 using System.Reflection;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Ioc;
@@ -28,16 +29,11 @@ public class ProviderAssembliesTests
     {
         var assembly = Assembly.Load(new AssemblyName(assemblyName));
 
-        var types = assembly.GetTypes();
-        var storageProviderTypes = types
+        var registeredRepoTypes = assembly.GetTypes()
             .Where(t => !t.IsAbstract && typeof(IJobMasterStorageProvider).IsAssignableFrom(t))
             .Select(t => ((IJobMasterStorageProvider)Activator.CreateInstance(t)!).RepoType);
-        var registeredRepositoryTypes = types
-            .Where(t => t.GetCachedAttribute<JobMasterIocRegistrationAttribute>() != null)
-            .Select(t => t.GetProperty("RepositoryType", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as string)
-            .Concat(storageProviderTypes);
 
-        registeredRepositoryTypes.Should().Contain(repositoryType);
+        registeredRepoTypes.Should().Contain(repositoryType);
     }
 
     [Fact]
@@ -49,9 +45,9 @@ public class ProviderAssembliesTests
     }
 
     [Fact]
-    public void RegisterProviderExtensions_WhenNoProviderMatches_Throws()
+    public void RegisterMaster_WhenNoProviderMatches_Throws()
     {
-        var act = () => JobMasterIocRegistrationAttribute.RegisterProviderExtensionsForMaster(
+        var act = () => StorageProviderRegistration.RegisterMaster(
             Mock.Of<IClusterIocRegistration>(), "NotAProvider", "c1");
 
         act.Should().Throw<InvalidOperationException>()
@@ -81,12 +77,38 @@ public class ProviderAssembliesTests
     }
 
     [Fact]
-    public void RegisterProviderExtensions_WhenProviderHasNoMasterRegistration_Throws()
+    public void RegisterMaster_WhenTheProviderIsAgentOnly_Throws()
     {
-        var act = () => JobMasterIocRegistrationAttribute.RegisterProviderExtensionsForMaster(
+        var act = () => StorageProviderRegistration.RegisterMaster(
             Mock.Of<IClusterIocRegistration>(), "NatsJetStream", "c1");
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("The 'NatsJetStream' provider can't be used as master (cluster 'c1').");
+            .WithMessage("The 'NatsJetStream' provider can't be used as master storage (cluster 'c1').");
+    }
+
+    [Fact]
+    public void RegisterAgent_WhenNoProviderMatches_Throws()
+    {
+        var act = () => StorageProviderRegistration.RegisterAgent(
+            Mock.Of<IClusterIocRegistration>(), "NotAProvider", "c1");
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage("No JobMaster provider found*'NotAProvider'*'c1'*");
+    }
+
+    [Theory]
+    [InlineData(typeof(IMasterStorageProvider), "Postgres", true)]
+    [InlineData(typeof(IAgentStorageProvider), "Postgres", true)]
+    [InlineData(typeof(IMasterStorageProvider), "NatsJetStream", false)]
+    [InlineData(typeof(IAgentStorageProvider), "NatsJetStream", true)]
+    public void Providers_ImplementTheRolesTheySupport(Type role, string repoType, bool supported)
+    {
+        ProviderAssemblies.EnsureLoaded(repoType);
+
+        var provider = typeof(IJobMasterStorageProvider).GetCachedConcreteTypesOf()
+            .Select(t => (IJobMasterStorageProvider)Activator.CreateInstance(t)!)
+            .Single(p => p.RepoType == repoType);
+
+        role.IsInstanceOfType(provider).Should().Be(supported);
     }
 }

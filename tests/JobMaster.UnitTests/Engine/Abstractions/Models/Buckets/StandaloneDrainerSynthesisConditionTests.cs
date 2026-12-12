@@ -1,3 +1,5 @@
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -9,7 +11,7 @@ namespace JobMaster.UnitTests.Engine.Abstractions.Models.Buckets;
 /// <summary>
 /// Replicates JobMasterRuntime.StartAsync's exact StandaloneDrainer-synthesis condition
 /// (existingBuckets.Any(x => x.IsStandaloneBucket(clusterId)) &amp;&amp; workerDefinitions.Any(), then
-/// grouping by WorkerLane) against real BucketModel shapes captured from a live
+/// grouping by WorkerLane) against real BucketRecord shapes captured from a live
 /// StandaloneToDistributedTest run, to isolate whether the decision logic itself is sound
 /// independent of the DB/runtime machinery around it.
 /// </summary>
@@ -17,21 +19,21 @@ public class StandaloneDrainerSynthesisConditionTests
 {
     private const string ClusterId = "standalone-to-dist";
 
-    private static BucketModel StandaloneBucket(JobPriority priority) => new(ClusterId)
-    {
+    private static BucketRecord StandaloneBucket(JobPriority priority) => new()
+    { ClusterId = ClusterId,
         Id = $"{ClusterId}.w1-2e9e125:{priority}:bucket-0",
         Name = $"w1-2e9e125:{priority}:bucket-0",
-        AgentConnectionId = new AgentConnectionId($"{ClusterId}:{JobMasterConstants.StandaloneAgentConnName}"),
+        AgentConnectionId = new AgentConnectionId($"{ClusterId}:{JobMasterConstants.StandaloneAgentConnName}").IdValue,
         AgentWorkerId = "w1-2e9e125",
-        Priority = priority,
-        Status = BucketStatus.Lost,
+        Priority = priority.ToRecord(),
+        Status = BucketRecordStatus.Lost,
         WorkerLane = null,
     };
 
     [Fact]
     public void SynthesisCondition_EvaluatesTrue_ForFiveLostStandaloneBucketsAcrossAllPriorities()
     {
-        var existingBuckets = new List<BucketModel>
+        var existingBuckets = new List<BucketRecord>
         {
             StandaloneBucket(JobPriority.VeryLow),
             StandaloneBucket(JobPriority.Low),
@@ -54,7 +56,7 @@ public class StandaloneDrainerSynthesisConditionTests
     [Fact]
     public void SynthesisCondition_EvaluatesFalse_WhenNoWorkerDefinitions()
     {
-        var existingBuckets = new List<BucketModel> { StandaloneBucket(JobPriority.Medium) };
+        var existingBuckets = new List<BucketRecord> { StandaloneBucket(JobPriority.Medium) };
         var workerDefinitionsExist = false;
 
         var shouldSynthesize = existingBuckets.Any(x => x.IsStandaloneBucket(ClusterId)) && workerDefinitionsExist;
@@ -64,11 +66,11 @@ public class StandaloneDrainerSynthesisConditionTests
     [Fact]
     public void SynthesisCondition_EvaluatesFalse_WhenNoStandaloneBucketsExist()
     {
-        var existingBuckets = new List<BucketModel>
+        var existingBuckets = new List<BucketRecord>
         {
-            new(ClusterId)
-            {
-                AgentConnectionId = new AgentConnectionId(ClusterId, "pg-agent-dist"),
+            new()
+            { ClusterId = ClusterId,
+                AgentConnectionId = new AgentConnectionId(ClusterId, "pg-agent-dist").IdValue,
                 WorkerLane = null,
             },
         };

@@ -60,7 +60,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
     }
     
-    public async Task<BucketModel?> ScheduleAsync(JobRecord rawModel)
+    public async Task<BucketRecord?> ScheduleAsync(JobRecord rawModel)
     {
         var config = masterClusterConfigurationService.Get();
         if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
@@ -80,7 +80,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         }
 
         rawModel.AssignSavePendingJobToBucket(bucket);
-        await agentJobsDispatcherService.PushSavePendingJobAsync(rawModel, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        await agentJobsDispatcherService.PushSavePendingJobAsync(rawModel, SchedulingThrottlerFor(bucket.GetAgentConnectionId()));
         return bucket;
     }
 
@@ -132,7 +132,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         }
     }
 
-    public BucketModel? Schedule(RecurringScheduleRecord rawModel)
+    public BucketRecord? Schedule(RecurringScheduleRecord rawModel)
     {
         var config = masterClusterConfigurationService.Get();
         if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
@@ -152,11 +152,11 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         }
 
         rawModel.AssignPendingRecurringScheduleToBucket(bucket);
-        agentJobsDispatcherService.PushSavePendingRecur(rawModel, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        agentJobsDispatcherService.PushSavePendingRecur(rawModel, SchedulingThrottlerFor(bucket.GetAgentConnectionId()));
         return bucket;
     }
 
-    public BucketModel? Schedule(JobRecord job)
+    public BucketRecord? Schedule(JobRecord job)
     {
         var config = masterClusterConfigurationService.Get();
         if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
@@ -176,11 +176,11 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         }
 
         job.AssignSavePendingJobToBucket(bucket);
-        agentJobsDispatcherService.PushSavePendingJob(job, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        agentJobsDispatcherService.PushSavePendingJob(job, SchedulingThrottlerFor(bucket.GetAgentConnectionId()));
         return bucket;
     }
 
-    public async Task<BucketModel?> ScheduleAsync(RecurringScheduleRecord rawModel)
+    public async Task<BucketRecord?> ScheduleAsync(RecurringScheduleRecord rawModel)
     {
         var config = masterClusterConfigurationService.Get();
         if (config?.ClusterMode == ClusterConfigurationRecordMode.Archived)
@@ -199,7 +199,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         }
 
         rawModel.AssignPendingRecurringScheduleToBucket(bucket);
-        await agentJobsDispatcherService.PushSavePendingRecurAsync(rawModel, SchedulingThrottlerFor(bucket.AgentConnectionId));
+        await agentJobsDispatcherService.PushSavePendingRecurAsync(rawModel, SchedulingThrottlerFor(bucket.GetAgentConnectionId()));
         return bucket;
     }
 
@@ -456,23 +456,23 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         }
     }
     
-    private BucketModel? GetBucketAvailableForJob(JobRecord job)
+    private BucketRecord? GetBucketAvailableForJob(JobRecord job)
     {
-        return masterBucketsService.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, job.Priority.ToPublic(), job.WorkerLane);
+        return masterBucketsService.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, job.Priority, job.WorkerLane);
     }
 
-    private  BucketModel? GetBucketAvailableForJob(RecurringScheduleRecord recurringSchedule)
+    private  BucketRecord? GetBucketAvailableForJob(RecurringScheduleRecord recurringSchedule)
     {
-        return masterBucketsService.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, recurringSchedule.Priority?.ToPublic() ?? JobPriority.Medium);
+        return masterBucketsService.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, recurringSchedule.Priority ?? JobRecordPriority.Medium);
     }
     
-    private async Task< BucketModel?> GetBucketAvailableForJobAsync(JobRecord job)
+    private async Task< BucketRecord?> GetBucketAvailableForJobAsync(JobRecord job)
     {
-        return await masterBucketsService.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, job.Priority.ToPublic(), job.WorkerLane);
+        return await masterBucketsService.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, job.Priority, job.WorkerLane);
     }
 
-    private async Task< BucketModel?> GetBucketAvailableForJobAsync(RecurringScheduleRecord recurringSchedule)
+    private async Task< BucketRecord?> GetBucketAvailableForJobAsync(RecurringScheduleRecord recurringSchedule)
     {
-        return await masterBucketsService.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, recurringSchedule.Priority?.ToPublic(), recurringSchedule.WorkerLane);
+        return await masterBucketsService.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, recurringSchedule.Priority, recurringSchedule.WorkerLane);
     }
 }

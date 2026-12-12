@@ -1,5 +1,8 @@
+using JobMaster.Sdk.Services;
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using System.Reflection;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
@@ -47,7 +50,7 @@ public class AssignJobsToBucketsRunnerTests
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -59,7 +62,7 @@ public class AssignJobsToBucketsRunnerTests
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -71,7 +74,7 @@ public class AssignJobsToBucketsRunnerTests
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -86,7 +89,7 @@ public class AssignJobsToBucketsRunnerTests
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
     }
 
     [Fact]
@@ -99,7 +102,7 @@ public class AssignJobsToBucketsRunnerTests
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -117,7 +120,7 @@ public class AssignJobsToBucketsRunnerTests
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         // The job should have been bulk-updated (i.e. assigned to a bucket).
         f.JobsService.Jobs.Should().Contain(j => j.Id == job.Id && j.BucketId == "target-bucket");
     }
@@ -134,7 +137,7 @@ public class AssignJobsToBucketsRunnerTests
         var engine = new Mock<IJobsExecutionEngine>(MockBehavior.Loose);
         engine.Setup(x => x.PulseAsync()).Returns(Task.CompletedTask);
         engine.Setup(x => x.CountOnBoardingAvailability()).Returns(0);
-        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobPriority>(), It.IsAny<string>())).Returns(engine.Object);
+        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobRecordPriority>(), It.IsAny<string>())).Returns(engine.Object);
 
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var job = OnMasterJob();
@@ -154,14 +157,14 @@ public class AssignJobsToBucketsRunnerTests
             // Assigns the fallback bucket in-memory and returns it -- it no longer persists or
             // dispatches the job itself; that now flows through the runner's normal bulk-update
             // and dispatch steps, same as any other bucket assignment.
-            var resultTask = (Task<BucketModel?>)handleFallbackMethod.Invoke(runner, new object[] { job, new List<Guid>() })!;
+            var resultTask = (Task<BucketRecord?>)handleFallbackMethod.Invoke(runner, new object[] { job, new List<Guid>() })!;
             var returnedBucket = await resultTask;
 
-            var fallbackBucket = f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketType.Fallback)
+            var fallbackBucket = f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketRecordType.Fallback)
                 .Subject;
-            fallbackBucket.AgentConnectionId.Name.Should().Be(JobMasterConstants.MasterFallbackAgentConnName);
-            fallbackBucket.AgentConnectionId.ClusterId.Should().Be(f.ClusterId);
-            fallbackBucket.Priority.Should().Be(JobPriority.Critical);
+            fallbackBucket.GetAgentConnectionId().Name.Should().Be(JobMasterConstants.MasterFallbackAgentConnName);
+            fallbackBucket.GetAgentConnectionId().ClusterId.Should().Be(f.ClusterId);
+            fallbackBucket.Priority.Should().Be(JobRecordPriority.Critical);
 
             returnedBucket.Should().NotBeNull();
             returnedBucket!.Id.Should().Be(fallbackBucket.Id);
@@ -175,7 +178,7 @@ public class AssignJobsToBucketsRunnerTests
                 .GetField("fallBackRunner", BindingFlags.NonPublic | BindingFlags.Instance)!;
             if (fallBackRunnerField.GetValue(runner) is IJobMasterRunner fallBackRunner)
             {
-                await fallBackRunner.StopAsync();
+                await f.Worker.Object.StopRunnerAsync(fallBackRunner);
             }
         }
     }
@@ -190,7 +193,7 @@ public class AssignJobsToBucketsRunnerTests
         var engine = new Mock<IJobsExecutionEngine>(MockBehavior.Loose);
         engine.Setup(x => x.PulseAsync()).Returns(Task.CompletedTask);
         engine.Setup(x => x.CountOnBoardingAvailability()).Returns(0);
-        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobPriority>(), It.IsAny<string>())).Returns(engine.Object);
+        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobRecordPriority>(), It.IsAny<string>())).Returns(engine.Object);
 
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var job = OnMasterJob();
@@ -207,8 +210,8 @@ public class AssignJobsToBucketsRunnerTests
         {
             await (Task)handleFallbackMethod.Invoke(runner, new object[] { job, new List<Guid>() })!;
 
-            f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketType.Fallback)
-                .Subject.Priority.Should().Be(JobPriority.High);
+            f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketRecordType.Fallback)
+                .Subject.Priority.Should().Be(JobRecordPriority.High);
         }
         finally
         {
@@ -216,7 +219,7 @@ public class AssignJobsToBucketsRunnerTests
                 .GetField("fallBackRunner", BindingFlags.NonPublic | BindingFlags.Instance)!;
             if (fallBackRunnerField.GetValue(runner) is IJobMasterRunner fallBackRunner)
             {
-                await fallBackRunner.StopAsync();
+                await f.Worker.Object.StopRunnerAsync(fallBackRunner);
             }
         }
     }
@@ -235,7 +238,7 @@ public class AssignJobsToBucketsRunnerTests
         var engine = new Mock<IJobsExecutionEngine>(MockBehavior.Loose);
         engine.Setup(x => x.PulseAsync()).Returns(Task.CompletedTask);
         engine.Setup(x => x.CountOnBoardingAvailability()).Returns(0);
-        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobPriority>(), It.IsAny<string>())).Returns(engine.Object);
+        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobRecordPriority>(), It.IsAny<string>())).Returns(engine.Object);
 
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
         var job = OnMasterJob();
@@ -252,8 +255,8 @@ public class AssignJobsToBucketsRunnerTests
         {
             await (Task)handleFallbackMethod.Invoke(runner, new object[] { job, new List<Guid>() })!;
 
-            f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketType.Fallback)
-                .Subject.Priority.Should().Be(JobPriority.Medium);
+            f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketRecordType.Fallback)
+                .Subject.Priority.Should().Be(JobRecordPriority.Medium);
         }
         finally
         {
@@ -261,7 +264,7 @@ public class AssignJobsToBucketsRunnerTests
                 .GetField("fallBackRunner", BindingFlags.NonPublic | BindingFlags.Instance)!;
             if (fallBackRunnerField.GetValue(runner) is IJobMasterRunner fallBackRunner)
             {
-                await fallBackRunner.StopAsync();
+                await f.Worker.Object.StopRunnerAsync(fallBackRunner);
             }
         }
     }
@@ -275,7 +278,7 @@ public class AssignJobsToBucketsRunnerTests
         var engine = new Mock<IJobsExecutionEngine>(MockBehavior.Loose);
         engine.Setup(x => x.PulseAsync()).Returns(Task.CompletedTask);
         engine.Setup(x => x.CountOnBoardingAvailability()).Returns(0);
-        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobPriority>(), It.IsAny<string>())).Returns(engine.Object);
+        f.Worker.Setup(x => x.GetOrCreateEngine(It.IsAny<StopControl>(), It.IsAny<JobRecordPriority>(), It.IsAny<string>())).Returns(engine.Object);
 
         var job = OnMasterJob();
         f.JobsService.Jobs.Add(job);
@@ -294,9 +297,9 @@ public class AssignJobsToBucketsRunnerTests
         {
             var result = await runner.OnTickAsync(CancellationToken.None);
 
-            result.Status.Should().Be(TicketResultStatus.Success);
+            result.Status.Should().Be(TickResultStatus.Success);
 
-            var fallbackBucket = f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketType.Fallback)
+            var fallbackBucket = f.Buckets.Buckets.Should().ContainSingle(b => b.BucketType == BucketRecordType.Fallback)
                 .Subject;
 
             // Went through the normal bulk-update step, same as any other bucket assignment.
@@ -306,9 +309,7 @@ public class AssignJobsToBucketsRunnerTests
 
             // Went through the normal bulk dispatch step -- no separate single-job dispatch call.
             f.WorkerClusterOps.Verify(
-                x => x.BulkDispatchJobsToBucketAsync(
-                    f.Worker.Object,
-                    It.Is<BucketModel>(b => b.Id == fallbackBucket.Id),
+                x => x.BulkDispatchJobsToBucketAsync(It.Is<BucketRecord>(b => b.Id == fallbackBucket.Id),
                     It.Is<IList<JobRecord>>(jobs => jobs.Any(j => j.Id == job.Id))),
                 Times.Once);
         }
@@ -318,7 +319,7 @@ public class AssignJobsToBucketsRunnerTests
                 .GetField("fallBackRunner", BindingFlags.NonPublic | BindingFlags.Instance)!;
             if (fallBackRunnerField.GetValue(runner) is IJobMasterRunner fallBackRunner)
             {
-                await fallBackRunner.StopAsync();
+                await f.Worker.Object.StopRunnerAsync(fallBackRunner);
             }
         }
     }
@@ -333,11 +334,12 @@ public class AssignJobsToBucketsRunnerTests
         var fallbackConnectionId = new AgentConnectionId(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName);
         var fallbackBucketField = typeof(AssignJobsToBucketsRunner)
             .GetField("fallbackBucket", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        fallbackBucketField.SetValue(runner, new BucketModel(f.ClusterId)
+        fallbackBucketField.SetValue(runner, new BucketRecord
         {
+            ClusterId = f.ClusterId,
             Id = "fallback-bucket",
-            AgentConnectionId = fallbackConnectionId,
-            BucketType = BucketType.Fallback
+            AgentConnectionId = fallbackConnectionId.IdValue,
+            BucketType = BucketRecordType.Fallback
         });
 
         await runner.OnTickAsync(CancellationToken.None);

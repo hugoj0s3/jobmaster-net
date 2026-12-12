@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -41,7 +42,7 @@ public class CleanupDeadWorkerRunnerTests
         var runner = new CleanupDeadWorkerRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentWorkers.Workers.Should().HaveCount(2);
     }
 
@@ -57,7 +58,7 @@ public class CleanupDeadWorkerRunnerTests
         var runner = new CleanupDeadWorkerRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentWorkers.Workers.Should().ContainSingle(w => w.Id == f.WorkerId);
     }
 
@@ -89,7 +90,7 @@ public class CleanupDeadWorkerRunnerTests
         var runner = new CleanupDeadWorkerRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.AgentWorkers.Workers.Should().NotContain(w => w.Id == "dead-old");
         f.AgentWorkers.Workers.Should().ContainSingle(w => w.Id == "alive-1");
     }

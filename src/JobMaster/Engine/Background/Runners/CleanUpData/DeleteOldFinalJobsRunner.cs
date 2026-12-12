@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -24,7 +25,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// when a full batch was deleted, allowing the runner to drain large backlogs quickly before
 /// returning to its normal <see cref="SucceedInterval"/>.
 /// </summary>
-internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner
+internal sealed class DeleteOldFinalJobsRunner : EngineRunner, IDeleteOldFinalJobsRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterJobsRepository jobsRepo;
@@ -33,8 +34,8 @@ internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner
     private readonly JobMasterLockKeys lockKeys;
     private readonly ConsecutiveBurstLimiter burstLimiter;
 
-    public DeleteOldFinalJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public DeleteOldFinalJobsRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
         jobsRepo = backgroundAgentWorker.GetClusterAwareRepository<IMasterJobsRepository>();
@@ -161,5 +162,5 @@ internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner
         return confirmedIds.Count;
     }
 
-    public override TimeSpan SucceedInterval => RunnerDelayUtil.CalcCleanUpDelay(clusterConfigService.Get()?.DataRetentionTtl);
+    protected override TimeSpan DefaultSucceedInterval => RunnerDelayUtil.CalcCleanUpDelay(clusterConfigService.Get()?.DataRetentionTtl);
 }

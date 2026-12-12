@@ -18,37 +18,30 @@ public class NatsConnectionOptionsTests
         _ = typeof(NatsJetStreamConnectionOptionsBinder);
     }
 
-    // ── fake agent selector ──────────────────────────────────────────────────
+    // ── fake config target ───────────────────────────────────────────────────
 
-    private sealed class FakeAgentSelector : IAgentConnectionConfigSelector
+    // What the engine hands a provider's binder: here it only records the values set.
+    private sealed class FakeConfigTarget : IProviderConfigTarget
     {
         public readonly List<(JobMasterNamespaceUniqueKey Ns, string Key, object Value)> Captured = [];
 
-        IAgentConnectionConfigSelector IAgentConnectionConfigSelector.AgentConnName(string _) => this;
-        IAgentConnectionConfigSelector IAgentConnectionConfigSelector.ProtectConnectionChanges(bool _) => this;
-        IHybridAgentConnectionConfigSelector IAgentConnectionConfigSelector.UseHybrid() => throw new NotSupportedException();
+        public void SetRepoType(string repoType) { }
+        public void SetConnectionString(string connectionString) { }
 
-        IAgentConnectionProviderSelector IAgentConnectionProviderSelector.AgentAdditionalConnConfig(JobMasterConfigDictionary _) => this;
-        IAgentConnectionProviderSelector IAgentConnectionProviderSelector.AgentRepoType(string _) => this;
-        IAgentConnectionProviderSelector IAgentConnectionProviderSelector.AgentConnString(string _) => this;
-        IAgentConnectionProviderSelector IAgentConnectionProviderSelector.AppendAdditionalConnConfigValue(
-            JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
-        {
-            Captured.Add((namespaceKey, key, value));
-            return this;
-        }
+        public void SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
+            => Captured.Add((namespaceKey, key, value));
     }
 
     private static NatsJetStreamConnectionOptionsBinder Binder() => new();
-    private static FakeAgentSelector Selector() => new();
+    private static FakeConfigTarget Selector() => new();
 
-    private static NatsAuthOpts CapturedAuth(FakeAgentSelector sel)
+    private static NatsAuthOpts CapturedAuth(FakeConfigTarget sel)
         => sel.Captured
               .Where(c => c.Key == NatsJetStreamConfigKey.NatsAuthOptsKey)
               .Select(c => (NatsAuthOpts)c.Value)
               .Single();
 
-    private static NatsTlsOpts CapturedTls(FakeAgentSelector sel)
+    private static NatsTlsOpts CapturedTls(FakeConfigTarget sel)
         => sel.Captured
               .Where(c => c.Key == NatsJetStreamConfigKey.NatsTlsOptsKey)
               .Select(c => (NatsTlsOpts)c.Value)
@@ -60,7 +53,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_UsernamePassword_SetsAuthOpts()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object>
+        Binder().SetAgentOptions(sel, new Dictionary<string, object>
         {
             ["username"] = "alice",
             ["password"] = "secret"
@@ -75,7 +68,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_Token_SetsAuthOpts()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object> { ["token"] = "tok123" });
+        Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["token"] = "tok123" });
 
         CapturedAuth(sel).Token.Should().Be("tok123");
     }
@@ -84,7 +77,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_CredentialsFile_SetsCredsFile()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object> { ["credentialsFile"] = "/etc/nats/my.creds" });
+        Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["credentialsFile"] = "/etc/nats/my.creds" });
 
         CapturedAuth(sel).CredsFile.Should().Be("/etc/nats/my.creds");
     }
@@ -93,7 +86,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_NKeyAndJwt_SetsAuthOpts()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object>
+        Binder().SetAgentOptions(sel, new Dictionary<string, object>
         {
             ["nkey"] = "SUANQ...",
             ["jwt"]  = "eyJ..."
@@ -108,7 +101,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_NoAuthKeys_DoesNotWriteAuthOpts()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object> { ["tlsCaFile"] = "/etc/ca.pem" });
+        Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["tlsCaFile"] = "/etc/ca.pem" });
 
         sel.Captured.Should().NotContain(c => c.Key == NatsJetStreamConfigKey.NatsAuthOptsKey);
     }
@@ -119,7 +112,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_TlsCertBundleFile_SetsTlsOpts()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object>
+        Binder().SetAgentOptions(sel, new Dictionary<string, object>
         {
             ["tlsCertBundleFile"]         = "/etc/nats/bundle.pfx",
             ["tlsCertBundleFilePassword"] = "pfxpass"
@@ -134,7 +127,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_TlsCaFile_SetsTlsOpts()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object> { ["tlsCaFile"] = "/etc/ca.pem" });
+        Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["tlsCaFile"] = "/etc/ca.pem" });
 
         CapturedTls(sel).CaFile.Should().Be("/etc/ca.pem");
     }
@@ -143,7 +136,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_InsecureSkipVerify_True_SetsFlag()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object>
+        Binder().SetAgentOptions(sel, new Dictionary<string, object>
         {
             ["tlsCaFile"]             = "/etc/ca.pem",
             ["tlsInsecureSkipVerify"] = "true"
@@ -156,7 +149,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_InsecureSkipVerify_False_ClearFlag()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object>
+        Binder().SetAgentOptions(sel, new Dictionary<string, object>
         {
             ["tlsCaFile"]             = "/etc/ca.pem",
             ["tlsInsecureSkipVerify"] = "false"
@@ -174,7 +167,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_TlsMode_ParsesCaseInsensitive(string input, TlsMode expected)
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object> { ["tlsMode"] = input });
+        Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["tlsMode"] = input });
 
         CapturedTls(sel).Mode.Should().Be(expected);
     }
@@ -183,7 +176,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_InvalidTlsMode_ThrowsArgumentException()
     {
         var sel = Selector();
-        var act = () => Binder().SetOptions(sel, new Dictionary<string, object> { ["tlsMode"] = "SuperSecure" });
+        var act = () => Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["tlsMode"] = "SuperSecure" });
 
         act.Should().Throw<ArgumentException>().WithMessage("*SuperSecure*");
     }
@@ -192,7 +185,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_NoTlsKeys_DoesNotWriteTlsOpts()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object> { ["username"] = "u" });
+        Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["username"] = "u" });
 
         sel.Captured.Should().NotContain(c => c.Key == NatsJetStreamConfigKey.NatsTlsOptsKey);
     }
@@ -203,7 +196,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_StreamMaxAgeAndNumReplicas_AreStored()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object>
+        Binder().SetAgentOptions(sel, new Dictionary<string, object>
         {
             ["streamMaxAge"]      = "7.00:00:00",
             ["streamNumReplicas"] = "3"
@@ -219,7 +212,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_InvalidStreamOption_ThrowsArgumentException(string key, string value)
     {
         var sel = Selector();
-        var act = () => Binder().SetOptions(sel, new Dictionary<string, object> { [key] = value });
+        var act = () => Binder().SetAgentOptions(sel, new Dictionary<string, object> { [key] = value });
 
         act.Should().Throw<ArgumentException>().WithMessage($"*{key}*");
     }
@@ -230,7 +223,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_UnknownKey_ThrowsArgumentException()
     {
         var sel = Selector();
-        var act = () => Binder().SetOptions(sel, new Dictionary<string, object> { ["unknownProp"] = "x" });
+        var act = () => Binder().SetAgentOptions(sel, new Dictionary<string, object> { ["unknownProp"] = "x" });
 
         act.Should().Throw<ArgumentException>().WithMessage("*unknownProp*");
     }
@@ -244,7 +237,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_KeysCaseInsensitive_DoesNotThrow(string key, string value)
     {
         var sel = Selector();
-        var act = () => Binder().SetOptions(
+        var act = () => Binder().SetAgentOptions(
             sel,
             new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase) { [key] = value });
 
@@ -255,7 +248,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_CaseSensitiveDictionary_StillMatchesKeysIgnoringCase()
     {
         var sel = Selector();
-        Binder().SetOptions(sel, new Dictionary<string, object>
+        Binder().SetAgentOptions(sel, new Dictionary<string, object>
         {
             ["USERNAME"]          = "alice",
             ["StreamNumReplicas"] = "3"
@@ -271,7 +264,7 @@ public class NatsConnectionOptionsTests
     public void SetOptions_ClusterSelector_ThrowsInvalidOperationException()
     {
         var cluster = new ClusterConfigBuilder(null, new ServiceCollection());
-        var act = () => Binder().SetOptions(cluster, new Dictionary<string, object> { ["username"] = "u" });
+        var act = () => Binder().SetClusterOptions(cluster, new Dictionary<string, object> { ["username"] = "u" });
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*cluster master*");
     }

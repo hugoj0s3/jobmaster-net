@@ -1,8 +1,8 @@
+using JobMaster.Sdk.Runners;
 using System.Linq;
 using System;
 using System.Threading.Tasks;
 using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Background;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 

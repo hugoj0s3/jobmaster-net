@@ -19,6 +19,7 @@ using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Utils;
+using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
 using JobMaster.Sdk;
@@ -84,9 +85,9 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         if (bucket is null)
             return;
 
-        var bucketModel = bucket.ToObject<BucketModel>();
+        var bucketModel = BucketMapper.ToRecord(bucket.ToObject<BucketModel>());
 
-        if (bucketModel.Status != BucketStatus.ReadyToDelete)
+        if (bucketModel.Status != BucketRecordStatus.ReadyToDelete)
         {
             logger.Error("Bucket is not ready to delete", JobMasterLogCategory.Bucket, bucketId);
             return;
@@ -102,15 +103,16 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(bucketId));
 
         await masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.Bucket, bucketId);
-        await this.masterAgentsDispatcherService.DestroyBucketAsync(bucketModel.AgentConnectionId, bucketId);
+        await this.masterAgentsDispatcherService.DestroyBucketAsync(bucketModel.GetAgentConnectionId(), bucketId);
     }
 
-    public async Task<BucketModel> CreateAsync(
-        AgentConnectionId agentConnectionId,
+    public async Task<BucketRecord> CreateAsync(
+        string agentConnectionIdValue,
         string workerId,
-        JobPriority priority,
-        BucketType type = BucketType.Standard)
+        JobRecordPriority priority,
+        BucketRecordType type = BucketRecordType.Standard)
     {
+        var agentConnectionId = new AgentConnectionId(agentConnectionIdValue);
         var worker = await this.masterAgentWorkersService.GetWorkerAsync(workerId);
         var agentConfiguration = clusterConnectionConfig.GetAgentConnectionConfig(agentConnectionId.IdValue);
 
@@ -120,11 +122,11 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             agentConnectionId,
             worker!.GetHostId(),
             workerId,
-            priority,
+            priority.ToPublic(),
             worker!.Name,
             worker?.WorkerLane,
             agentConfiguration.RepoType,
-            type);
+            type.ToPublic());
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(bucketModel.Id));
@@ -133,13 +135,14 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         await masterGenericRecordRepository.InsertAsync(genericRecord);
         await this.masterAgentsDispatcherService.CreateBucketAsync(agentConnectionId, bucketModel.Id);
 
-        return bucketModel;
+        return BucketMapper.ToRecord(bucketModel);
     }
 
-    public void Update(BucketModel model)
+    public void Update(BucketRecord bucket)
     {
-        var bucket = this.masterGenericRecordRepository.Get(MasterGenericRecordGroupIds.Bucket, model.Id);
-        if (bucket is null)
+        var model = BucketMapper.ToModel(bucket);
+        var existing = this.masterGenericRecordRepository.Get(MasterGenericRecordGroupIds.Bucket, model.Id);
+        if (existing is null)
             return;
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
@@ -153,8 +156,9 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         masterGenericRecordRepository.Upsert(genericRecord);
     }
 
-    public async Task UpdateAsync(BucketModel model)
+    public async Task UpdateAsync(BucketRecord bucket)
     {
+        var model = BucketMapper.ToModel(bucket);
         var bucketGenericRecord =
             await this.masterGenericRecordRepository.GetAsync(MasterGenericRecordGroupIds.Bucket, model.Id);
         if (bucketGenericRecord is null)
@@ -171,34 +175,34 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         await masterGenericRecordRepository.UpsertAsync(genericRecord);
     }
 
-    public BucketModel? SelectBucket(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
+    public BucketRecord? SelectBucket(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
     {
         return SelectBucketForJob(allowedDiscrepancy, jobPriority, workerLane);
     }
 
-    public Task<BucketModel?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
+    public Task<BucketRecord?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
     {
         return Task.FromResult(SelectBucketForJob(allowedDiscrepancy, jobPriority, workerLane));
     }
 
-    public BucketModel? Get(string id, TimeSpan? allowedDiscrepancy)
+    public BucketRecord? Get(string id, TimeSpan? allowedDiscrepancy)
     {
         return retryDeadlockPolicy.Exec(() => sentinelCachedReader.GetOrFetch(
             cacheKey: cacheKeys.Bucket(id),
             sentinelKey: sentinelKeys.Bucket(id),
-            factory: () => masterGenericRecordRepository.Get(MasterGenericRecordGroupIds.Bucket, id)?.ToObject<BucketModel>(),
+            factory: () => ToRecord(masterGenericRecordRepository.Get(MasterGenericRecordGroupIds.Bucket, id)),
             allowedDiscrepancy: allowedDiscrepancy,
             valueFactoryLockDuration: TimeSpan.FromSeconds(2),
             durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
     }
 
-    public async Task<BucketModel?> GetNoCacheAsync(string bucketId)
+    public async Task<BucketRecord?> GetNoCacheAsync(string bucketId)
     {
         var record = await masterGenericRecordRepository.GetAsync(MasterGenericRecordGroupIds.Bucket, bucketId);
-        return record?.ToObject<BucketModel>();
+        return ToRecord(record);
     }
 
-    public async Task<IList<BucketModel>> QueryAllNoCacheAsync(BucketStatus? bucketStatus = null)
+    public async Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null)
     {
         return await QueryAsync(new MasterBucketQueryCriteria()
         {
@@ -206,7 +210,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         });
     }
 
-    public IList<BucketModel> QueryAllNoCache(BucketStatus? bucketStatus = null)
+    public IList<BucketRecord> QueryAllNoCache(BucketRecordStatus? bucketStatus = null)
     {
         return Query(new MasterBucketQueryCriteria()
         {
@@ -214,7 +218,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         });
     }
 
-    public async Task<IList<BucketModel>> QueryAsync(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
+    public async Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
     {
         if (allowedDiscrepancy.HasValue)
         {
@@ -224,10 +228,10 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
 
         var records = await masterGenericRecordRepository
             .QueryAsync(MasterGenericRecordGroupIds.Bucket, ToGenericRecordQueryCriteria(criteria));
-        return records.Select(x => x.ToObject<BucketModel>()).ToList();
+        return records.Select(x => ToRecord(x)!).ToList();
     }
 
-    public IList<BucketModel> Query(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
+    public IList<BucketRecord> Query(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
     {
         if (allowedDiscrepancy.HasValue)
         {
@@ -236,7 +240,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         }
 
         var records = masterGenericRecordRepository.Query(MasterGenericRecordGroupIds.Bucket, ToGenericRecordQueryCriteria(criteria));
-        return records.Select(x => x.ToObject<BucketModel>()).ToList();
+        return records.Select(x => ToRecord(x)!).ToList();
     }
 
     public async Task<int> CountAsync(MasterBucketQueryCriteria criteria)
@@ -249,22 +253,22 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         return masterGenericRecordRepository.Count(MasterGenericRecordGroupIds.Bucket, ToGenericRecordQueryCriteria(criteria));
     }
 
-    private BucketModel? SelectBucketForJob(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
+    private BucketRecord? SelectBucketForJob(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
     {
         var allBuckets = GetAllBucketsFromCache(allowedDiscrepancy ?? JobMasterConstants.BucketFastAllowDiscrepancy);
 
         var availableBuckets = allBuckets
-            .Where(x => x.Status == BucketStatus.Active)
-            .Where(x => x.BucketType != BucketType.Fallback)
+            .Where(x => x.Status == BucketRecordStatus.Active)
+            .Where(x => x.BucketType != BucketRecordType.Fallback)
             .Where(x => !string.IsNullOrEmpty(x.AgentWorkerId))
-            .Where(x => !string.IsNullOrEmpty(x.AgentConnectionId?.IdValue))
+            .Where(x => !string.IsNullOrEmpty(x.AgentConnectionId))
             .ToList();
 
         var applicableBuckets = FilterApplicableBuckets(availableBuckets, jobPriority, workerLane);
         return bucketSelectorAlgorithm.Select(applicableBuckets);
     }
 
-    private List<BucketModel> GetAllBucketsFromCache(TimeSpan allowedDiscrepancy)
+    private List<BucketRecord> GetAllBucketsFromCache(TimeSpan allowedDiscrepancy)
     {
         return retryDeadlockPolicy.Exec(() => sentinelCachedReader.GetOrFetch(
             cacheKey: cacheKeys.AllBuckets(),
@@ -272,14 +276,14 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             factory: () =>
             {
                 var records = masterGenericRecordRepository.Query(MasterGenericRecordGroupIds.Bucket, new GenericRecordQueryCriteria());
-                return records.Select(x => x.ToObject<BucketModel>()).Where(x => x != null).ToList()!;
+                return records.Select(ToRecord).Where(x => x != null).Select(x => x!).ToList();
             },
             allowedDiscrepancy: allowedDiscrepancy,
             valueFactoryLockDuration: TimeSpan.FromSeconds(2),
             durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
     }
 
-    private static IList<BucketModel> ApplyCriteria(IList<BucketModel> buckets, MasterBucketQueryCriteria criteria)
+    private static IList<BucketRecord> ApplyCriteria(IList<BucketRecord> buckets, MasterBucketQueryCriteria criteria)
     {
         var query = buckets.AsEnumerable();
 
@@ -290,7 +294,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             query = query.Where(b => criteria.Statuses.Contains(b.Status));
 
         if (!string.IsNullOrEmpty(criteria.AgentConnectionId))
-            query = query.Where(b => b.AgentConnectionId.IdValue == criteria.AgentConnectionId);
+            query = query.Where(b => b.AgentConnectionId == criteria.AgentConnectionId);
 
         if (criteria.Priority.HasValue)
             query = query.Where(b => b.Priority == criteria.Priority.Value);
@@ -310,16 +314,16 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         return query.ToList();
     }
 
-    private IList<BucketModel> FilterApplicableBuckets(
-        IList<BucketModel> availableBuckets,
-        JobPriority? jobPriority,
+    private IList<BucketRecord> FilterApplicableBuckets(
+        IList<BucketRecord> availableBuckets,
+        JobRecordPriority? jobPriority,
         string? workerLane)
     {
         return availableBuckets
-            .Where(b => !string.IsNullOrWhiteSpace(b?.AgentConnectionId?.IdValue))
+            .Where(b => !string.IsNullOrWhiteSpace(b?.AgentConnectionId))
             .Where(b => !jobPriority.HasValue || b.Priority == jobPriority)
             .Where(b => string.Equals(b.WorkerLane ?? string.Empty, workerLane ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-            .Where(b => clusterConnectionConfig.TryGetAgentConnectionConfig(b.AgentConnectionId.IdValue) != null)
+            .Where(b => clusterConnectionConfig.TryGetAgentConnectionConfig(b.AgentConnectionId) != null)
             .OrderByDescending(x => x.CreatedAt)
             .ToList();
     }
@@ -365,6 +369,12 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         }
 
         return bucketModel;
+    }
+
+    private static BucketRecord? ToRecord(GenericRecordEntry? entry)
+    {
+        var model = entry?.ToObject<BucketModel>();
+        return model is null ? null : BucketMapper.ToRecord(model);
     }
 
     private void ValidateAgentAndWorker(AgentConnectionId agentConnectionId, string workerId, object? worker, object? agentConfiguration)

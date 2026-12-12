@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.SqlServer;
 
-internal sealed class SqlServerStorageProvider : IJobMasterStorageProvider
+internal sealed class SqlServerStorageProvider : IMasterStorageProvider, IAgentStorageProvider
 {
     public string RepoType => SqlServerRepositoryConstants.RepoType;
 
@@ -33,6 +33,7 @@ internal sealed class SqlServerStorageProvider : IJobMasterStorageProvider
         builder.Services.AddKeyedSingleton<IDbConnectionManager, SqlServerDbConnectionManager>(RepoType);
         builder.AddFingerprintResolver<SqlServerAgentRawFingerprintResolver>();
         builder.AddRawMessagesDispatcher<SqlServerRawMessagesDispatcherRepository, SqlServerRawMessagesDispatcherRepository>();
+        builder.UsePollingBucketRunners();
         builder.Services.AddSingleton<IStorageExceptionClassifier, SqlServerStorageExceptionClassifier>();
 
         builder.SetThrottling(

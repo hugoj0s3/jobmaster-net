@@ -1,4 +1,5 @@
 using FluentAssertions;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 
@@ -26,10 +27,10 @@ public class DrainRunnersCoordinatorTests
         // No ReadyToDrain buckets — CleanupDrainRunnersAsync and CreateDrainRunners are no-ops.
         f.Buckets.Buckets.Add(RunnerFixture.ActiveBucket(f.ClusterId, "active-bucket"));
 
-        var runner = new DrainRunnersCoordinator(f.Worker.Object, f.AgentConnectionId);
+        var runner = new DrainRunnersCoordinator(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Buckets.UpdatedBuckets.Should().BeEmpty();
     }
 
@@ -39,10 +40,10 @@ public class DrainRunnersCoordinatorTests
         var f = RunnerFixture.Create();
         // Completely empty state.
 
-        var runner = new DrainRunnersCoordinator(f.Worker.Object, f.AgentConnectionId);
+        var runner = new DrainRunnersCoordinator(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
     }
 
     [Fact]
@@ -50,10 +51,10 @@ public class DrainRunnersCoordinatorTests
     {
         var f = RunnerFixture.Create();
 
-        var runner = new DrainRunnersCoordinator(f.Worker.Object, f.AgentConnectionId);
+        var runner = new DrainRunnersCoordinator(f.Worker.Object);
         await runner.OnTickAsync(CancellationToken.None);
 
         var result2 = await runner.OnTickAsync(CancellationToken.None);
-        result2.Status.Should().Be(TicketResultStatus.Success);
+        result2.Status.Should().Be(TickResultStatus.Success);
     }
 }

@@ -1,7 +1,7 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using FluentAssertions;
-using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Background.Runners.JobsExecution;
 using JobMaster.Engine.Utils;
 

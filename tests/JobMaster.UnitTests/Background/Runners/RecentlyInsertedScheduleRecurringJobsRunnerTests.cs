@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleControl;
@@ -41,7 +42,7 @@ public class RecentlyInsertedScheduleRecurringJobsRunnerTests
         var runner = new RecentlyInsertedScheduleRecurringJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         f.RecurringSchedulePlanner.PlannedSchedules.Should().BeEmpty();
     }
 
@@ -57,7 +58,7 @@ public class RecentlyInsertedScheduleRecurringJobsRunnerTests
         var runner = new RecentlyInsertedScheduleRecurringJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         // IDs must be re-enqueued so they are not lost.
         f.RecentlyInsertedQueue.Queue.Should().Contain(scheduleId);
         f.RecurringSchedulePlanner.PlannedSchedules.Should().BeEmpty();
@@ -75,7 +76,7 @@ public class RecentlyInsertedScheduleRecurringJobsRunnerTests
         var runner = new RecentlyInsertedScheduleRecurringJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedulePlanner.PlannedSchedules.Should().ContainSingle(s => s.Id == schedule.Id);
         // Queue should be empty after dequeue.
         f.RecentlyInsertedQueue.Queue.Should().BeEmpty();
@@ -96,7 +97,7 @@ public class RecentlyInsertedScheduleRecurringJobsRunnerTests
         var runner = new RecentlyInsertedScheduleRecurringJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedulePlanner.PlannedSchedules.Should().HaveCount(2);
     }
 
@@ -111,7 +112,7 @@ public class RecentlyInsertedScheduleRecurringJobsRunnerTests
         var runner = new RecentlyInsertedScheduleRecurringJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedulePlanner.PlannedSchedules.Should().BeEmpty();
     }
 }

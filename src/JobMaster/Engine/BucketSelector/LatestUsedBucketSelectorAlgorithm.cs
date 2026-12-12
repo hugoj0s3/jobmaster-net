@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions.BucketSelector;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Utils.Extensions;
@@ -10,7 +11,7 @@ internal class LatestUsedBucketSelectorAlgorithm : IBucketSelectorAlgorithm
     private readonly Dictionary<string, DateTime> latestSelection = new Dictionary<string, DateTime>();
     private readonly Dictionary<string, DateTime> bucketCreationDates = new Dictionary<string, DateTime>();
 
-    public BucketModel? Select(IList<BucketModel> availableBuckets)
+    public BucketRecord? Select(IList<BucketRecord> availableBuckets)
     {
         // Remove buckets that are older than 24 hours since creation and not selected in the last 2 hours
         var currentTime = DateTime.UtcNow;

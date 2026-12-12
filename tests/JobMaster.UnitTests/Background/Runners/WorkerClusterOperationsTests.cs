@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Services;
 using JobMaster.Sdk.Utils;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
@@ -30,17 +32,16 @@ public class WorkerClusterOperationsTests
         var engine = new Mock<IJobsExecutionEngine>();
         engine.Setup(x => x.HasOnBoardingAvailability()).Returns(true);
         engine.Setup(x => x.TryOnBoardingJobAsync(It.IsAny<JobRecord>(), It.IsAny<bool>())).ReturnsAsync(OnBoardingResult.Accepted);
-        var otherWorker = new Mock<IJobMasterBackgroundAgentWorker>();
+        var otherWorker = new Mock<IEngineAgentWorker>();
         otherWorker.Setup(x => x.GetEngine(BucketId)).Returns(engine.Object);
         var runtime = new Mock<IJobMasterRuntime>();
         runtime.Setup(x => x.GetAllWorkers()).Returns(new[] { f.Worker.Object, otherWorker.Object });
-        f.Worker.SetupGet(x => x.Runtime).Returns(runtime.Object); // f.Worker has no engine for the bucket
 
         var sut = new WorkerClusterOperations(
             f.Worker.Object.ClusterConnConfig, f.JobsDispatcher, f.JobsService, f.Locker, f.Buckets,
-            f.AgentWorkers, f.RecurringSchedulesService, f.Logger.Object);
+            f.AgentWorkers, f.RecurringSchedulesService, f.Logger.Object, runtime.Object); // f.Worker has no engine for the bucket
 
-        await sut.BulkDispatchJobsToBucketAsync(f.Worker.Object, bucket, new List<JobRecord> { job });
+        await sut.BulkDispatchJobsToBucketAsync(bucket, new List<JobRecord> { job });
 
         engine.Verify(x => x.TryOnBoardingJobAsync(job, true), Times.Once);
         f.JobsDispatcher.PublishedForProcessing.Should().BeEmpty();

@@ -1,7 +1,8 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
@@ -18,10 +19,10 @@ internal class PollingDrainProcessingJobsRunner : DrainJobsRunnerBase, IDrainPro
 {
     private JobSavePendingOperation? savePendingOperation;
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(3);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(3);
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(2.5);
     
-    public PollingDrainProcessingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingDrainProcessingJobsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
     }
 
@@ -33,13 +34,13 @@ internal class PollingDrainProcessingJobsRunner : DrainJobsRunnerBase, IDrainPro
         }
         
         var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
-        if (bucket == null || bucket.Status != BucketStatus.Draining)
+        if (bucket == null || bucket.Status != BucketRecordStatus.Draining)
         {
             return OnTickResult.Skipped(this);
         }
 
         var processingJobs = await agentJobsDispatcherService
-            .PullForProcessingAsync(bucket.AgentConnectionId, BucketId!, BackgroundAgentWorker.BucketBufferSize, null);
+            .PullForProcessingAsync(bucket.GetAgentConnectionId(), BucketId!, BackgroundAgentWorker.BucketBufferSize, null);
 
         if (!processingJobs.Any())
         {

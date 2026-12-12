@@ -1,6 +1,7 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
@@ -19,7 +20,7 @@ internal sealed class NatsJetStreamDrainSavePendingRecurringScheduleRunner
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly RecurringScheduleSavePendingOperation savePendingOperation;
 
-    public NatsJetStreamDrainSavePendingRecurringScheduleRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
+    public NatsJetStreamDrainSavePendingRecurringScheduleRunner(IEngineAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
@@ -33,8 +34,8 @@ internal sealed class NatsJetStreamDrainSavePendingRecurringScheduleRunner
 
     protected override string GetRunnerDescription() => "SavePendingRecurringSchedule";
 
-    protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses()
-        => new[] { BucketStatus.Draining };
+    protected override IReadOnlyCollection<BucketRecordStatus> ValidBucketStatuses()
+        => new[] { BucketRecordStatus.Draining };
 
     protected override RecurringScheduleRecord Deserialize(string json)
         => AgentMessagePayloadMapper.DeserializeRecurringSchedule(json);

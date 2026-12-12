@@ -15,3 +15,25 @@ public interface IClusterConnectionConfig : IProviderConnectionConfig
 {
     string ClusterId { get; }
 }
+
+/// <summary>
+/// An agent connection: one provider for both sides, or a hybrid with one provider moving messages (transport) and
+/// another running jobs (execution).
+/// </summary>
+public interface IAgentConnectionConfig
+{
+    string Id { get; }
+    string ClusterId { get; }
+    string Name { get; }
+
+    /// <summary>The provider's repo type, or both repo types in the hybrid form for a hybrid connection.</summary>
+    string RepoType { get; }
+
+    bool IsHybrid { get; }
+
+    /// <summary>The provider that moves messages. The same instance as <see cref="ExecutionConfig"/> unless hybrid.</summary>
+    IProviderConnectionConfig TransportConfig { get; }
+
+    /// <summary>The provider that runs jobs. The same instance as <see cref="TransportConfig"/> unless hybrid.</summary>
+    IProviderConnectionConfig ExecutionConfig { get; }
+}

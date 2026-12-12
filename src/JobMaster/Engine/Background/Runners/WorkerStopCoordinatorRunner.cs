@@ -1,9 +1,10 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 
 namespace JobMaster.Engine.Background.Runners;
 
@@ -13,15 +14,15 @@ namespace JobMaster.Engine.Background.Runners;
 /// or a graceful-stop lock and calls <c>RequestGracefulStop</c>. Once a graceful stop's period has elapsed, forces an
 /// immediate stop. Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class WorkerStopCoordinatorRunner : JobMasterRunner
+internal class WorkerStopCoordinatorRunner : EngineRunner, IWorkerStopCoordinatorRunner
 {
     private readonly JobMasterLockKeys lockKeys;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(30);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(30);
 
-    public WorkerStopCoordinatorRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public WorkerStopCoordinatorRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();

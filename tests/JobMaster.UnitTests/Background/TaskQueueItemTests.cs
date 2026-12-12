@@ -1,5 +1,5 @@
 using FluentAssertions;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Background.Runners.JobsExecution;
 
 namespace JobMaster.UnitTests.Background;

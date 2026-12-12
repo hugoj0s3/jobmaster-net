@@ -1,4 +1,6 @@
+using JobMaster.Sdk.Services;
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
@@ -32,7 +34,7 @@ public class PollingSavePendingJobsRunnerTests
     {
         var runner = new PollingSavePendingJobsRunner(f.Worker.Object);
         if (bucketId != null)
-            runner.DefineBucketId(bucketId);
+            runner.DefineBucket(f.Bucket(bucketId));
         return runner;
     }
 
@@ -55,11 +57,11 @@ public class PollingSavePendingJobsRunnerTests
     public async Task OnTickAsync_WhenBucketIdNotDefined_ShouldReturnSkipped()
     {
         var f = RunnerFixture.Create();
-        var runner = new PollingSavePendingJobsRunner(f.Worker.Object); // no DefineBucketId
+        var runner = new PollingSavePendingJobsRunner(f.Worker.Object); // no DefineBucket
 
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -67,12 +69,12 @@ public class PollingSavePendingJobsRunnerTests
     {
         var f = RunnerFixture.Create();
         // Bucket exists but has a non-processing status.
-        f.Buckets.Buckets.Add(new BucketModel(f.ClusterId) { Id = TestBucketId, Status = BucketStatus.ReadyToDelete });
+        f.Buckets.Buckets.Add(new BucketRecord { ClusterId = f.ClusterId, Id = TestBucketId, Status = BucketRecordStatus.ReadyToDelete });
 
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -84,7 +86,7 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -97,7 +99,7 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     // ── OnTickAsync — processing paths ────────────────────────────────────────
@@ -113,7 +115,7 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.OnMaster);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
         f.JobsDispatcher.LeasedJobs.Should().BeEmpty();
@@ -130,7 +132,7 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
     }
 
@@ -146,9 +148,7 @@ public class PollingSavePendingJobsRunnerTests
         await runner.OnTickAsync(CancellationToken.None);
 
         f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.InBucket);
-        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
-            It.IsAny<IJobMasterBackgroundAgentWorker>(),
-            It.Is<BucketModel>(b => b.Id == TestBucketId),
+        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(It.Is<BucketRecord>(b => b.Id == TestBucketId),
             It.Is<IList<JobRecord>>(jobs => jobs.Count == 1 && jobs[0].Id == job.Id)), Times.Once);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
     }
@@ -167,8 +167,7 @@ public class PollingSavePendingJobsRunnerTests
         await runner.OnTickAsync(CancellationToken.None);
 
         f.JobsDispatcher.AckedKeys.Should().HaveCount(1);
-        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
-            It.IsAny<IJobMasterBackgroundAgentWorker>(), It.IsAny<BucketModel>(), It.IsAny<IList<JobRecord>>()), Times.Never);
+        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(It.IsAny<BucketRecord>(), It.IsAny<IList<JobRecord>>()), Times.Never);
     }
 
     [Fact]
@@ -183,7 +182,7 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Failed);
+        result.Status.Should().Be(TickResultStatus.Failed);
         f.JobsDispatcher.AckedKeys.Should().BeEmpty();
         f.JobsDispatcher.LeasedJobs.Values.Should().ContainSingle(j => j.Id == job.Id);
         f.JobsDispatcher.PublishedForProcessing.Should().BeEmpty();
@@ -202,7 +201,7 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Failed);
+        result.Status.Should().Be(TickResultStatus.Failed);
         f.JobsDispatcher.AckedKeys.Should().BeEmpty();
         f.JobsDispatcher.LeasedJobs.Values.Should().ContainSingle(j => j.Id == job.Id);
     }
@@ -225,7 +224,7 @@ public class PollingSavePendingJobsRunnerTests
         var runner = CreateRunner(f);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id);
         f.JobsDispatcher.AckedKeys.Should().HaveCount(2);
         f.JobsDispatcher.LeasedJobs.Should().BeEmpty();

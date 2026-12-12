@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Keys;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
@@ -20,17 +21,17 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// prevents concurrent destruction across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner
+internal class DestroyReadyToDeleteBucketsRunner : EngineRunner, IDestroyReadyToDeleteBucketsRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     private readonly JobMasterLockKeys lockKeys;
 
-    public override TimeSpan SucceedInterval => JobMasterConstants.BucketNoJobsBeforeReadyToDelete;
+    protected override TimeSpan DefaultSucceedInterval => JobMasterConstants.BucketNoJobsBeforeReadyToDelete;
 
-    public DestroyReadyToDeleteBucketsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public DestroyReadyToDeleteBucketsRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
@@ -48,7 +49,7 @@ internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner
 
         try
         {
-            var buckets = await masterBucketsService.QueryAllNoCacheAsync(BucketStatus.ReadyToDelete);
+            var buckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.ReadyToDelete);
             var nowUtc = DateTime.UtcNow;
 
             foreach (var bucket in buckets)
@@ -67,7 +68,7 @@ internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner
                 try
                 {
                     var freshBucket = masterBucketsService.Get(bucket.Id, JobMasterConstants.BucketFastAllowDiscrepancy);
-                    if (freshBucket is null || freshBucket.Status != BucketStatus.ReadyToDelete)
+                    if (freshBucket is null || freshBucket.Status != BucketRecordStatus.ReadyToDelete)
                     {
                         continue;
                     }

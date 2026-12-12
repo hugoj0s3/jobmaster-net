@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -14,7 +15,6 @@ using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Repositories;
-using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Background.Runners.JobsExecution;
 using JobMaster.Engine.Background.ScanPlans;
@@ -37,14 +37,13 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// <c>NoBucketFallbackThreshold</c>, a temporary fallback bucket is created locally
 /// to prevent job starvation.
 /// </summary>
-internal class AssignJobsToBucketsRunner : JobMasterRunner
+internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterJobsService masterJobsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly IMasterAgentWorkersService masterAgentWorkersService;
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
-    private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     private readonly IMasterHeartbeatService masterHeartbeatService;
 
 
@@ -57,7 +56,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
 
     // Fallbacks control.
     private PollingJobsExecutionRunner? fallBackRunner;
-    private BucketModel? fallbackBucket;
+    private BucketRecord? fallbackBucket;
     private readonly SemaphoreSlim fallbackCreationLock = new(1, 1);
     // Ignore case: lanes do, so one fallback timer per lane whatever spelling each job carries.
     private readonly Dictionary<string, DateTime> bucketAssignFirstFailure = new(StringComparer.OrdinalIgnoreCase);
@@ -65,10 +64,9 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     private DateTime LastAssignExecution = DateTime.MinValue;
 
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(ProbeWindowInSeconds / 2);
-    public override TimeSpan SucceedInterval => TimeSpan.FromSeconds(ProbeWindowInSeconds);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(ProbeWindowInSeconds);
 
-    public AssignJobsToBucketsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(
-        backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public AssignJobsToBucketsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
@@ -77,7 +75,6 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
         masterAgentWorkersService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentWorkersService>();
         masterClusterConfigurationService =
             backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
-        agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();
         lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
@@ -93,7 +90,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
         // it staying "dead" in the dashboard the rest of the time is a good sign fallback isn't in use.
         if (fallbackBucket is not null)
         {
-            masterHeartbeatService.Heartbeat(ResourceHeartbeatType.AgentConnection, fallbackBucket.AgentConnectionId.IdValue);
+            masterHeartbeatService.Heartbeat(ResourceHeartbeatType.AgentConnection, fallbackBucket.AgentConnectionId);
         }
 
         var configuration = masterClusterConfigurationService.Get();
@@ -262,11 +259,11 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     // completely untouched (still OnMaster with their original claim) rather than pushing on -- they're
     // safe to expire naturally and get re-acquired cleanly next time, unlike anything that's already
     // been flipped to InBucket.
-    private async Task<(List<JobRecord> AssignedJobs, Dictionary<Guid, BucketModel> BucketAssignments)> AssignJobsToBucketsInMemoryAsync(
+    private async Task<(List<JobRecord> AssignedJobs, Dictionary<Guid, BucketRecord> BucketAssignments)> AssignJobsToBucketsInMemoryAsync(
         IList<JobRecord> jobs, DateTime cutOffTime, TimeSpan durationToLock, CancellationToken ct)
     {
         var assignedJobs = new List<JobRecord>(jobs.Count);
-        var bucketAssignments = new Dictionary<Guid, BucketModel>();
+        var bucketAssignments = new Dictionary<Guid, BucketRecord>();
         var jobIdsNeedingLockRelease = new List<Guid>();
         var assignmentTimedOut = false;
 
@@ -353,11 +350,11 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     // are moved back to OnMaster (HeldOnMaster) so they're re-acquired cleanly next tick instead of
     // staying stuck InBucket with a stale bucket/lock assignment.
     private async Task DispatchJobsToBucketsAsync(
-        List<JobRecord> updatedJobs, Dictionary<Guid, BucketModel> bucketAssignments, CancellationToken ct)
+        List<JobRecord> updatedJobs, Dictionary<Guid, BucketRecord> bucketAssignments, CancellationToken ct)
     {
         // Grouping by bucket and partitioning happen here rather than inside the dispatcher so a
         // failed partition only holds back that partition's jobs, not the whole tick's batch.
-        var jobsByBucket = new Dictionary<string, (BucketModel Bucket, List<JobRecord> Jobs)>();
+        var jobsByBucket = new Dictionary<string, (BucketRecord Bucket, List<JobRecord> Jobs)>();
         foreach (var job in updatedJobs)
         {
             if (!bucketAssignments.TryGetValue(job.Id, out var bucket))
@@ -379,7 +376,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
         // buckets within one agent connection fan out too, bounded lower since they share that
         // connection's own OperationThrottler.
         var bucketGroupsByAgentConnection = jobsByBucket.Values
-            .GroupBy(entry => entry.Bucket.AgentConnectionId.IdValue)
+            .GroupBy(entry => entry.Bucket.AgentConnectionId)
             .ToList();
 
         var agentConnectionParallelOptions = new ParallelOptions
@@ -401,13 +398,12 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
                     async (entry, __) =>
                     {
                         var (bucket, bucketJobs) = entry;
-                        var agentMaxBatchSize = OperationThrottlerSettingsFactory.GetAgentExecutionMaxBatchSize(bucket.AgentConnectionId.IdValue);
+                        var agentMaxBatchSize = OperationThrottlerSettingsFactory.GetAgentExecutionMaxBatchSize(bucket.AgentConnectionId);
                         foreach (var partition in bucketJobs.Partition(agentMaxBatchSize))
                         {
                             try
                             {
-                                await BackgroundAgentWorker.WorkerClusterOperations.BulkDispatchJobsToBucketAsync(
-                                    BackgroundAgentWorker, bucket, partition.ToList());
+                                await BackgroundAgentWorker.WorkerClusterOperations.BulkDispatchJobsToBucketAsync(bucket, partition.ToList());
                             }
                             catch (Exception ex)
                             {
@@ -438,7 +434,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     }
 
 
-    private async Task<(HandleJobBucketAssignmentResult, BucketModel?)> HandleJobBucketAssignmentAsync(
+    private async Task<(HandleJobBucketAssignmentResult, BucketRecord?)> HandleJobBucketAssignmentAsync(
         JobRecord job,
         CancellationToken ct,
         List<Guid> jobIdsNeedingLockRelease)
@@ -458,7 +454,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
 
         var bucket = await masterBucketsService.SelectBucketAsync(
             JobMasterConstants.BucketFastAllowDiscrepancy,
-            job.Priority.ToPublic(),
+            job.Priority,
             job.WorkerLane);
 
         if (bucket is null)
@@ -482,7 +478,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
     // Returns the fallback bucket once NoBucketFallbackThreshold has elapsed with no standard
     // bucket found, or null while still within the threshold (the job is delayed and its lock
     // queued for release instead).
-    private async Task<BucketModel?> HandleJobFallbackAssignmentAsync(JobRecord job, List<Guid> jobIdsNeedingLockRelease)
+    private async Task<BucketRecord?> HandleJobFallbackAssignmentAsync(JobRecord job, List<Guid> jobIdsNeedingLockRelease)
     {
         var bucketKey = BucketFailureKey(job);
         if (!bucketAssignFirstFailure.TryGetValue(bucketKey, out var firstFailure))
@@ -517,7 +513,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
         return null;
     }
     
-    private async Task<BucketModel> EnsureFallbackBucketAsync()
+    private async Task<BucketRecord> EnsureFallbackBucketAsync()
     {
         if (fallbackBucket is not null)
         {
@@ -544,21 +540,18 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner
             var fallbackPriority = ResolveFallbackPriority();
 
             var bucket = await this.masterBucketsService.CreateAsync(
-                fallbackConnectionId,
+                fallbackConnectionId.IdValue,
                 BackgroundAgentWorker.AgentWorkerId,
-                fallbackPriority,
-                BucketType.Fallback);
+                fallbackPriority.ToRecord(),
+                BucketRecordType.Fallback);
             this.fallbackBucket = bucket;
 
             // Register the fallback bucket so GetOrCreateEngine can validate it on the runner's first tick.
             BackgroundAgentWorker.RegisterRuntimeBucket(bucket);
 
-            var source = new StandardBucketJobsOnboardingSource(agentJobsDispatcherService, fallbackConnectionId, bucket.Id);
-            fallBackRunner = PollingJobsExecutionRunner.Create(
-                this.BackgroundAgentWorker,
-                source);
-            fallBackRunner.DefineBucketId(bucket.Id, fallbackPriority);
-            await fallBackRunner.StartAsync();
+            fallBackRunner = new PollingJobsExecutionRunner(this.BackgroundAgentWorker);
+            fallBackRunner.DefineBucket(bucket);
+            await BackgroundAgentWorker.StartRunnerAsync(fallBackRunner);
 
             return fallbackBucket;
         }

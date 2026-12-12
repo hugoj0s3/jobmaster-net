@@ -196,7 +196,7 @@ public class MasterAgentConnectionServiceTests
 
         var connId = new AgentConnectionId(clusterId, "agent");
         buckets.Setup(x => x.QueryAsync(It.IsAny<MasterBucketQueryCriteria>(), null))
-            .ReturnsAsync(new List<BucketModel> { new(clusterId) { Id = "b1" } });
+            .ReturnsAsync(new List<BucketRecord> { new() { ClusterId = clusterId, Id = "b1" } });
 
         var sut = new MasterAgentConnectionService(
             clusterConfig, repo.Object, cache.Object, sentinel.Object, knownEx.Object,
@@ -225,7 +225,7 @@ public class MasterAgentConnectionServiceTests
 
         var connId = new AgentConnectionId(clusterId, "agent");
         buckets.Setup(x => x.QueryAsync(It.IsAny<MasterBucketQueryCriteria>(), null))
-            .ReturnsAsync(new List<BucketModel>());
+            .ReturnsAsync(new List<BucketRecord>());
         repo.Setup(x => x.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, connId.IdValue))
             .Returns(Task.CompletedTask);
 

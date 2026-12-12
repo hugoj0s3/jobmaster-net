@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Keys;
@@ -28,7 +29,7 @@ public class WorkerStopCoordinatorRunnerTests
         var runner = new WorkerStopCoordinatorRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Worker.Verify(x => x.StopImmediatelyAsync(), Times.Never);
     }
 
@@ -46,7 +47,7 @@ public class WorkerStopCoordinatorRunnerTests
         var runner = new WorkerStopCoordinatorRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Worker.Verify(x => x.StopImmediatelyAsync(), Times.Once);
     }
 
@@ -62,7 +63,7 @@ public class WorkerStopCoordinatorRunnerTests
         var runner = new WorkerStopCoordinatorRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Worker.Verify(x => x.RequestGracefulStop(It.IsAny<TimeSpan?>()), Times.Once);
         f.Worker.Verify(x => x.StopImmediatelyAsync(), Times.Never);
     }
@@ -77,7 +78,7 @@ public class WorkerStopCoordinatorRunnerTests
         var runner = new WorkerStopCoordinatorRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Failed);
+        result.Status.Should().Be(TickResultStatus.Failed);
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public class WorkerStopCoordinatorRunnerTests
         var runner = new WorkerStopCoordinatorRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Worker.Verify(x => x.StopImmediatelyAsync(), Times.Never);
     }
 
@@ -109,7 +110,7 @@ public class WorkerStopCoordinatorRunnerTests
         var runner = new WorkerStopCoordinatorRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.Worker.Verify(x => x.StopImmediatelyAsync(), Times.Once);
     }
 }

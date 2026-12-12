@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.MySql;
 
-internal sealed class MySqlStorageProvider : IJobMasterStorageProvider
+internal sealed class MySqlStorageProvider : IMasterStorageProvider, IAgentStorageProvider
 {
     public string RepoType => MySqlRepositoryConstants.RepoType;
 
@@ -33,6 +33,7 @@ internal sealed class MySqlStorageProvider : IJobMasterStorageProvider
         builder.Services.AddKeyedSingleton<IDbConnectionManager, MySqlDbConnectionManager>(RepoType);
         builder.AddFingerprintResolver<MySqlAgentRawFingerprintResolver>();
         builder.AddRawMessagesDispatcher<MySqlRawMessagesDispatcherRepository, MySqlRawMessagesDispatcherRepository>();
+        builder.UsePollingBucketRunners();
         builder.Services.AddSingleton<IStorageExceptionClassifier, MySqlStorageExceptionClassifier>();
 
         builder.SetThrottling(

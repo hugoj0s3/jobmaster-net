@@ -1,6 +1,7 @@
+using JobMaster.Sdk.Runners;
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 
@@ -9,7 +10,7 @@ internal class JobsExecutionEngineFactory : IJobsExecutionEngineFactory
     private readonly ConcurrentDictionary<string, IJobsExecutionEngine> engines = new();
     
     public IJobsExecutionEngine GetOrCreate(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
+        IEngineAgentWorker backgroundAgentWorker,
         StopControl runnerStopControl,
         JobPriority priority, 
         string bucketId)

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -25,7 +26,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// when a full batch was deleted, allowing the runner to drain large backlogs quickly before
 /// returning to its normal <see cref="SucceedInterval"/>
 /// </summary>
-internal sealed class DeleteOldInactiveRecurringSchedulesRunner : JobMasterRunner
+internal sealed class DeleteOldInactiveRecurringSchedulesRunner : EngineRunner, IDeleteOldInactiveRecurringSchedulesRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterRecurringSchedulesRepository schedulesRepo;
@@ -33,8 +34,8 @@ internal sealed class DeleteOldInactiveRecurringSchedulesRunner : JobMasterRunne
     private readonly JobMasterLockKeys lockKeys;
     private readonly ConsecutiveBurstLimiter burstLimiter;
 
-    public DeleteOldInactiveRecurringSchedulesRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public DeleteOldInactiveRecurringSchedulesRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
         schedulesRepo = backgroundAgentWorker.GetClusterAwareRepository<IMasterRecurringSchedulesRepository>();
@@ -123,5 +124,5 @@ internal sealed class DeleteOldInactiveRecurringSchedulesRunner : JobMasterRunne
         return confirmedIds.Count > 0 ? await schedulesRepo.DeleteByIdsAsync(confirmedIds) : 0;
     }
 
-    public override TimeSpan SucceedInterval => RunnerDelayUtil.CalcCleanUpDelay(clusterConfigService.Get()?.DataRetentionTtl);
+    protected override TimeSpan DefaultSucceedInterval => RunnerDelayUtil.CalcCleanUpDelay(clusterConfigService.Get()?.DataRetentionTtl);
 }

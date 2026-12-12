@@ -39,6 +39,7 @@ using NATS.Client.Core;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk.Runners;
 
 namespace JobMaster.UnitTests.Ioc;
 
@@ -586,8 +587,9 @@ public class HybridAgentConnectionTests
 
         builder.Finish();
 
-        var setup = new NatsJetStreamJobMasterRuntimeSetup();
-        var errors = await setup.ValidateAsync(services.BuildServiceProvider());
+        // Through the adapter, the way the engine runs a provider's runtime setup.
+        var sp = services.BuildServiceProvider();
+        var errors = await new ProviderRuntimeSetupAdapter<NatsJetStreamJobMasterRuntimeSetup>(sp).ValidateAsync(sp);
 
         errors.Where(e => e.Contains(clusterId)).Should().BeEmpty();
     }
@@ -609,8 +611,9 @@ public class HybridAgentConnectionTests
 
         builder.Finish();
 
-        var setup = new NatsJetStreamJobMasterRuntimeSetup();
-        var errors = await setup.ValidateAsync(services.BuildServiceProvider());
+        // Through the adapter, the way the engine runs a provider's runtime setup.
+        var sp = services.BuildServiceProvider();
+        var errors = await new ProviderRuntimeSetupAdapter<NatsJetStreamJobMasterRuntimeSetup>(sp).ValidateAsync(sp);
 
         errors.Where(e => e.Contains(clusterId)).Should().ContainSingle()
             .Which.Should().Contain("TransientThreshold");
@@ -631,8 +634,9 @@ public class HybridAgentConnectionTests
 
         builder.Finish();
 
-        var setup = new NatsJetStreamJobMasterRuntimeSetup();
-        var errors = await setup.ValidateAsync(services.BuildServiceProvider());
+        // Through the adapter, the way the engine runs a provider's runtime setup.
+        var sp = services.BuildServiceProvider();
+        var errors = await new ProviderRuntimeSetupAdapter<NatsJetStreamJobMasterRuntimeSetup>(sp).ValidateAsync(sp);
 
         errors.Where(e => e.Contains(clusterId)).Should().ContainSingle()
             .Which.Should().Contain("TransientThreshold");
@@ -800,8 +804,8 @@ public class HybridAgentConnectionTests
         OperationThrottlerSettingsFactory.GetAgentExecutionMaxBatchSize(agentConnId.IdValue)
             .Should().BeGreaterThan(0);
 
-        // Verify BucketRunnersFactory selects NATS runners for Transport and Polling runners for Execution
-        var mockWorker = new Mock<IJobMasterBackgroundAgentWorker>();
+        // NATS runners for the transport side, polling runners for the execution side for Transport and Polling runners for Execution
+        var mockWorker = new Mock<IEngineAgentWorker>();
         mockWorker.Setup(w => w.ClusterConnConfig).Returns(clusterCfg);
         mockWorker.Setup(w => w.GetClusterAwareService<IMasterJobsService>())
             .Returns(componentFactory.GetService<IMasterJobsService>());
@@ -818,17 +822,16 @@ public class HybridAgentConnectionTests
         mockWorker.Setup(w => w.GetClusterAwareService<IJobMasterLogger>())
             .Returns(componentFactory.GetComponent<IJobMasterLogger>());
 
-        var runnersFactory = componentFactory.GetComponent<IBucketRunnersFactory>();
+        var connectionCfg = clusterCfg.GetAgentConnectionConfig(agentConnId.IdValue);
+        TRunner Create<TRunner>() where TRunner : class, IBucketRunner
+            => componentFactory.CreateBucketRunner<TRunner>(
+                JobMasterBackgroundAgentWorker.BucketRunnerRepoType(typeof(TRunner), connectionCfg)!, mockWorker.Object);
 
-        runnersFactory.NewSavePendingJobsRunner(mockWorker.Object, agentConnId)
-            .Should().BeOfType<NatsJetStreamSavePendingJobsRunner>();
-        runnersFactory.NewSaveRecurringSchedulerRunner(mockWorker.Object, agentConnId)
-            .Should().BeOfType<NatsJetStreamSaveRecurringScheduleRunner>();
-        runnersFactory.NewDrainSavePendingJobsRunner(mockWorker.Object, agentConnId)
-            .Should().BeOfType<NatsJetStreamDrainSavePendingJobsRunner>();
-        runnersFactory.NewDrainSavePendingRecurringScheduleRunner(mockWorker.Object, agentConnId)
-            .Should().BeOfType<NatsJetStreamDrainSavePendingRecurringScheduleRunner>();
-        runnersFactory.NewDrainProcessingJobsRunner(mockWorker.Object, agentConnId)
+        Create<ISavePendingJobsRunner>().Should().BeOfType<NatsJetStreamSavePendingJobsRunner>();
+        Create<ISaveRecurringSchedulerRunner>().Should().BeOfType<NatsJetStreamSaveRecurringScheduleRunner>();
+        Create<IDrainSavePendingJobsRunner>().Should().BeOfType<NatsJetStreamDrainSavePendingJobsRunner>();
+        Create<IDrainSavePendingRecurringScheduleRunner>().Should().BeOfType<NatsJetStreamDrainSavePendingRecurringScheduleRunner>();
+        Create<IDrainProcessingJobsRunner>()
             .Should().BeOfType<PollingDrainProcessingJobsRunner>();
     }
 

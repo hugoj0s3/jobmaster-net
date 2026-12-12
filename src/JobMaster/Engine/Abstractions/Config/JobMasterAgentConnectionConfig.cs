@@ -5,7 +5,7 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Config;
 
-internal class JobMasterAgentConnectionConfig
+internal class JobMasterAgentConnectionConfig : IAgentConnectionConfig
 {
     public static JobMasterAgentConnectionConfig NewSingle(
         string clusterId,
@@ -66,4 +66,7 @@ internal class JobMasterAgentConnectionConfig
     public JobMasterAgentProviderConfig TransportConfig { get; private set; }
     /// <summary>Same instance as <see cref="TransportConfig"/> for a non-hybrid connection.</summary>
     public JobMasterAgentProviderConfig ExecutionConfig { get; private set; }
+
+    IProviderConnectionConfig IAgentConnectionConfig.TransportConfig => TransportConfig;
+    IProviderConnectionConfig IAgentConnectionConfig.ExecutionConfig => ExecutionConfig;
 }

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -24,6 +25,10 @@ namespace JobMaster.Engine.Background;
 
 internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorkerClusterOperations
 {
+    // The process's runtime; given in tests. Read when needed: the operations are created before it starts.
+    private readonly IJobMasterRuntime? runtime;
+    private IJobMasterRuntime Runtime => runtime ?? JobMasterRuntimeSingleton.Instance;
+
     private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     private readonly IMasterJobsService masterJobsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -41,8 +46,10 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         IMasterBucketsService masterBucketsService,
         IMasterAgentWorkersService masterAgentWorkersService,
         IMasterRecurringSchedulesService masterRecurringSchedulesService,
-        IJobMasterLogger logger) : base(clusterConnConfig)
+        IJobMasterLogger logger,
+        IJobMasterRuntime? runtime = null) : base(clusterConnConfig)
     {
+        this.runtime = runtime;
         this.agentJobsDispatcherService = agentJobsDispatcherService;
         this.masterJobsService = masterJobsService;
         this.masterDistributedLockerService = masterDistributedLockerService;
@@ -58,17 +65,15 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
     // instead of one dispatch call per job. Caller passes one bucket's jobs at a time -- grouping by
     // bucket and partitioning happen in AssignJobsToBucketsRunner, so a failure here only holds back
     // this one partition instead of the whole tick's batch.
-    public async Task BulkDispatchJobsToBucketAsync(IJobMasterBackgroundAgentWorker backgroundAgentWorker,
-        BucketModel bucket, IList<JobRecord> jobs)
+    public async Task BulkDispatchJobsToBucketAsync(BucketRecord bucket, IList<JobRecord> jobs)
     {
         var toBulkDispatch = new List<JobRecord>();
 
         // The bucket's engine can be on another worker of this process (bucket ids are unique runtime-wide, they
         // include the cluster id): short-circuit into it too, saving the publish round-trip.
-        var engine = backgroundAgentWorker.GetEngine(bucket.Id)
-            ?? backgroundAgentWorker.Runtime?.GetAllWorkers()
-                .Select(w => w.GetEngine(bucket.Id))
-                .FirstOrDefault(e => e is not null);
+        var engine = Runtime.GetAllWorkers()
+            .Select(w => w.GetEngine(bucket.Id))
+            .FirstOrDefault(e => e is not null);
 
         foreach (var jobRaw in jobs)
         {
@@ -130,7 +135,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
 
         try
         {
-            await agentJobsDispatcherService.BulkPushForProcessingAsync(bucket.AgentConnectionId, bucket.Id, toBulkDispatch);
+            await agentJobsDispatcherService.BulkPushForProcessingAsync(bucket.GetAgentConnectionId(), bucket.Id, toBulkDispatch);
         }
         catch (Exception ex)
         {
@@ -254,7 +259,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         }
     }
 
-    public async Task MarkBucketAsLostAsync(BucketModel bucket)
+    public async Task MarkBucketAsLostAsync(BucketRecord bucket)
     {
         var lockToken = this.masterDistributedLockerService.TryLock(lockKeys.BucketLock(bucket.Id), TimeSpan.FromSeconds(10));
         if (lockToken == null)
@@ -324,8 +329,8 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
        }
     }
 
-    private static bool IsExemptFromLostMarking(BucketStatus status) =>
-        status is BucketStatus.Draining or BucketStatus.ReadyToDrain or BucketStatus.Lost or BucketStatus.ReadyToDelete;
+    private static bool IsExemptFromLostMarking(BucketRecordStatus status) =>
+        status is BucketRecordStatus.Draining or BucketRecordStatus.ReadyToDrain or BucketRecordStatus.Lost or BucketRecordStatus.ReadyToDelete;
 
     public async Task MarkBucketAsReadyToDeleteAsync(string bucketId)
     {

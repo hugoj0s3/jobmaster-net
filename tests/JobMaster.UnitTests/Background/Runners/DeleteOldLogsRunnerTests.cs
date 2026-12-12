@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models;
@@ -42,7 +43,7 @@ public class DeleteOldLogsRunnerTests
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -57,7 +58,7 @@ public class DeleteOldLogsRunnerTests
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public class DeleteOldLogsRunnerTests
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.LogsRepository.Logs.Should().HaveCount(1); // not deleted
     }
 
@@ -92,7 +93,7 @@ public class DeleteOldLogsRunnerTests
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.LogsRepository.Logs.Should().HaveCount(1);
         f.LogsRepository.Logs.Single().TimestampUtc
             .Should().BeCloseTo(DateTime.UtcNow.AddDays(-1), TimeSpan.FromSeconds(5));
@@ -118,7 +119,7 @@ public class DeleteOldLogsRunnerTests
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.LogsRepository.Logs.Should().ContainSingle().Which.Should().Be(oldJobExecutionLog);
     }
 
@@ -142,7 +143,7 @@ public class DeleteOldLogsRunnerTests
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.LogsRepository.Logs.Should().BeEmpty();
     }
 
@@ -156,6 +157,6 @@ public class DeleteOldLogsRunnerTests
         var runner = new DeleteOldLogsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
     }
 }

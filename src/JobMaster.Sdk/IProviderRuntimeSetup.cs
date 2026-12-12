@@ -31,6 +31,12 @@ public interface IProviderRuntimeCluster
     /// <summary>The cluster's agent connections, one entry per provider a connection uses.</summary>
     IReadOnlyList<IProviderConnectionConfig> GetAgentConnections();
 
+    /// <summary>The cluster's agent connections, with the side each provider plays.</summary>
+    IReadOnlyList<IAgentConnectionConfig> GetAgentConnectionConfigs();
+
+    /// <summary>How far ahead a job can be sent to an agent connection: the configured value, or the default.</summary>
+    TimeSpan TransientThreshold { get; }
+
     /// <summary>
     /// Registers the master fallback agent connection now (it reuses the master storage). The engine otherwise adds it
     /// after the runtime setups ran, so a provider that prepares each agent connection's storage calls this first.

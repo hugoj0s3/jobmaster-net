@@ -1,3 +1,4 @@
+using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -17,7 +18,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Utils;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,8 +50,8 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
     // Running jobs' 5 s plus the cleanup; leaves room in Docker's default 10 s for the loggers' final flush after it.
     internal static readonly TimeSpan ShutdownStopTimeout = JobMasterConstants.ImmediateStopTimeout;
 
-    public IReadOnlyList<IJobMasterBackgroundAgentWorker> GetAllWorkers() =>
-        new List<IJobMasterBackgroundAgentWorker>(Workers);
+    public IReadOnlyList<IEngineAgentWorker> GetAllWorkers() =>
+        new List<IEngineAgentWorker>(Workers);
 
     public bool IsOnWarmUpTime()
     {
@@ -61,7 +62,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
     public JobMasterRuntime()
     {
-        StopControlFactory = new JobMasterStopControlFactory();
+        StopControlFactory = new JobMasterStopControlFactory(JobMasterConstants.ImmediateGracefulStopPeriod);
         StopControl = StopControlFactory.ForRoot();
     }
 
@@ -571,6 +572,11 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
                 {
                     errors.Add(error!);
                 }
+            }
+
+            foreach (var agentConnection in clusterCnnCfg.GetAllAgentConnectionConfigs())
+            {
+                errors.AddRange(EngineRunners.FindMissingBucketRunners(componentFactory, agentConnection));
             }
 
             var workerDefinitions = clusterDefinition.Workers;

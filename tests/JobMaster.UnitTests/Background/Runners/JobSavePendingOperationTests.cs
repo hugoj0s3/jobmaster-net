@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Services;
 using JobMaster.Sdk.Utils;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
@@ -79,8 +81,7 @@ public class JobSavePendingOperationTests
         (await Sut(f).SaveAndDispatchAsync(job, bucket)).Should().BeTrue();
 
         f.JobsService.Jobs.Should().ContainSingle(j => j.Id == job.Id);
-        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
-            It.IsAny<IJobMasterBackgroundAgentWorker>(), bucket, It.Is<IList<JobRecord>>(l => l.Single().Id == job.Id)), Times.Once);
+        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(bucket, It.Is<IList<JobRecord>>(l => l.Single().Id == job.Id)), Times.Once);
     }
 
     [Fact]
@@ -94,8 +95,7 @@ public class JobSavePendingOperationTests
 
         (await Sut(f).SaveAndDispatchAsync(job, bucket)).Should().BeTrue();
 
-        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(
-            It.IsAny<IJobMasterBackgroundAgentWorker>(), It.IsAny<BucketModel>(), It.IsAny<IList<JobRecord>>()), Times.Never);
+        f.WorkerClusterOps.Verify(x => x.BulkDispatchJobsToBucketAsync(It.IsAny<BucketRecord>(), It.IsAny<IList<JobRecord>>()), Times.Never);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc;
+using JobMaster.Engine.Abstractions.Ioc.Definitions;
 using JobMaster.Sdk;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -58,6 +59,13 @@ internal sealed class ProviderRuntimeContext : IProviderRuntimeContext
 
         public IReadOnlyList<IProviderConnectionConfig> GetAgentConnections()
             => config.GetAllAgentProviderConfigs().Cast<IProviderConnectionConfig>().ToList();
+
+        public IReadOnlyList<IAgentConnectionConfig> GetAgentConnectionConfigs()
+            => config.GetAllAgentConnectionConfigs().Cast<IAgentConnectionConfig>().ToList();
+
+        public TimeSpan TransientThreshold
+            => BootstrapBlueprintDefinitions.Clusters.FirstOrDefault(c => c.ClusterId == config.ClusterId)?.TransientThreshold
+               ?? JobMasterDefaults.TransientThreshold;
 
         public void AddMasterFallbackAgentConnection()
             => config.TryGetAgentConnectionConfig(JobMasterConstants.MasterFallbackAgentConnName);

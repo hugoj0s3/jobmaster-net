@@ -1,7 +1,9 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Services;
+using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -14,13 +16,13 @@ namespace JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
 
 /// <summary>
 /// Saves the <c>PendingSave</c> recurring schedules queued for a specific bucket on master.
-/// Must be activated via <see cref="DefineBucketId"/> before ticking; skips immediately
+/// Must be activated via <see cref="JobMaster.Sdk.Runners.BucketRunner.DefineBucket"/> before ticking; skips immediately
 /// if no bucket ID is set or the bucket is not in an Active or Completing state.
 /// Each tick leases a batch and hands it to <see cref="RecurringScheduleSavePendingOperation.SaveAndAckAsync"/>;
 /// a message not acked is leased again once its lease ends.
 /// Runs every <see cref="SucceedInterval"/> while the bucket is healthy.
 /// </summary>
-internal class PollingSaveRecurringScheduleRunner : BucketAwareRunner, ISaveRecurringSchedulerRunner
+internal class PollingSaveRecurringScheduleRunner : EngineBucketRunner, ISaveRecurringSchedulerRunner
 {
     private readonly TimeSpan interval = TimeSpan.FromSeconds(2.5);
 
@@ -28,14 +30,14 @@ internal class PollingSaveRecurringScheduleRunner : BucketAwareRunner, ISaveRecu
     private readonly IMasterBucketsService masterBucketsService;
     private readonly RecurringScheduleSavePendingOperation savePendingOperation;
     
-    public PollingSaveRecurringScheduleRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingSaveRecurringScheduleRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         savePendingOperation = new RecurringScheduleSavePendingOperation(backgroundAgentWorker);
     }
     
-    public override TimeSpan SucceedInterval => interval;
+    protected override TimeSpan DefaultSucceedInterval => interval;
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)
     {
@@ -45,13 +47,13 @@ internal class PollingSaveRecurringScheduleRunner : BucketAwareRunner, ISaveRecu
         }
         
         var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
-        if (bucket == null || (bucket.Status != BucketStatus.Active && bucket.Status != BucketStatus.Completing))
+        if (bucket == null || (bucket.Status != BucketRecordStatus.Active && bucket.Status != BucketRecordStatus.Completing))
         {
             return OnTickResult.Skipped(this);
         }
 
         var leasedSchedules = await agentJobsDispatcherService.LeaseSavePendingRecurAsync(
-            bucket.AgentConnectionId,
+            bucket.GetAgentConnectionId(),
             BucketId!,
             BackgroundAgentWorker.BucketBufferSize,
             JobSavePendingOperation.LeaseFor(BackgroundAgentWorker.BucketBufferSize));
@@ -65,15 +67,4 @@ internal class PollingSaveRecurringScheduleRunner : BucketAwareRunner, ISaveRecu
         return saved ? OnTickResult.Success(this) : OnTickResult.Failed(this);
     }
 
-
-    public void DefineBucketId(string bucketId)
-    {
-        if (string.IsNullOrEmpty(bucketId))
-            throw new ArgumentNullException(nameof(bucketId));
-        
-        if (!string.IsNullOrEmpty(BucketId))
-            throw new InvalidOperationException("BucketId is already defined.");
-        
-        this.BucketId = bucketId;
-    }
 }

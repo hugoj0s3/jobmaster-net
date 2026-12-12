@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.BucketSelector;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -8,7 +9,7 @@ namespace JobMaster.Engine.BucketSelector;
 [Obsolete]
 internal class SimpleRandomBucketSelectorAlgorithm : IBucketSelectorAlgorithm
 {
-    public BucketModel? Select(IList<BucketModel> availableBuckets)
+    public BucketRecord? Select(IList<BucketRecord> availableBuckets)
     {
         if (availableBuckets.IsNullOrEmpty())
         {

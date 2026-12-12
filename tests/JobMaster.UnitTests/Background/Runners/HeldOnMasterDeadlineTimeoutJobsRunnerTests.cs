@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -48,7 +49,7 @@ public class HeldOnMasterDeadlineTimeoutJobsRunnerTests
         var runner = new HeldOnMasterDeadlineTimeoutJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.JobsService.BulkUpdateRequests.Should().BeEmpty();
     }
 
@@ -68,7 +69,7 @@ public class HeldOnMasterDeadlineTimeoutJobsRunnerTests
         var runner = new HeldOnMasterDeadlineTimeoutJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         f.JobsService.BulkUpdateRequests.Should().BeEmpty();
     }
 
@@ -85,7 +86,7 @@ public class HeldOnMasterDeadlineTimeoutJobsRunnerTests
         var runner = new HeldOnMasterDeadlineTimeoutJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
         f.JobsService.BulkUpdateRequests.Should().BeEmpty();
     }
 
@@ -103,7 +104,7 @@ public class HeldOnMasterDeadlineTimeoutJobsRunnerTests
         var runner = new HeldOnMasterDeadlineTimeoutJobsRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.JobsService.BulkUpdateRequests.Should().NotBeEmpty();
 
         var updatedIds = f.JobsService.BulkUpdateRequests.SelectMany(r => r.JobIds).ToList();
@@ -125,6 +126,6 @@ public class HeldOnMasterDeadlineTimeoutJobsRunnerTests
 
         // No eligible jobs → no bulk update.
         f.JobsService.BulkUpdateRequests.Should().BeEmpty();
-        result.Status.Should().NotBe(TicketResultStatus.Failed);
+        result.Status.Should().NotBe(TickResultStatus.Failed);
     }
 }

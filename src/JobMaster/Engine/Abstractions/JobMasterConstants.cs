@@ -141,7 +141,7 @@ internal static class JobMasterConstants
     /// is treated as reserved (see <see cref="IsReservedAgentConnectionName"/>), so future reserved
     /// names are automatically covered without updating that check.
     /// </summary>
-    public const string ReservedAgentConnectionNamePrefix = "JMReserved-";
+    public const string ReservedAgentConnectionNamePrefix = JobMaster.Sdk.JobMasterReservedNames.Prefix;
 
     public const string StandaloneAgentConnName = ReservedAgentConnectionNamePrefix + "standalone";
 

@@ -1,7 +1,8 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -22,7 +23,7 @@ internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobR
     private readonly IMasterJobsService masterJobsService;
     private JobSavePendingOperation? savePendingOperation;
 
-    public NatsJetStreamDrainProcessingRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamDrainProcessingRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         jobmasterBaseLockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
@@ -36,7 +37,7 @@ internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobR
 
     protected override string GetRunnerDescription() => "DrainProcessingJob";
 
-    protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses() => new[] { BucketStatus.Draining };
+    protected override IReadOnlyCollection<BucketRecordStatus> ValidBucketStatuses() => new[] { BucketRecordStatus.Draining };
 
     protected override JobRecord Deserialize(string json) => AgentMessagePayloadMapper.DeserializeJob(json);
 

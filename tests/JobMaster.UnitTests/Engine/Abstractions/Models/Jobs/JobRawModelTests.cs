@@ -16,20 +16,21 @@ public class JobRawModelTests
 {
     // A fresh random ClusterId per bucket avoids collisions in JobMasterClusterConnectionConfig's
     // static registry across tests -- same pattern JobsExecutionEngineFixture uses -- since
-    // BucketModel.CanAssign() requires AgentConnectionId.IsValid(), which looks up a real
+    // BucketRecord.CanAssign() requires AgentConnectionId.IsValid(), which looks up a real
     // registered, ready cluster connection config for the bucket's ClusterId.
-    private static BucketModel NewAssignableBucket()
+    private static BucketRecord NewAssignableBucket()
     {
         var clusterId = $"c{JobMasterRandomUtil.NewGuid4():N}";
         var clusterConfig = JobMasterClusterConnectionConfig.Create(clusterId, "repo", "conn", isDefault: false);
         clusterConfig.MarkAsReady();
 
-        return new BucketModel(clusterId)
+        return new BucketRecord
         {
+            ClusterId = clusterId,
             Id = "bucket-1",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent-1"),
+            AgentConnectionId = new AgentConnectionId(clusterId, "agent-1").IdValue,
             AgentWorkerId = "worker-1",
-            HostId = new HostId(clusterId, "host-1")
+            HostId = new HostId(clusterId, "host-1").IdValue
         };
     }
 
@@ -84,9 +85,9 @@ public class JobRawModelTests
             "InBucket) makes that check permanently false for every scheduled job, silently " +
             "forcing all of them onto the slower publish-then-pull queue path instead.");
         job.BucketId.Should().Be(bucket.Id);
-        job.AgentConnectionId.Should().Be(bucket.AgentConnectionId!.IdValue);
+        job.AgentConnectionId.Should().Be(bucket.AgentConnectionId);
         job.AgentWorkerId.Should().Be(bucket.AgentWorkerId);
-        job.HostId.Should().Be(bucket.HostId!.IdValue);
+        job.HostId.Should().Be(bucket.HostId);
     }
 
     [Fact]

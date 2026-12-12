@@ -1,7 +1,8 @@
-﻿using JobMaster.Sdk.Keys;
+﻿using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Sdk.Services;
-using JobMaster.Engine.Abstractions.Background.Runners;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
@@ -24,7 +25,7 @@ internal class NatsJetStreamSaveRecurringScheduleRunner : NatsJetStreamRunnerBas
     private readonly JobMasterLockKeys lockKeys;
     private readonly RecurringScheduleSavePendingOperation savePendingOperation;
     
-    public NatsJetStreamSaveRecurringScheduleRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamSaveRecurringScheduleRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = BackgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         recurringSchedulePlanner = backgroundAgentWorker.GetClusterAwareService<IRecurringSchedulePlanner>();
@@ -37,7 +38,7 @@ internal class NatsJetStreamSaveRecurringScheduleRunner : NatsJetStreamRunnerBas
     protected override bool LostRisk() => true;
     protected override string GetRunnerDescription() => "SaveRecurringSchedule";
 
-    protected override IReadOnlyCollection<BucketStatus> ValidBucketStatuses() => new[] { BucketStatus.Active, BucketStatus.Completing };
+    protected override IReadOnlyCollection<BucketRecordStatus> ValidBucketStatuses() => new[] { BucketRecordStatus.Active, BucketRecordStatus.Completing };
 
     protected override RecurringScheduleRecord Deserialize(string json)
     {

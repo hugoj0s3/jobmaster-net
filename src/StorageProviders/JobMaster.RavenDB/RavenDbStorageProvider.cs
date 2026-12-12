@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.RavenDB;
 
-internal sealed class RavenDbStorageProvider : IJobMasterStorageProvider
+internal sealed class RavenDbStorageProvider : IMasterStorageProvider, IAgentStorageProvider
 {
     public string RepoType => RavenDbRepositoryConstants.RepoType;
 
@@ -30,6 +30,7 @@ internal sealed class RavenDbStorageProvider : IJobMasterStorageProvider
         builder.Services.AddSingleton<IRavenDbDocumentStoreManager>(sp => sp.GetRequiredKeyedService<IRavenDbDocumentStoreManager>(RepoType));
         builder.AddFingerprintResolver<RavenDbAgentRawFingerprintResolver>();
         builder.AddRawMessagesDispatcher<RavenDbRawMessagesDispatcherRepository, RavenDbRawMessagesDispatcherRepository>();
+        builder.UsePollingBucketRunners();
 
         builder.SetThrottling(
             maxBatchSize: RavenDbRepositoryConstants.MaxBatchSize,

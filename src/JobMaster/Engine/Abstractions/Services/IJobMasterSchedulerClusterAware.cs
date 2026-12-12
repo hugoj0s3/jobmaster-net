@@ -10,11 +10,11 @@ namespace JobMaster.Engine.Abstractions.Services;
 internal interface IJobMasterSchedulerClusterAware : IJobMasterClusterAwareService
 {
     // Schedule*: the bucket it was handed to on the agent transport, or null when it was stored on master.
-    BucketModel? Schedule(RecurringScheduleRecord rawModel);
-    BucketModel? Schedule(JobRecord job);
+    BucketRecord? Schedule(RecurringScheduleRecord rawModel);
+    BucketRecord? Schedule(JobRecord job);
 
-    Task<BucketModel?> ScheduleAsync(RecurringScheduleRecord rawModel);
-    Task<BucketModel?> ScheduleAsync(JobRecord job);
+    Task<BucketRecord?> ScheduleAsync(RecurringScheduleRecord rawModel);
+    Task<BucketRecord?> ScheduleAsync(JobRecord job);
     Task BulkScheduleAsync(List<JobRecord> jobs);
 
     // ConfirmOnMaster: saves each model on master (held on master / active) if it isn't there yet.

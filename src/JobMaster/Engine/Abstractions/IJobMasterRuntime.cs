@@ -1,5 +1,5 @@
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Background.Cancellation;
+using JobMaster.Sdk.Cancellation;
 
 namespace JobMaster.Engine.Abstractions;
 
@@ -13,7 +13,7 @@ internal interface IJobMasterRuntime
 
     JobMasterStopControlFactory StopControlFactory { get; }
     
-    IReadOnlyList<IJobMasterBackgroundAgentWorker> GetAllWorkers();
+    IReadOnlyList<IEngineAgentWorker> GetAllWorkers();
 
     /// <summary>
     /// Determines if the runtime started recently (within the last 2.5 minutes).

@@ -1,3 +1,5 @@
+using JobMaster.Engine.Models;
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Buckets;
@@ -35,10 +37,10 @@ public class ApiMasterBucketQueryCriteria
         {
             AgentConnectionId = AgentConnectionId,
             AgentWorkerId = AgentWorkerId,
-            Priority = Priority,
-            Status = Status,
+            Priority = Priority?.ToRecord(),
+            Status = Status?.ToRecord(),
             WorkerLane = WorkerLane,
-            BucketType = BucketType,
+            BucketType = BucketType?.ToRecord(),
             BucketIds = BucketIds ?? [],
         };
     }

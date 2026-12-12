@@ -55,7 +55,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var act = async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobPriority.High);
+        var act = async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
         act.Should().ThrowAsync<ArgumentException>().WithParameterName("workerId");
     }
 
@@ -100,7 +100,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var act =  async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobPriority.High);
+        var act =  async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
         act.Should().ThrowAsync<ArgumentException>().WithParameterName("Id");
 
         repo.Verify(x => x.Insert(It.IsAny<GenericRecordEntry>()), Times.Never);
@@ -157,13 +157,13 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var created = await sut.CreateAsync(new AgentConnectionId(clusterId, "agent"), "w", JobPriority.High);
+        var created = await sut.CreateAsync(new AgentConnectionId(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
 
         created.ClusterId.Should().Be(clusterId);
         created.AgentWorkerId.Should().Be("w");
-        created.Priority.Should().Be(JobPriority.High);
-        created.Status.Should().Be(BucketStatus.Active);
-        created.RepositoryTypeId.Should().Be("repo");
+        created.Priority.Should().Be(JobRecordPriority.High);
+        created.Status.Should().Be(BucketRecordStatus.Active);
+        created.RepoType.Should().Be("repo");
         created.WorkerLane.Should().Be("lane");
 
         inserted.Should().NotBeNull();
@@ -396,20 +396,21 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        var cachedBucket = new BucketModel(clusterId)
+        var cachedBucket = new BucketRecord
         {
+            ClusterId = clusterId,
             Id = "b1",
             Name = "b1",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
-            Priority = JobPriority.High,
-            Status = BucketStatus.Active,
+            AgentConnectionId = new AgentConnectionId(clusterId, "agent").IdValue,
+            Priority = JobRecordPriority.High,
+            Status = BucketRecordStatus.Active,
             CreatedAt = DateTime.UtcNow
         };
 
         var cacheKey = new JobMasterInMemoryKeys(clusterId).Bucket("b1");
         var cacheItemCreatedAt = DateTime.UtcNow;
-        cache.Setup(x => x.Get<BucketModel>(cacheKey))
-            .Returns(new JobMasterInMemoryCacheItem<BucketModel>(cacheItemCreatedAt, DateTime.UtcNow.AddMinutes(5), cachedBucket));
+        cache.Setup(x => x.Get<BucketRecord>(cacheKey))
+            .Returns(new JobMasterInMemoryCacheItem<BucketRecord>(cacheItemCreatedAt, DateTime.UtcNow.AddMinutes(5), cachedBucket));
 
         var sentinelKey = new JobMasterSentinelKeys(clusterId).Bucket("b1");
         sentinel.Setup(x => x.HasChangesAfter(sentinelKey, cacheItemCreatedAt, JobMasterConstants.BucketDefaultAllowDiscrepancy))
@@ -455,17 +456,17 @@ public class MasterBucketsServiceTests
         var logger = new Mock<IJobMasterLogger>();
 
         // Force cache miss
-        cache.Setup(x => x.Get<List<BucketModel>>(It.IsAny<string>())).Returns((JobMasterInMemoryCacheItem<List<BucketModel>>?)null);
+        cache.Setup(x => x.Get<List<BucketRecord>>(It.IsAny<string>())).Returns((JobMasterInMemoryCacheItem<List<BucketRecord>>?)null);
         cache.Setup(x => x.GetOrSet(
                 It.IsAny<string>(),
-                It.IsAny<Func<List<BucketModel>>>(),
+                It.IsAny<Func<List<BucketRecord>>>(),
                 It.IsAny<TimeSpan?>(),
                 It.IsAny<TimeSpan?>()))
-            .Returns<string, Func<List<BucketModel>>, TimeSpan?, TimeSpan?>((key, factory, _, __) =>
+            .Returns<string, Func<List<BucketRecord>>, TimeSpan?, TimeSpan?>((key, factory, _, __) =>
             {
                 var value = factory();
                 cache.Object.Set(key, value, null);
-                return new JobMasterInMemoryCacheItem<List<BucketModel>>(DateTime.UtcNow, DateTime.UtcNow.AddHours(8), value);
+                return new JobMasterInMemoryCacheItem<List<BucketRecord>>(DateTime.UtcNow, DateTime.UtcNow.AddHours(8), value);
             });
 
         var b1 = new BucketModel(clusterId)
@@ -512,8 +513,8 @@ public class MasterBucketsServiceTests
                 GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b3.Id, b3)
             });
 
-        selector.Setup(x => x.Select(It.IsAny<IList<BucketModel>>()))
-            .Returns<IList<BucketModel>>(lst => lst.FirstOrDefault());
+        selector.Setup(x => x.Select(It.IsAny<IList<BucketRecord>>()))
+            .Returns<IList<BucketRecord>>(lst => lst.FirstOrDefault());
 
         var sut = new MasterBucketsService(
             clusterConfig,
@@ -528,17 +529,17 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var selected = sut.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobPriority.High, "lane");
+        var selected = sut.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");
 
         selected.Should().NotBeNull();
         selected!.Id.Should().Be("b1");
 
         cache.Verify(x => x.Set(
             new JobMasterInMemoryKeys(clusterId).AllBuckets(),
-            It.Is<List<BucketModel>>(lst => lst.Select(x => x.Id).OrderBy(x => x).SequenceEqual(new[] { "b1", "b2", "b3" })),
+            It.Is<List<BucketRecord>>(lst => lst.Select(x => x.Id).OrderBy(x => x).SequenceEqual(new[] { "b1", "b2", "b3" })),
             null), Times.Once);
 
-        selector.Verify(x => x.Select(It.Is<IList<BucketModel>>(lst => lst.Count == 1 && lst[0].Id == "b1")), Times.Once);
+        selector.Verify(x => x.Select(It.Is<IList<BucketRecord>>(lst => lst.Count == 1 && lst[0].Id == "b1")), Times.Once);
     }
 
     [Fact]
@@ -559,17 +560,17 @@ public class MasterBucketsServiceTests
         var logger = new Mock<IJobMasterLogger>();
 
         // Force cache miss
-        cache.Setup(x => x.Get<List<BucketModel>>(It.IsAny<string>())).Returns((JobMasterInMemoryCacheItem<List<BucketModel>>?)null);
+        cache.Setup(x => x.Get<List<BucketRecord>>(It.IsAny<string>())).Returns((JobMasterInMemoryCacheItem<List<BucketRecord>>?)null);
         cache.Setup(x => x.GetOrSet(
                 It.IsAny<string>(),
-                It.IsAny<Func<List<BucketModel>>>(),
+                It.IsAny<Func<List<BucketRecord>>>(),
                 It.IsAny<TimeSpan?>(),
                 It.IsAny<TimeSpan?>()))
-            .Returns<string, Func<List<BucketModel>>, TimeSpan?, TimeSpan?>((key, factory, _, __) =>
+            .Returns<string, Func<List<BucketRecord>>, TimeSpan?, TimeSpan?>((key, factory, _, __) =>
             {
                 var value = factory();
                 cache.Object.Set(key, value, null);
-                return new JobMasterInMemoryCacheItem<List<BucketModel>>(DateTime.UtcNow, DateTime.UtcNow.AddHours(8), value);
+                return new JobMasterInMemoryCacheItem<List<BucketRecord>>(DateTime.UtcNow, DateTime.UtcNow.AddHours(8), value);
             });
 
         var b1 = new BucketModel(clusterId)
@@ -616,8 +617,8 @@ public class MasterBucketsServiceTests
                 GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, b3.Id, b3)
             });
 
-        selector.Setup(x => x.Select(It.IsAny<IList<BucketModel>>()))
-            .Returns<IList<BucketModel>>(lst => lst.FirstOrDefault());
+        selector.Setup(x => x.Select(It.IsAny<IList<BucketRecord>>()))
+            .Returns<IList<BucketRecord>>(lst => lst.FirstOrDefault());
 
         var sut = new MasterBucketsService(
             clusterConfig,
@@ -632,17 +633,17 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var selected = await sut.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobPriority.High, "lane");
+        var selected = await sut.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");
 
         selected.Should().NotBeNull();
         selected!.Id.Should().Be("b1");
 
         cache.Verify(x => x.Set(
             new JobMasterInMemoryKeys(clusterId).AllBuckets(),
-            It.Is<List<BucketModel>>(lst => lst.Select(x => x.Id).OrderBy(x => x).SequenceEqual(new[] { "b1", "b2", "b3" })),
+            It.Is<List<BucketRecord>>(lst => lst.Select(x => x.Id).OrderBy(x => x).SequenceEqual(new[] { "b1", "b2", "b3" })),
             null), Times.Once);
 
-        selector.Verify(x => x.Select(It.Is<IList<BucketModel>>(lst => lst.Count == 1 && lst[0].Id == "b1")), Times.Once);
+        selector.Verify(x => x.Select(It.Is<IList<BucketRecord>>(lst => lst.Count == 1 && lst[0].Id == "b1")), Times.Once);
     }
 
     private static string NewClusterId() => $"c{JobMasterRandomUtil.NewGuid4():N}";

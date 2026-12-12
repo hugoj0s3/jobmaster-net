@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
@@ -52,7 +53,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
         var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -67,7 +68,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
         var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
         var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
         f.RecurringSchedules.Schedules.Should().HaveCount(1); // not deleted
     }
 
@@ -105,7 +106,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
         var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedules.Schedules.Should().HaveCount(2); // active + recently terminated
         f.RecurringSchedules.Schedules.Should().NotContain(s =>
             s.TerminatedAt.HasValue && s.TerminatedAt.Value < DateTime.UtcNow.AddDays(-7));
@@ -121,7 +122,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
         var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedules.Schedules.Should().HaveCount(1);
     }
 
@@ -153,7 +154,7 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
         var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         f.RecurringSchedules.Schedules.Should().ContainSingle().Which.Id.Should().Be(unconfirmed.Id);
     }
 }

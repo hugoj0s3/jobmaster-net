@@ -8,6 +8,7 @@ using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Repositories;
 using JobMaster.Engine.Utils;
+using JobMaster.Sdk.Runners;
 using Microsoft.Extensions.DependencyInjection;
 using static JobMaster.Engine.Ioc.ClusterServiceKeys;
 
@@ -89,17 +90,30 @@ internal class JobMasterClusterAwareComponentFactory : IJobMasterClusterAwareCom
             ClusterServiceProvider.GetAgentRawFingerprintResolver(execution));
     }
 
-    public TBucketAwareRunner GetBucketAwareRunner<TBucketAwareRunner>(
-        string agentRepoTypeId, 
-        IJobMasterBackgroundAgentWorker backgroundWorker) 
-        where TBucketAwareRunner : class, IBucketAwareRunner
+    public TRunner CreateRunner<TRunner>(IEngineAgentWorker backgroundWorker)
+        where TRunner : class, IJobMasterRunner
     {
-        var factoryDelegate = ClusterServiceProvider
-            .GetRequiredKeyedService<Func<IJobMasterBackgroundAgentWorker, TBucketAwareRunner>>(
-                GetAgentJobsDispatcherKey(agentRepoTypeId)
-            );
+        var create = ClusterServiceProvider.GetService<Func<IEngineAgentWorker, TRunner>>()
+            ?? throw new InvalidOperationException($"No runner is registered for {typeof(TRunner).Name} on cluster '{ClusterId}'.");
 
-        // 2. Invoke the delegate, passing the runtime worker instance
-        return factoryDelegate(backgroundWorker);
+        return create(backgroundWorker);
     }
+
+    public TRunner CreateBucketRunner<TRunner>(string repoType, IEngineAgentWorker backgroundWorker)
+        where TRunner : class, IBucketRunner
+    {
+        var create = ClusterServiceProvider.GetKeyedService<Func<IEngineAgentWorker, TRunner>>(GetBucketRunnerKey(repoType))
+            ?? throw new InvalidOperationException($"No {typeof(TRunner).Name} is registered for repo type '{repoType}' on cluster '{ClusterId}'.");
+
+        return create(backgroundWorker);
+    }
+
+    public bool HasBucketRunner(Type runnerRole, string repoType)
+    {
+        var funcType = typeof(Func<,>).MakeGenericType(typeof(IEngineAgentWorker), runnerRole);
+        return ClusterServiceProvider is IKeyedServiceProvider keyed && keyed.GetKeyedService(funcType, GetBucketRunnerKey(repoType)) != null;
+    }
+
+    public IEnumerable<JobMaster.Sdk.Runners.IRunnersLoader> GetRunnersLoaders()
+        => ClusterServiceProvider.GetServices<JobMaster.Sdk.Runners.IRunnersLoader>();
 }

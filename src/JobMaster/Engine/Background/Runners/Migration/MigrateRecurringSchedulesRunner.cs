@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions;
@@ -22,14 +23,14 @@ namespace JobMaster.Engine.Background.Runners.Migration;
 /// so every <c>Active</c> schedule on a Migrating cluster is a migration candidate. If the target
 /// cluster isn't reachable, nothing is deleted here — schedules simply stay until the next tick.
 /// </summary>
-internal sealed class MigrateRecurringSchedulesRunner : JobMasterRunner
+internal sealed class MigrateRecurringSchedulesRunner : EngineRunner, IMigrateRecurringSchedulesRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IMasterRecurringSchedulesRepository schedulesRepo;
 
-    public MigrateRecurringSchedulesRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public MigrateRecurringSchedulesRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
@@ -120,6 +121,6 @@ internal sealed class MigrateRecurringSchedulesRunner : JobMasterRunner
     }
 
     // Archived clusters only get the odd late schedule; Migrating ones are draining real traffic.
-    public override TimeSpan SucceedInterval =>
+    protected override TimeSpan DefaultSucceedInterval =>
         clusterConfigService.Get()?.ClusterMode == ClusterConfigurationRecordMode.Archived ? TimeSpan.FromMinutes(2.5) : TimeSpan.FromSeconds(30);
 }

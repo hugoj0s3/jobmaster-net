@@ -1,4 +1,5 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Engine.Abstractions.Models.Jobs;
@@ -29,7 +30,7 @@ public class CancelJobsFromRecurScheduleInactiveOrCanceledRunnerTests
         var runner = new CancelJobsFromRecurScheduleInactiveOrCanceledRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Locked);
+        result.Status.Should().Be(TickResultStatus.Locked);
     }
 
     [Fact]
@@ -42,7 +43,7 @@ public class CancelJobsFromRecurScheduleInactiveOrCanceledRunnerTests
         var runner = new CancelJobsFromRecurScheduleInactiveOrCanceledRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Skipped);
+        result.Status.Should().Be(TickResultStatus.Skipped);
     }
 
     [Fact]
@@ -58,7 +59,7 @@ public class CancelJobsFromRecurScheduleInactiveOrCanceledRunnerTests
         var runner = new CancelJobsFromRecurScheduleInactiveOrCanceledRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         // Schedule should have IsJobCancellationPending cleared.
         var upserted = f.RecurringSchedulesService.Schedules.First(s => s.Id == schedule.Id);
         upserted.IsJobCancellationPending.Should().NotBeTrue();
@@ -84,7 +85,7 @@ public class CancelJobsFromRecurScheduleInactiveOrCanceledRunnerTests
         var runner = new CancelJobsFromRecurScheduleInactiveOrCanceledRunner(f.Worker.Object);
         var result = await runner.OnTickAsync(CancellationToken.None);
 
-        result.Status.Should().Be(TicketResultStatus.Success);
+        result.Status.Should().Be(TickResultStatus.Success);
         // Runner should have issued a bulk cancel request.
         f.JobsService.BulkUpdateRequests.Should().NotBeEmpty();
     }

@@ -1,28 +1,24 @@
 using JobMaster.Engine.Abstractions.Models.Agents;
+using JobMaster.Sdk.Runners;
 
 namespace JobMaster.Engine.Abstractions.Background;
 
 /// <summary>
 /// Base for runners that need the worker's own <see cref="AgentConnectionId"/> but aren't scoped to a
-/// single bucket (unlike <see cref="BucketAwareRunner"/>, which resolves its connection from the bucket
-/// it's assigned to). Only ever constructed from Full/Execution/Drain-mode loader paths in
-/// <c>JobMasterBackgroundAgentWorker</c>, which resolve the connection once (from
-/// <c>JobMasterAgentConnectionConfig</c>, guaranteed non-null for every non-Coordinator worker) and pass
-/// it down explicitly — there is no <c>AgentConnectionId</c> property on
-/// <c>IJobMasterBackgroundAgentWorker</c> at all, so a Coordinator-mode caller can't accidentally reach a
-/// runner that needs one without the compiler flagging the missing argument.
+/// single bucket (unlike <see cref="EngineBucketRunner"/>, which resolves its connection from the bucket
+/// it's assigned to). Only for workers that have an agent connection: every mode but Coordinator.
 /// </summary>
-internal abstract class AgentConnectionAwareRunner : JobMasterRunner
+internal abstract class AgentConnectionAwareRunner : EngineRunner
 {
     public AgentConnectionId AgentConnectionId { get; }
 
     protected AgentConnectionAwareRunner(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
-        AgentConnectionId agentConnectionId,
-        bool bucketAwareLifeCycle,
+        IEngineAgentWorker backgroundAgentWorker,
         bool useSemaphore = true)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle, useSemaphore)
+        : base(backgroundAgentWorker, useSemaphore)
     {
-        AgentConnectionId = agentConnectionId;
+        var agentConnectionId = backgroundAgentWorker.AgentConnectionId
+            ?? throw new InvalidOperationException($"{GetType().Name} needs an agent connection, but worker {backgroundAgentWorker.AgentWorkerId} has none.");
+        AgentConnectionId = new AgentConnectionId(agentConnectionId);
     }
 }

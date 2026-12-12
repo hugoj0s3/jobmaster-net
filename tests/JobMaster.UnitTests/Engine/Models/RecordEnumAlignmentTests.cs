@@ -17,6 +17,10 @@ public class RecordEnumAlignmentTests
     [InlineData(typeof(JobTriggerSourceType), typeof(JobRecordTriggerSourceType))]
     [InlineData(typeof(RecurringScheduleStatus), typeof(RecurringScheduleRecordStatus))]
     [InlineData(typeof(RecurringScheduleType), typeof(RecurringScheduleRecordType))]
+    [InlineData(typeof(AgentWorkerMode), typeof(AgentWorkerRecordMode))]
+    [InlineData(typeof(ClusterMode), typeof(ClusterConfigurationRecordMode))]
+    [InlineData(typeof(BucketStatus), typeof(BucketRecordStatus))]
+    [InlineData(typeof(BucketType), typeof(BucketRecordType))]
     public void PublicAndRecordEnums_HaveSameNamesAndNumbers(Type publicEnum, Type recordEnum)
     {
         NamesAndNumbers(recordEnum).Should().BeEquivalentTo(NamesAndNumbers(publicEnum),

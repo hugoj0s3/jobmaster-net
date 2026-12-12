@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
 ﻿using System.Collections.Concurrent;
@@ -19,16 +20,16 @@ namespace JobMaster.Engine.Background.Runners;
 /// The current worker is always skipped.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CleanupDeadWorkerRunner : JobMasterRunner
+internal class CleanupDeadWorkerRunner : EngineRunner, ICleanupDeadWorkerRunner
 {
     private readonly IMasterAgentWorkersService masterAgentWorkersService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly JobMasterLockKeys lockKeys;
     
-    public override TimeSpan SucceedInterval => TimeSpan.FromMinutes(5);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(5);
     
-    public CleanupDeadWorkerRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) 
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public CleanupDeadWorkerRunner(IEngineAgentWorker backgroundAgentWorker) 
+        : base(backgroundAgentWorker)
     {
         masterAgentWorkersService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentWorkersService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();

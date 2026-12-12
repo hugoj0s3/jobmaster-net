@@ -705,25 +705,25 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     }
     
     
-    private BucketModel? SaveJob(JobRecord jobRawModel)
+    private BucketRecord? SaveJob(JobRecord jobRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(jobRawModel.ClusterId);
         return service.Schedule(jobRawModel);
     }
 
-    private BucketModel? SaveRecurringSchedule(RecurringScheduleRecord recurringRawModel)
+    private BucketRecord? SaveRecurringSchedule(RecurringScheduleRecord recurringRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(recurringRawModel.ClusterId);
         return service.Schedule(recurringRawModel);
     }
 
-    private Task<BucketModel?> SaveJobAsync(JobRecord jobRawModel)
+    private Task<BucketRecord?> SaveJobAsync(JobRecord jobRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(jobRawModel.ClusterId);
         return service.ScheduleAsync(jobRawModel);
     }
 
-    private Task<BucketModel?> SaveRecurringScheduleAsync(RecurringScheduleRecord recurringRawModel)
+    private Task<BucketRecord?> SaveRecurringScheduleAsync(RecurringScheduleRecord recurringRawModel)
     {
         var service = EnsureGetSchedulerClusterAware(recurringRawModel.ClusterId);
         return service.ScheduleAsync(recurringRawModel);
@@ -776,12 +776,12 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     }
 
     // bucket: where the cluster-aware scheduler handed it on the agent transport; null = stored on master.
-    private static JobScheduleReceipt ToReceipt(JobRecord model, BucketModel? bucket) =>
+    private static JobScheduleReceipt ToReceipt(JobRecord model, BucketRecord? bucket) =>
         new(StatusOf(bucket), model);
 
-    private static RecurringScheduleReceipt ToReceipt(RecurringScheduleRecord model, BucketModel? bucket) =>
+    private static RecurringScheduleReceipt ToReceipt(RecurringScheduleRecord model, BucketRecord? bucket) =>
         new(StatusOf(bucket), model);
 
-    private static ScheduleReceiptStatus StatusOf(BucketModel? bucket) =>
+    private static ScheduleReceiptStatus StatusOf(BucketRecord? bucket) =>
         bucket is null ? ScheduleReceiptStatus.StoredOnMaster : ScheduleReceiptStatus.AcceptedOnTransport;
 }

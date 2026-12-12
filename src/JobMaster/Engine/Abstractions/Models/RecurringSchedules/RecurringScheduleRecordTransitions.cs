@@ -62,7 +62,7 @@ internal static class RecurringScheduleRecordTransitions
         schedule.AgentWorkerId = null;
     }
 
-    public static void AssignPendingRecurringScheduleToBucket(this RecurringScheduleRecord schedule, BucketModel bucketModel)
+    public static void AssignPendingRecurringScheduleToBucket(this RecurringScheduleRecord schedule, BucketRecord bucketModel)
     {
         if (bucketModel == null)
         {
@@ -76,9 +76,9 @@ internal static class RecurringScheduleRecordTransitions
 
         schedule.Status = RecurringScheduleRecordStatus.PendingSave;
         schedule.BucketId = bucketModel.Id;
-        schedule.SetAgentConnectionId(bucketModel.AgentConnectionId);
+        schedule.SetAgentConnectionId(bucketModel.GetAgentConnectionId());
         schedule.AgentWorkerId = bucketModel.AgentWorkerId;
-        schedule.SetHostId(bucketModel.HostId);
+        schedule.SetHostId(bucketModel.GetHostId());
     }
 
     public static bool TryToCancel(this RecurringScheduleRecord schedule)

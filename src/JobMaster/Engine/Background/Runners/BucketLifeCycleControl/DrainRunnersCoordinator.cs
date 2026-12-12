@@ -1,9 +1,9 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Background.Runners;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
@@ -24,16 +24,15 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// to <c>Draining</c> and starts all runners atomically under a per-bucket distributed lock.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class DrainRunnersCoordinator : AgentConnectionAwareRunner
+internal class DrainRunnersCoordinator : EngineRunner, IDrainRunnersCoordinator
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private JobMasterLockKeys lockKeys;
 
-    public DrainRunnersCoordinator(IJobMasterBackgroundAgentWorker backgroundAgentWorker, AgentConnectionId agentConnectionId, TimeSpan? succeedInterval = null) :
-        base(backgroundAgentWorker, agentConnectionId, bucketAwareLifeCycle: false, useSemaphore: true)
+    public DrainRunnersCoordinator(IEngineAgentWorker backgroundAgentWorker) :
+        base(backgroundAgentWorker)
     {
-        SucceedInterval = succeedInterval ?? TimeSpan.FromMinutes(1);
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
@@ -58,18 +57,12 @@ internal class DrainRunnersCoordinator : AgentConnectionAwareRunner
 
     private async Task CleanupDrainRunnersAsync(CancellationToken ct)
     {
-        var drainRunners = BackgroundAgentWorker.Runners.Snapshot()
-            .OfType<IDrainJobsRunner>()
-            .Cast<IBucketAwareRunner>()
-            .ToList();
-
-        var readyToDeleteRunners = BackgroundAgentWorker.Runners.Snapshot()
-            .OfType<MarkBucketReadyToDeleteRunner>()
-            .Cast<IBucketAwareRunner>()
-            .ToList();
-
-        var runnersToEvaluate = drainRunners
-            .Concat(readyToDeleteRunners)
+        var runnersToEvaluate = BackgroundAgentWorker.Runners
+            .Where(r => r is IDrainSavePendingJobsRunner
+                or IDrainProcessingJobsRunner
+                or IDrainSavePendingRecurringScheduleRunner
+                or IMarkBucketReadyToDeleteRunner)
+            .Cast<IBucketRunner>()
             .Where(r => !string.IsNullOrEmpty(r.BucketId))
             .ToList();
 
@@ -79,26 +72,23 @@ internal class DrainRunnersCoordinator : AgentConnectionAwareRunner
 
             var bucketId = runner.BucketId!;
             var bucket = masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
-            if (bucket == null || (bucket.Status != BucketStatus.Draining && bucket.Status != BucketStatus.ReadyToDrain))
+            if (bucket == null || (bucket.Status != BucketRecordStatus.Draining && bucket.Status != BucketRecordStatus.ReadyToDrain))
             {
-                await runner.StopAsync();
+                await BackgroundAgentWorker.StopRunnerAsync(runner);
             }
         }
     }
 
     private async Task CreateDrainRunners(CancellationToken ct)
     {
-        var readyToDrainBuckets = await masterBucketsService.QueryAllNoCacheAsync(BucketStatus.ReadyToDrain);
+        var readyToDrainBuckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.ReadyToDrain);
 
         var bucketToDrain = readyToDrainBuckets
-            .Where(b => b.Status == BucketStatus.ReadyToDrain)
+            .Where(b => b.Status == BucketRecordStatus.ReadyToDrain)
             .Where(b => b.AgentWorkerId == BackgroundAgentWorker.AgentWorkerId)
             .ToList();
 
-        var savePendingRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<IDrainSavePendingJobsRunner>().ToList();
-        var processingRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<IDrainProcessingJobsRunner>().ToList();
-        var recurringScheduleRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<IDrainSavePendingRecurringScheduleRunner>().ToList();
-        var readyToDeleteRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<MarkBucketReadyToDeleteRunner>().ToList();
+        var running = new DrainRunnersSnapshot(BackgroundAgentWorker.Runners);
 
         foreach (var bucket in bucketToDrain)
         {
@@ -122,36 +112,7 @@ internal class DrainRunnersCoordinator : AgentConnectionAwareRunner
                     continue;
                 }
 
-                if (!savePendingRunners.Any(r => r.BucketId == bucket.Id))
-                {
-                    var savePendingRunner = BackgroundAgentWorker.BucketRunnersFactory
-                        .NewDrainSavePendingJobsRunner(BackgroundAgentWorker, AgentConnectionId);
-                    savePendingRunner.DefineBucketId(bucket.Id);
-                    await savePendingRunner.StartAsync();
-                }
-
-                if (!processingRunners.Any(r => r.BucketId == bucket.Id))
-                {
-                    var processingRunner = BackgroundAgentWorker.BucketRunnersFactory
-                        .NewDrainProcessingJobsRunner(BackgroundAgentWorker, AgentConnectionId);
-                    processingRunner.DefineBucketId(bucket.Id);
-                    await processingRunner.StartAsync();
-                }
-
-                if (!recurringScheduleRunners.Any(r => r.BucketId == bucket.Id))
-                {
-                    var saveRecurringScheduleRunner = BackgroundAgentWorker.BucketRunnersFactory
-                        .NewDrainSavePendingRecurringScheduleRunner(BackgroundAgentWorker, AgentConnectionId);
-                    saveRecurringScheduleRunner.DefineBucketId(bucket.Id);
-                    await saveRecurringScheduleRunner.StartAsync();
-                }
-
-                if (!readyToDeleteRunners.Any(r => r.BucketId == bucket.Id))
-                {
-                    var readyToDeleteRunner = new MarkBucketReadyToDeleteRunner(BackgroundAgentWorker);
-                    readyToDeleteRunner.DefineBucketId(bucket.Id);
-                    await readyToDeleteRunner.StartAsync();
-                }
+                await StartMissingRunnersAsync(running, bucket);
 
                 await masterBucketsService.UpdateAsync(bucket);
                 logger.Info($"Bucket {bucket.Id} is draining", JobMasterLogCategory.Bucket, bucket.Id);
@@ -165,17 +126,14 @@ internal class DrainRunnersCoordinator : AgentConnectionAwareRunner
 
     private async Task RecoverDrainRunnersAsync(CancellationToken ct)
     {
-        var drainingBuckets = await masterBucketsService.QueryAllNoCacheAsync(BucketStatus.Draining);
+        var drainingBuckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.Draining);
 
         var bucketsToRecover = drainingBuckets
-            .Where(b => b.Status == BucketStatus.Draining)
+            .Where(b => b.Status == BucketRecordStatus.Draining)
             .Where(b => b.AgentWorkerId == BackgroundAgentWorker.AgentWorkerId)
             .ToList();
 
-        var savePendingRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<IDrainSavePendingJobsRunner>().ToList();
-        var processingRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<IDrainProcessingJobsRunner>().ToList();
-        var recurringScheduleRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<IDrainSavePendingRecurringScheduleRunner>().ToList();
-        var readyToDeleteRunners = BackgroundAgentWorker.Runners.Snapshot().OfType<MarkBucketReadyToDeleteRunner>().ToList();
+        var running = new DrainRunnersSnapshot(BackgroundAgentWorker.Runners);
 
         foreach (var bucket in bucketsToRecover)
         {
@@ -186,61 +144,58 @@ internal class DrainRunnersCoordinator : AgentConnectionAwareRunner
                 break;
             }
 
-            var missing = new List<string>();
-
-            if (!savePendingRunners.Any(r => r.BucketId == bucket.Id))
-                missing.Add(nameof(IDrainSavePendingJobsRunner));
-
-            if (!processingRunners.Any(r => r.BucketId == bucket.Id))
-                missing.Add(nameof(IDrainProcessingJobsRunner));
-
-            if (!recurringScheduleRunners.Any(r => r.BucketId == bucket.Id))
-                missing.Add(nameof(IDrainSavePendingRecurringScheduleRunner));
-
-            if (!readyToDeleteRunners.Any(r => r.BucketId == bucket.Id))
-                missing.Add(nameof(MarkBucketReadyToDeleteRunner));
-
+            var missing = running.MissingFor(bucket.Id);
             if (!missing.Any())
             {
                 continue;
             }
 
-            logger.Warn($"Draining bucket {bucket.Id} has missing runners: {string.Join(", ", missing)}. Recovering.", JobMasterLogCategory.Bucket, bucket.Id);
+            logger.Warn($"Draining bucket {bucket.Id} has missing runners: {string.Join(", ", missing.Select(t => t.Name))}. Recovering.", JobMasterLogCategory.Bucket, bucket.Id);
 
-            if (!savePendingRunners.Any(r => r.BucketId == bucket.Id))
-            {
-                var savePendingRunner = BackgroundAgentWorker.BucketRunnersFactory
-                    .NewDrainSavePendingJobsRunner(BackgroundAgentWorker, AgentConnectionId);
-                savePendingRunner.DefineBucketId(bucket.Id);
-                await savePendingRunner.StartAsync();
-            }
-
-            if (!processingRunners.Any(r => r.BucketId == bucket.Id))
-            {
-                var processingRunner = BackgroundAgentWorker.BucketRunnersFactory
-                    .NewDrainProcessingJobsRunner(BackgroundAgentWorker, AgentConnectionId);
-                processingRunner.DefineBucketId(bucket.Id);
-                await processingRunner.StartAsync();
-            }
-
-            if (!recurringScheduleRunners.Any(r => r.BucketId == bucket.Id))
-            {
-                var saveRecurringScheduleRunner = BackgroundAgentWorker.BucketRunnersFactory
-                    .NewDrainSavePendingRecurringScheduleRunner(BackgroundAgentWorker, AgentConnectionId);
-                saveRecurringScheduleRunner.DefineBucketId(bucket.Id);
-                await saveRecurringScheduleRunner.StartAsync();
-            }
-
-            if (!readyToDeleteRunners.Any(r => r.BucketId == bucket.Id))
-            {
-                var readyToDeleteRunner = new MarkBucketReadyToDeleteRunner(BackgroundAgentWorker);
-                readyToDeleteRunner.DefineBucketId(bucket.Id);
-                await readyToDeleteRunner.StartAsync();
-            }
+            await StartMissingRunnersAsync(running, bucket);
         }
     }
 
-    public override TimeSpan SucceedInterval { get; }
+    private async Task StartMissingRunnersAsync(DrainRunnersSnapshot running, BucketRecord bucket)
+    {
+        var missing = running.MissingFor(bucket.Id);
+
+        if (missing.Contains(typeof(IDrainSavePendingJobsRunner)))
+            await BackgroundAgentWorker.StartBucketRunnerAsync<IDrainSavePendingJobsRunner>(bucket);
+
+        if (missing.Contains(typeof(IDrainProcessingJobsRunner)))
+            await BackgroundAgentWorker.StartBucketRunnerAsync<IDrainProcessingJobsRunner>(bucket);
+
+        if (missing.Contains(typeof(IDrainSavePendingRecurringScheduleRunner)))
+            await BackgroundAgentWorker.StartBucketRunnerAsync<IDrainSavePendingRecurringScheduleRunner>(bucket);
+
+        if (missing.Contains(typeof(IMarkBucketReadyToDeleteRunner)))
+            await BackgroundAgentWorker.StartBucketRunnerAsync<IMarkBucketReadyToDeleteRunner>(bucket);
+    }
+
+    /// <summary>The drain runners the worker had when the tick started, by role.</summary>
+    private sealed class DrainRunnersSnapshot
+    {
+        private static readonly Type[] Roles =
+        {
+            typeof(IDrainSavePendingJobsRunner),
+            typeof(IDrainProcessingJobsRunner),
+            typeof(IDrainSavePendingRecurringScheduleRunner),
+            typeof(IMarkBucketReadyToDeleteRunner),
+        };
+
+        private readonly IList<IBucketRunner> runners;
+
+        public DrainRunnersSnapshot(IEnumerable<IJobMasterRunner> running)
+        {
+            runners = running.OfType<IBucketRunner>().ToList();
+        }
+
+        public IList<Type> MissingFor(string bucketId) =>
+            Roles.Where(role => !runners.Any(r => r.BucketId == bucketId && role.IsInstanceOfType(r))).ToList();
+    }
+
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(1);
     
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(10);
 }

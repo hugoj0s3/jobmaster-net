@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
@@ -16,7 +17,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// was deleted, allowing the runner to drain large backlogs quickly before returning to
 /// its normal <see cref="SucceedInterval"/>.
 /// </summary>
-internal sealed class DeleteExpiredGenericRecordsRunner : JobMasterRunner
+internal sealed class DeleteExpiredGenericRecordsRunner : EngineRunner, IDeleteExpiredGenericRecordsRunner
 {
     private readonly IMasterGenericRecordRepository masterGenericRecordRepository;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -24,8 +25,8 @@ internal sealed class DeleteExpiredGenericRecordsRunner : JobMasterRunner
     
     private readonly ConsecutiveBurstLimiter burstLimiter;
 
-    public DeleteExpiredGenericRecordsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public DeleteExpiredGenericRecordsRunner(IEngineAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         masterGenericRecordRepository = backgroundAgentWorker.GetClusterAwareRepository<IMasterGenericRecordRepository>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
@@ -64,5 +65,5 @@ internal sealed class DeleteExpiredGenericRecordsRunner : JobMasterRunner
         }
     }
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromHours(1);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromHours(1);
 }

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Background;
@@ -15,24 +16,19 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// execution across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class StaticRecurringDefinitionsKeepAliveRunner : JobMasterRunner
+internal class StaticRecurringDefinitionsKeepAliveRunner : EngineRunner, IStaticRecurringDefinitionsKeepAliveRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly JobMasterLockKeys lockKeys;
 
-    public override TimeSpan SucceedInterval => TimeSpan.FromMinutes(1);
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(1);
 
-    public StaticRecurringDefinitionsKeepAliveRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public StaticRecurringDefinitionsKeepAliveRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
-    }
-
-    public override Task OnStartAsync(CancellationToken ct)
-    {
-        return Task.CompletedTask;
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

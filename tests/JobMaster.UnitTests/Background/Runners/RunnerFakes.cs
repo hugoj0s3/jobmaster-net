@@ -288,19 +288,19 @@ internal static class RunnerFakes
         public JobMasterClusterConnectionConfig ClusterConnConfig { get; } = null!;
         IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
-        public List<BucketModel> Buckets { get; } = new();
+        public List<BucketRecord> Buckets { get; } = new();
         public List<string> DestroyedBucketIds { get; } = new();
-        public List<BucketModel> UpdatedBuckets { get; } = new();
+        public List<BucketRecord> UpdatedBuckets { get; } = new();
 
-        public BucketModel? Get(string bucketId, TimeSpan? allowedDiscrepancy)
+        public BucketRecord? Get(string bucketId, TimeSpan? allowedDiscrepancy)
             => Buckets.FirstOrDefault(b => b.Id == bucketId);
 
-        public Task<BucketModel?> GetNoCacheAsync(string bucketId)
+        public Task<BucketRecord?> GetNoCacheAsync(string bucketId)
             => Task.FromResult(Buckets.FirstOrDefault(b => b.Id == bucketId));
 
-        public IList<BucketModel> Query(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
+        public IList<BucketRecord> Query(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
         {
-            IEnumerable<BucketModel> result = Buckets;
+            IEnumerable<BucketRecord> result = Buckets;
 
             if (criteria.Statuses.Count > 0)
                 result = result.Where(b => criteria.Statuses.Contains(b.Status));
@@ -311,26 +311,26 @@ internal static class RunnerFakes
             return result.ToList();
         }
 
-        public Task<IList<BucketModel>> QueryAsync(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
+        public Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
             => Task.FromResult(Query(criteria, allowedDiscrepancy));
 
-        public Task<IList<BucketModel>> QueryAllNoCacheAsync(BucketStatus? bucketStatus = null)
+        public Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null)
         {
-            IEnumerable<BucketModel> result = Buckets;
+            IEnumerable<BucketRecord> result = Buckets;
             if (bucketStatus.HasValue)
                 result = result.Where(b => b.Status == bucketStatus.Value);
-            return Task.FromResult<IList<BucketModel>>(result.ToList());
+            return Task.FromResult<IList<BucketRecord>>(result.ToList());
         }
 
-        public IList<BucketModel> QueryAllNoCache(BucketStatus? bucketStatus = null)
+        public IList<BucketRecord> QueryAllNoCache(BucketRecordStatus? bucketStatus = null)
         {
-            IEnumerable<BucketModel> result = Buckets;
+            IEnumerable<BucketRecord> result = Buckets;
             if (bucketStatus.HasValue)
                 result = result.Where(b => b.Status == bucketStatus.Value);
             return result.ToList();
         }
 
-        public Task UpdateAsync(BucketModel model)
+        public Task UpdateAsync(BucketRecord model)
         {
             UpdatedBuckets.Add(model);
             var idx = Buckets.FindIndex(b => b.Id == model.Id);
@@ -346,29 +346,30 @@ internal static class RunnerFakes
             return Task.CompletedTask;
         }
 
-        public BucketModel? SelectBucket(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
-            => Buckets.FirstOrDefault(b => b.Status == BucketStatus.Active);
+        public BucketRecord? SelectBucket(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
+            => Buckets.FirstOrDefault(b => b.Status == BucketRecordStatus.Active);
 
-        public Task<BucketModel?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobPriority? jobPriority = null, string? workerLane = null)
+        public Task<BucketRecord?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
             => Task.FromResult(SelectBucket(allowedDiscrepancy, jobPriority, workerLane));
 
-        public Task<BucketModel> CreateAsync(
-            AgentConnectionId agentConnectionId, string workerId, JobPriority priority, BucketType type = BucketType.Standard)
+        public Task<BucketRecord> CreateAsync(
+            string agentConnectionId, string workerId, JobRecordPriority priority, BucketRecordType type = BucketRecordType.Standard)
         {
-            var bucket = new BucketModel(agentConnectionId.ClusterId)
+            var bucket = new BucketRecord
             {
+                ClusterId = new AgentConnectionId(agentConnectionId).ClusterId,
                 Id = $"{workerId}:{type}:{Guid.NewGuid():N}",
                 AgentConnectionId = agentConnectionId,
                 AgentWorkerId = workerId,
                 Priority = priority,
-                Status = BucketStatus.Active,
+                Status = BucketRecordStatus.Active,
                 BucketType = type,
             };
             Buckets.Add(bucket);
             return Task.FromResult(bucket);
         }
 
-        public void Update(BucketModel model) => throw new NotImplementedException();
+        public void Update(BucketRecord model) => throw new NotImplementedException();
 
         public Task<int> CountAsync(MasterBucketQueryCriteria criteria) => throw new NotImplementedException();
         public int Count(MasterBucketQueryCriteria criteria) => throw new NotImplementedException();

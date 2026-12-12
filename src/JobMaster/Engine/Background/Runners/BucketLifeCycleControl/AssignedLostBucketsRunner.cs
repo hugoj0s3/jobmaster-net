@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Sdk.Services;
@@ -24,26 +25,22 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// lock prevents concurrent reassignment across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class AssignedLostBucketsRunner : JobMasterRunner
+internal class AssignedLostBucketsRunner : EngineRunner, IAssignedLostBucketsRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly IMasterAgentWorkersService masterAgentWorkersService;
     private readonly JobMasterLockKeys lockKeys;
     
-    public override TimeSpan SucceedInterval { get; }
+    protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(1);
         
-    public AssignedLostBucketsRunner(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker, 
-        TimeSpan? succeedInterval = null) : 
-        base(backgroundAgentWorker, bucketAwareLifeCycle: false, useSemaphore: true)
+    public AssignedLostBucketsRunner(IEngineAgentWorker backgroundAgentWorker) : 
+        base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         masterAgentWorkersService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentWorkersService>();
-        
-        SucceedInterval = succeedInterval ?? TimeSpan.FromMinutes(1);
     }
     
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)
@@ -61,12 +58,12 @@ internal class AssignedLostBucketsRunner : JobMasterRunner
 
         try
         {
-            var buckets = await masterBucketsService.QueryAllNoCacheAsync(BucketStatus.Lost);
-            var lostBuckets = buckets.Where(b => b.Status == BucketStatus.Lost);
+            var buckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.Lost);
+            var lostBuckets = buckets.Where(b => b.Status == BucketRecordStatus.Lost);
 
             var workers = await masterAgentWorkersService.QueryWorkersAsync(useCache: false);
             var workersAlive = workers.Where(x => x.IsAlive()).ToList();
-            var bucketsWithoutWorker = new List<BucketModel>();
+            var bucketsWithoutWorker = new List<BucketRecord>();
 
             foreach (var bucket in lostBuckets)
             {
@@ -80,7 +77,7 @@ internal class AssignedLostBucketsRunner : JobMasterRunner
 
                 try
                 {
-                    if (bucket.BucketType == BucketType.Fallback)
+                    if (bucket.BucketType == BucketRecordType.Fallback)
                     {
                         // Draining exists to protect two things: save-pending jobs (at risk of being
                         // lost if not yet durably queued) and jobs reserved for execution (fast
@@ -103,7 +100,7 @@ internal class AssignedLostBucketsRunner : JobMasterRunner
 
                     var workerToSelect = workersAlive
                         .Where(x => x.Mode.IsFullOr(AgentWorkerMode.Drain)) // Only drain and full workers can be assigned to lost buckets.
-                        .Where(x => x.AgentConnectionId == bucket.AgentConnectionId.IdValue)
+                        .Where(x => x.AgentConnectionId == bucket.AgentConnectionId)
                         .ToList();
 
                     if (!workerToSelect.Any())
@@ -133,7 +130,7 @@ internal class AssignedLostBucketsRunner : JobMasterRunner
 
             // One line per agent connection; the bucket Lost the longest decides the level. A restart or deploy (or a
             // test stopping every worker) stays within the grace period, so only Warns.
-            foreach (var connectionBuckets in bucketsWithoutWorker.GroupBy(b => b.AgentConnectionId.IdValue))
+            foreach (var connectionBuckets in bucketsWithoutWorker.GroupBy(b => b.AgentConnectionId))
             {
                 var lostSince = connectionBuckets.Min(b => b.LastStatusChangeAt);
                 var message = $"No Full or Drain worker alive for agent connection {connectionBuckets.Key}: " +
