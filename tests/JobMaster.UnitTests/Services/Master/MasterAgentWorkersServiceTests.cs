@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using FluentAssertions;
@@ -329,7 +330,7 @@ public class MasterAgentWorkersServiceTests
 
     private static HostRecord NewHost(string clusterId, string hostName)
     {
-        var hostId = new HostId(clusterId, hostName);
+        var hostId = new HostIdRecord(clusterId, hostName);
         return new HostRecord { ClusterId = clusterId, Id = hostId.IdValue, HostDisplayName = hostId.HostDisplayName };
     }
 }

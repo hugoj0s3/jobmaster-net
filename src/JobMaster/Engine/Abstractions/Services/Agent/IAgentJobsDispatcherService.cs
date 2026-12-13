@@ -21,8 +21,8 @@ internal interface IAgentJobsDispatcherService : IJobMasterClusterAwareService
 
     Task<string> PushSavePendingJobAsync(JobRecord jobRaw, OperationThrottler? throttler = null);
 
-    Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null);
-    Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null);
+    Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null);
+    Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null);
 
     string PushSavePendingRecur(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null);
 
@@ -30,36 +30,36 @@ internal interface IAgentJobsDispatcherService : IJobMasterClusterAwareService
 
     Task<string> PushForProcessingAsync(JobRecord jobRaw, OperationThrottler? throttler = null);
 
-    Task<IList<JobRecord>> PullForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null);
+    Task<IList<JobRecord>> PullForProcessingAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null);
 
     /// <summary>
     /// Leases pending-save jobs: the first half of lease + ack, explained on
     /// <see cref="Repositories.Agent.IAgentJobsDispatcherRepository.LeaseSavePendingJobsAsync"/>. Ack them with
     /// <see cref="AckSavePendingJobsAsync"/> once on master; an unacked one is leased again after its lease.
     /// </summary>
-    Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null);
+    Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null);
 
     /// <summary>
     /// Acks leased jobs (removes their messages): the second half of <see cref="LeaseSavePendingJobsAsync"/>. Only
     /// for jobs now on master.
     /// </summary>
-    Task AckSavePendingJobsAsync(AgentConnectionId agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null);
+    Task AckSavePendingJobsAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null);
 
     /// <summary>
     /// Leases pending-save recurring schedules: lease + ack as for <see cref="LeaseSavePendingJobsAsync"/>, acked
     /// with <see cref="AckSavePendingRecurAsync"/>.
     /// </summary>
-    Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(AgentConnectionId agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null);
+    Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null);
 
     /// <summary>
     /// Acks leased recurring schedules (removes their messages): the second half of
     /// <see cref="LeaseSavePendingRecurAsync"/>. Only for schedules now on master.
     /// </summary>
-    Task AckSavePendingRecurAsync(AgentConnectionId agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null);
+    Task AckSavePendingRecurAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null);
 
-    Task<bool> HasJobsAsync(AgentConnectionId agentConnectionId, string bucketId);
+    Task<bool> HasJobsAsync(AgentConnectionIdRecord agentConnectionId, string bucketId);
 
-    Task CreateBucketAsync(AgentConnectionId agentConnectionId, string bucketId);
+    Task CreateBucketAsync(AgentConnectionIdRecord agentConnectionId, string bucketId);
 
-    Task DestroyBucketAsync(AgentConnectionId agentConnectionId, string bucketId);
+    Task DestroyBucketAsync(AgentConnectionIdRecord agentConnectionId, string bucketId);
 }

@@ -31,7 +31,7 @@ public sealed class HybridAgentConnectionIntegrationTests : IAsyncLifetime
 
     private IJobMasterClusterAwareComponentFactory factory = null!;
     private JobMasterAgentConnectionConfig agentConfig = null!;
-    private AgentConnectionId agentConnectionId = null!;
+    private AgentConnectionIdRecord agentConnectionId = null!;
 
     public HybridAgentConnectionIntegrationTests(RepoConformanceBootstrap bootstrap)
     {
@@ -46,7 +46,7 @@ public sealed class HybridAgentConnectionIntegrationTests : IAsyncLifetime
         agentConfig = JobMasterClusterConnectionConfig
             .Get(RepoConformanceBootstrap.HybridClusterId, includeNotReady: true)
             .GetAgentConnectionConfig(RepoConformanceBootstrap.HybridAgentConnectionName);
-        agentConnectionId = new AgentConnectionId(agentConfig.Id);
+        agentConnectionId = new AgentConnectionIdRecord(agentConfig.Id);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;

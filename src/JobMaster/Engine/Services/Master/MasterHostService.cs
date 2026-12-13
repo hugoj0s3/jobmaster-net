@@ -75,7 +75,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
 
     public async Task<HostRecord> RegisterNewHostAsync()
     {
-        var hostId = new HostId(ClusterConnConfig.ClusterId, Environment.MachineName);
+        var hostId = new HostIdRecord(ClusterConnConfig.ClusterId, Environment.MachineName);
         var process = Process.GetCurrentProcess();
         var hostStats = await CaptureStatsAsync(hostId, process);
        
@@ -112,7 +112,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
             return;
         }
 
-        var hostStats = await CaptureStatsAsync(HostId.Recover(host.HostDisplayName, hostId));
+        var hostStats = await CaptureStatsAsync(HostIdRecord.Recover(host.HostDisplayName, hostId));
         host.CpuUsagePercent = hostStats.CpuUsagePercent;
         host.DiskAvailableBytes = hostStats.DiskAvailableBytes;
         host.MemoryTotalBytes = hostStats.MemoryTotalBytes;
@@ -155,7 +155,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         return allHostRecords.Select(x => x.ToObject<StoredHost>()).ToList();
     }
     
-    private async Task<HostStatsInfo> CaptureStatsAsync(HostId hostId, Process? process = null)
+    private async Task<HostStatsInfo> CaptureStatsAsync(HostIdRecord hostId, Process? process = null)
     {
         return await hostStatsProvider.GetStatsAsync();
     }

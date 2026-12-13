@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.SqlServer;
 using JobMaster.SqlServer.Agents;
@@ -14,7 +15,7 @@ public class SqlServerRepositoryFixture : RepositoryFixtureBase
 {
     internal override string ClusterId { get; set; } = RepoConformanceBootstrap.SqlServerClusterId;
 
-    internal override AgentConnectionId AgentConnectionId { get; set; } = null!;
+    internal override AgentConnectionIdRecord AgentConnectionId { get; set; } = null!;
 
     internal override IMasterJobsRepository MasterJobs { get; set; } = null!;
     internal override IMasterRecurringSchedulesRepository MasterRecurringSchedules { get; set; } = null!;
@@ -61,6 +62,6 @@ public class SqlServerRepositoryFixture : RepositoryFixtureBase
         rawRepo.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         AgentMessages = rawRepo;
 
-        AgentConnectionId = new AgentConnectionId(ClusterId, RepoConformanceBootstrap.SqlServerAgentConnectionName);
+        AgentConnectionId = new AgentConnectionIdRecord(ClusterId, RepoConformanceBootstrap.SqlServerAgentConnectionName);
     }
 }

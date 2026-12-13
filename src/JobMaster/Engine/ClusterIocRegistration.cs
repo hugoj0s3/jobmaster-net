@@ -106,7 +106,7 @@ internal class ClusterIocRegistration : IClusterIocRegistration
         where TImplementation : class, TRunner
     {
         // A Func, not the runner: the worker is a constructor argument only known when the runner starts.
-        ClusterServices.AddTransient<Func<IEngineAgentWorker, TRunner>>(
+        ClusterServices.AddTransient<Func<IJobMasterBackgroundAgentWorker, TRunner>>(
             sp => worker => ActivatorUtilities.CreateInstance<TImplementation>(sp, worker));
     }
 
@@ -116,7 +116,7 @@ internal class ClusterIocRegistration : IClusterIocRegistration
     {
         RepoTypeAndFingerprintUtil.ValidateSingleRepoTypeId(repoType);
 
-        ClusterServices.AddKeyedTransient<Func<IEngineAgentWorker, TRunner>>(
+        ClusterServices.AddKeyedTransient<Func<IJobMasterBackgroundAgentWorker, TRunner>>(
             ClusterServiceKeys.GetBucketRunnerKey(repoType),
             (sp, _) => worker => ActivatorUtilities.CreateInstance<TImplementation>(sp, worker));
     }

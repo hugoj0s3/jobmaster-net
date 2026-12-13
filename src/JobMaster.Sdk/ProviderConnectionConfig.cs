@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 namespace JobMaster.Sdk;
 
 /// <summary>Where a provider stores data: its repository type, connection string and provider options.</summary>
@@ -14,6 +15,15 @@ public interface IProviderConnectionConfig
 public interface IClusterConnectionConfig : IProviderConnectionConfig
 {
     string ClusterId { get; }
+
+    /// <summary>
+    /// The cluster's agent connection with the given id or name.
+    /// Throws <see cref="KeyNotFoundException"/> when the cluster has no such connection.
+    /// </summary>
+    IAgentConnectionConfig GetAgentConnectionConfig(string idOrName);
+
+    /// <summary>Whether jobs of <paramref name="priority"/> are disabled on the cluster.</summary>
+    bool IsPriorityDisabled(JobRecordPriority priority);
 }
 
 /// <summary>

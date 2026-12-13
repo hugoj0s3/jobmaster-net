@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
 using JobMaster.Engine.Abstractions.Config;
@@ -95,7 +96,7 @@ internal static class AgentConnectionsEndpoints
         }
         
         // Parsing validates the id's format before it reaches storage.
-        var connectionId = new AgentConnectionId(agentConnectionId);
+        var connectionId = new AgentConnectionIdRecord(agentConnectionId);
         var agentConnection = await service.GetConnectionAsync(connectionId.IdValue);
         
         if (agentConnection == null)

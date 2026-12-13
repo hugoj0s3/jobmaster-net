@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Runners;
+﻿using JobMaster.Sdk;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions;
@@ -17,12 +18,12 @@ namespace JobMaster.Engine.Background.Runners.DrainRunners;
 
 internal class PollingDrainProcessingJobsRunner : DrainJobsRunnerBase, IDrainProcessingJobsRunner
 {
-    private JobSavePendingOperation? savePendingOperation;
+    private IJobSavePendingOperation? savePendingOperation;
 
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(3);
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(2.5);
     
-    public PollingDrainProcessingJobsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingDrainProcessingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
     }
 
@@ -47,7 +48,7 @@ internal class PollingDrainProcessingJobsRunner : DrainJobsRunnerBase, IDrainPro
             return OnTickResult.Skipped(TimeSpan.FromMinutes(1));
         }
 
-        savePendingOperation ??= new JobSavePendingOperation(BackgroundAgentWorker, BucketId!);
+        savePendingOperation ??= BackgroundAgentWorker.CreateJobSavePendingOperation(BucketId!);
 
         if (!await savePendingOperation.HoldDrainedJobsOnMasterAsync(processingJobs))
         {

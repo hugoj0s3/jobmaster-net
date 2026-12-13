@@ -55,7 +55,7 @@ public class AgentJobsDispatcherServiceTests
         clusterConfig.AddAgentConnectionString("agent", "conn", "repo");
         clusterConfig.MarkAsReady();
 
-        var agentConnId = new AgentConnectionId(clusterId, "agent");
+        var agentConnId = new AgentConnectionIdRecord(clusterId, "agent");
         
         var bucketId = "b1";
 
@@ -67,7 +67,7 @@ public class AgentJobsDispatcherServiceTests
             .Returns("job-id-1");
 
         var factory = new Mock<IAgentComponentFactory>(MockBehavior.Strict);
-        factory.Setup(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue))).Returns(repo.Object);
+        factory.Setup(x => x.GetRepository(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agentConnId.IdValue))).Returns(repo.Object);
 
         var sut = new AgentJobsDispatcherService(clusterConfig, factory.Object, new Mock<IJobMasterLogger>().Object);
 
@@ -84,14 +84,14 @@ public class AgentJobsDispatcherServiceTests
             AgentConnectionId = agentConnId.IdValue,
             BucketId = bucketId,
             AgentWorkerId = "worker1",
-            HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost").IdValue,
+            HostId = new JobMaster.Sdk.Models.HostIdRecord(clusterId, "testhost").IdValue,
             HostDisplayName = "testhost",
         };
 
         sut.PushSavePendingJob(job);
 
         repo.Verify(x => x.PushSavePendingJob(It.Is<JobRecord>(j => j.Id == job.Id)), Times.Once);
-        factory.Verify(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
+        factory.Verify(x => x.GetRepository(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
         repo.Verify(x => x.PushSavePendingJob(It.Is<JobRecord>(j => j.Id == job.Id)), Times.Once);
     }
 
@@ -103,7 +103,7 @@ public class AgentJobsDispatcherServiceTests
         clusterConfig.AddAgentConnectionString("agent", "conn", "repo");
         clusterConfig.MarkAsReady();
 
-        var agentConnId = new AgentConnectionId(clusterId, "agent");
+        var agentConnId = new AgentConnectionIdRecord(clusterId, "agent");
         var bucketId = "b1";
         var workerId = "w1";
 
@@ -115,7 +115,7 @@ public class AgentJobsDispatcherServiceTests
             .ReturnsAsync("job-id-2");
 
         var factory = new Mock<IAgentComponentFactory>(MockBehavior.Strict);
-        factory.Setup(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue))).Returns(repo.Object);
+        factory.Setup(x => x.GetRepository(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agentConnId.IdValue))).Returns(repo.Object);
 
         var sut = new AgentJobsDispatcherService(clusterConfig, factory.Object, new Mock<IJobMasterLogger>().Object);
 
@@ -131,7 +131,7 @@ public class AgentJobsDispatcherServiceTests
             MaxNumberOfRetries = 0,
         };
 
-        job.AssignToBucket(new BucketRecord { ClusterId = clusterId, Id = bucketId, AgentConnectionId = agentConnId.IdValue, AgentWorkerId = workerId, HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost").IdValue, HostDisplayName = "testhost" });
+        job.AssignToBucket(new BucketRecord { ClusterId = clusterId, Id = bucketId, AgentConnectionId = agentConnId.IdValue, AgentWorkerId = workerId, HostId = new JobMaster.Sdk.Models.HostIdRecord(clusterId, "testhost").IdValue, HostDisplayName = "testhost" });
 
         await sut.PushForProcessingAsync(job);
 
@@ -142,7 +142,7 @@ public class AgentJobsDispatcherServiceTests
         job.AgentConnectionId.Should().Be(agentConnId.IdValue);
 
         repo.Verify(x => x.PushForProcessingAsync(It.Is<JobRecord>(j => j.Id == job.Id && j.BucketId == bucketId)), Times.Once);
-        factory.Verify(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
+        factory.Verify(x => x.GetRepository(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class AgentJobsDispatcherServiceTests
         clusterConfig.AddAgentConnectionString("agent", "conn", "repo");
         clusterConfig.MarkAsReady();
 
-        var agentConnId = new AgentConnectionId(clusterId, "agent");
+        var agentConnId = new AgentConnectionIdRecord(clusterId, "agent");
         var bucketId = "b1";
 
         var repo = new Mock<IAgentJobsDispatcherRepository>(MockBehavior.Strict);
@@ -165,7 +165,7 @@ public class AgentJobsDispatcherServiceTests
             .ReturnsAsync(() => new List<string>(new[] { "job-id-1", "job-id-2" }));
 
         var factory = new Mock<IAgentComponentFactory>(MockBehavior.Strict);
-        factory.Setup(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue))).Returns(repo.Object);
+        factory.Setup(x => x.GetRepository(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agentConnId.IdValue))).Returns(repo.Object);
 
         var sut = new AgentJobsDispatcherService(clusterConfig, factory.Object, new Mock<IJobMasterLogger>().Object);
 
@@ -186,7 +186,7 @@ public class AgentJobsDispatcherServiceTests
                 AgentConnectionId = agentConnId.IdValue,
                 BucketId = bucketId,
                 AgentWorkerId = "worker1",
-                HostId = new JobMaster.Engine.Abstractions.Models.Hosts.HostId(clusterId, "testhost").IdValue,
+                HostId = new JobMaster.Sdk.Models.HostIdRecord(clusterId, "testhost").IdValue,
                 HostDisplayName = "testhost",
             })
             .ToList();
@@ -195,7 +195,7 @@ public class AgentJobsDispatcherServiceTests
 
         // Partitioning now happens in the caller -- the service pushes whatever it's given in one call.
         repo.Verify(x => x.BulkPushSavePendingJobAsync(bucketId, It.Is<IList<JobRecord>>(l => l.Count == jobs.Count)), Times.Once);
-        factory.Verify(x => x.GetRepository(It.Is<AgentConnectionId>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
+        factory.Verify(x => x.GetRepository(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agentConnId.IdValue)), Times.Once);
     }
 
     private static string NewClusterId() => $"c{JobMasterRandomUtil.NewGuid4():N}";

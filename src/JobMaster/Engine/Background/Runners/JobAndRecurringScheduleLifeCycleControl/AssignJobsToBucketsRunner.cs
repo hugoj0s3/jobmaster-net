@@ -66,7 +66,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(ProbeWindowInSeconds / 2);
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(ProbeWindowInSeconds);
 
-    public AssignJobsToBucketsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public AssignJobsToBucketsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
@@ -536,7 +536,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
                 BackgroundAgentWorker.AgentWorkerId);
 
             var fallbackConnConfig = BackgroundAgentWorker.ClusterConnConfig.GetAgentConnectionConfig(JobMasterConstants.MasterFallbackAgentConnName);
-            var fallbackConnectionId = new AgentConnectionId(fallbackConnConfig.Id);
+            var fallbackConnectionId = new AgentConnectionIdRecord(fallbackConnConfig.Id);
             var fallbackPriority = ResolveFallbackPriority();
 
             var bucket = await this.masterBucketsService.CreateAsync(
@@ -575,7 +575,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
     {
         foreach (var priority in FallbackPriorityPreference)
         {
-            if (!BackgroundAgentWorker.ClusterConnConfig.IsPriorityDisabled(priority))
+            if (!BackgroundAgentWorker.ClusterConnConfig.IsPriorityDisabled(priority.ToRecord()))
             {
                 return priority;
             }

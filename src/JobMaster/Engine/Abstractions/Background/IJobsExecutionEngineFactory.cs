@@ -5,6 +5,6 @@ namespace JobMaster.Engine.Abstractions.Background;
 
 internal interface IJobsExecutionEngineFactory
 {
-    IJobsExecutionEngine GetOrCreate(IEngineAgentWorker backgroundAgentWorker, StopControl runnerStopControl, JobPriority priority, string bucketId);
+    IJobsExecutionEngine GetOrCreate(IJobMasterBackgroundAgentWorker backgroundAgentWorker, StopControl runnerStopControl, JobPriority priority, string bucketId);
     IJobsExecutionEngine? Get(string bucketId);
 }

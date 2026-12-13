@@ -25,7 +25,7 @@ public class JobMapperTests
             JobDefinitionId = "def",
             TriggerSourceType = JobRecordTriggerSourceType.Once,
             BucketId = "bucket",
-            AgentConnectionId = new AgentConnectionId("c", "a").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord("c", "a").IdValue,
             AgentWorkerId = "w",
             Priority = JobRecordPriority.High,
             ScheduledAt = new DateTime(2025, 01, 02, 03, 04, 05, DateTimeKind.Utc),
@@ -63,9 +63,9 @@ public class JobMapperTests
                 continue;
             }
 
-            if (prop.PropertyType == typeof(AgentConnectionId))
+            if (prop.PropertyType == typeof(AgentConnectionIdRecord))
             {
-                ((AgentConnectionId?)actual)?.IdValue.Should().Be(((AgentConnectionId?)expected)?.IdValue, $"{prop.Name} should round-trip");
+                ((AgentConnectionIdRecord?)actual)?.IdValue.Should().Be(((AgentConnectionIdRecord?)expected)?.IdValue, $"{prop.Name} should round-trip");
                 continue;
             }
 

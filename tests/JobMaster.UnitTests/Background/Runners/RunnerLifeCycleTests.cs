@@ -14,13 +14,13 @@ public class RunnerLifeCycleTests
     // A bucket runner with no bucket: its end doesn't stop the worker and hands nothing over.
     private sealed class TestRunner : BucketRunner
     {
-        private readonly IEngineAgentWorker worker;
+        private readonly IJobMasterBackgroundAgentWorker worker;
         private readonly bool stopFromTick;
         public int StopCount;
         public readonly TaskCompletionSource<bool> Ticked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TimeSpan? SelfStopElapsed;
 
-        public TestRunner(IEngineAgentWorker worker, bool stopFromTick)
+        public TestRunner(IJobMasterBackgroundAgentWorker worker, bool stopFromTick) : base(worker)
         {
             this.worker = worker;
             this.stopFromTick = stopFromTick;

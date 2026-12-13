@@ -10,7 +10,7 @@ internal class JobsExecutionEngineFactory : IJobsExecutionEngineFactory
     private readonly ConcurrentDictionary<string, IJobsExecutionEngine> engines = new();
     
     public IJobsExecutionEngine GetOrCreate(
-        IEngineAgentWorker backgroundAgentWorker,
+        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
         StopControl runnerStopControl,
         JobPriority priority, 
         string bucketId)

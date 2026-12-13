@@ -24,7 +24,7 @@ using JobMaster.Sdk;
 
 namespace JobMaster.NatsJetStream.Background;
 
-internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
+internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketRunner
 {
     protected readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
@@ -40,14 +40,14 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
     private TaskStatus? lastReportedTaskStatus = null;
     private DateTime lastHeartbeatPublishedAt = DateTime.MinValue;
 
-    private AgentConnectionId agentConnectionId = null!;
-    private JobMasterAgentProviderConfig agentConnectionConfig = null!;
+    private string agentConnectionId = null!;
+    private IProviderConnectionConfig agentConnectionConfig = null!;
     private INatsJSConsumer? consumer;
     
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> lockMessages = new();
     private readonly HashSet<(string MessageId, DateTime UnlockAt)> messagesToUnlock = new();
 
-    protected NatsJetStreamRunnerBase(IEngineAgentWorker backgroundAgentWorker)  : base(backgroundAgentWorker)
+    protected NatsJetStreamRunnerBase(IJobMasterBackgroundAgentWorker backgroundAgentWorker)  : base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterClusterConfigurationService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
@@ -69,14 +69,14 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
                 
                 if (invalidBucketStatusTickCount >= 6)
                 {
-                    logger.Info($"{GetRunnerDescription()}: Bucket {BucketId} status still invalid after {invalidBucketStatusTickCount} ticks, disposing CTS", JobMasterLogCategory.Bucket, BucketId);
+                    Logger.Info($"{GetRunnerDescription()}: Bucket {BucketId} status still invalid after {invalidBucketStatusTickCount} ticks, disposing CTS", JobMasterLogCategory.Bucket, BucketId);
                     consumerCts?.SafeDispose();
                     consumerCts = null;
                     invalidBucketStatusTickCount = 0;
                 }
                 else if (invalidBucketStatusTickCount >= 2)
                 {
-                    logger.Info($"{GetRunnerDescription()}: Bucket {BucketId} status is {bucket?.Status}, stopping consumer", JobMasterLogCategory.Bucket, BucketId);
+                    Logger.Info($"{GetRunnerDescription()}: Bucket {BucketId} status is {bucket?.Status}, stopping consumer", JobMasterLogCategory.Bucket, BucketId);
                     consumerCts?.Cancel();
                 }
             }
@@ -91,14 +91,14 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
         // 2. Transport Initialization
         if (!hasInitialized)
         {
-            NatsJetStreamConnector.GetOrCreateConnection(agentConnectionId.IdValue, agentConnectionConfig);
-            await NatsJetStreamConnector.EnsureStreamAsync(agentConnectionId.IdValue, agentConnectionConfig, logger, ct);
+            NatsJetStreamConnector.GetOrCreateConnection(agentConnectionId, agentConnectionConfig);
+            await NatsJetStreamConnector.EnsureStreamAsync(agentConnectionId, agentConnectionConfig, Logger, ct);
             var clusterThreshold = masterClusterConfigurationService.Get()?.TransientThreshold ?? NatsJetStreamConstants.MaxThreshold;
             var transientThreshold = clusterThreshold > NatsJetStreamConstants.MaxThreshold
                 ? NatsJetStreamConstants.MaxThreshold
                 : clusterThreshold;
             consumer = await NatsJetStreamConnector.CreateOrUpdateConsumerAsync(
-                agentConnectionId.IdValue,
+                agentConnectionId,
                 agentConnectionConfig,
                 fullBucketAddressId,
                 BackgroundAgentWorker.BucketBufferSize,
@@ -111,7 +111,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
         // 3. Subscriber Startup & Watchdog
         if (consumptionTask == null)
         {
-            logger.Info($"{GetRunnerDescription()}: Starting subscriber for bucket {BucketId}, fullBucketAddressId={fullBucketAddressId}", JobMasterLogCategory.Bucket, BucketId);
+            Logger.Info($"{GetRunnerDescription()}: Starting subscriber for bucket {BucketId}, fullBucketAddressId={fullBucketAddressId}", JobMasterLogCategory.Bucket, BucketId);
             consumerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             var consumerToken = consumerCts.Token;
             
@@ -127,11 +127,11 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
         }
         else if (IsTaskDead(consumptionTask))
         {
-            logger.Warn($"{GetRunnerDescription()}: Subscriber for bucket {BucketId} is DEAD. Status={consumptionTask.Status}, IsFaulted={consumptionTask.IsFaulted}, IsCompleted={consumptionTask.IsCompleted}, IsCanceled={consumptionTask.IsCanceled}", JobMasterLogCategory.Bucket, BucketId);
+            Logger.Warn($"{GetRunnerDescription()}: Subscriber for bucket {BucketId} is DEAD. Status={consumptionTask.Status}, IsFaulted={consumptionTask.IsFaulted}, IsCompleted={consumptionTask.IsCompleted}, IsCanceled={consumptionTask.IsCanceled}", JobMasterLogCategory.Bucket, BucketId);
             
             if (consumptionTask.IsFaulted && consumptionTask.Exception != null)
             {
-                logger.Error($"{GetRunnerDescription()}: Task exception details for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId, consumptionTask.Exception);
+                Logger.Error($"{GetRunnerDescription()}: Task exception details for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId, consumptionTask.Exception);
             }
             
             consumptionTask?.SafeDispose();
@@ -148,7 +148,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
             // Log status transitions (excluding WaitingForActivation as it's expected)
             if (lastReportedTaskStatus != currentStatus)
             {
-                logger.Debug($"{GetRunnerDescription()}: Subscriber status changed for bucket {BucketId}. Status: {lastReportedTaskStatus} -> {currentStatus}, TotalMsgsProcessed={totalMessagesProcessed}", JobMasterLogCategory.Bucket, BucketId);
+                Logger.Debug($"{GetRunnerDescription()}: Subscriber status changed for bucket {BucketId}. Status: {lastReportedTaskStatus} -> {currentStatus}, TotalMsgsProcessed={totalMessagesProcessed}", JobMasterLogCategory.Bucket, BucketId);
                 lastReportedTaskStatus = currentStatus;
             }
         }
@@ -170,7 +170,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
 
             if (timeSinceLastMessage > TimeSpan.FromSeconds(90))
             {
-                logger.Error($"{GetRunnerDescription()}: Consumer unresponsive for {timeSinceLastMessage.TotalSeconds:F0}s (no messages or heartbeats), marking bucket {BucketId} as lost", JobMasterLogCategory.Bucket, BucketId);
+                Logger.Error($"{GetRunnerDescription()}: Consumer unresponsive for {timeSinceLastMessage.TotalSeconds:F0}s (no messages or heartbeats), marking bucket {BucketId} as lost", JobMasterLogCategory.Bucket, BucketId);
                 await BackgroundAgentWorker.WorkerClusterOperations.MarkBucketAsLostAsync(BucketId!);
                 await BackgroundAgentWorker.StopRunnerAsync(this);
                 return OnTickResult.Failed(TimeSpan.FromMinutes(1));
@@ -200,7 +200,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
 
     private async Task ListenMsgsAsync(CancellationToken ct, INatsJSConsumer consumer)
     {
-        logger.Info($"{GetRunnerDescription()}: ListenMsgsAsync STARTED for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
+        Logger.Info($"{GetRunnerDescription()}: ListenMsgsAsync STARTED for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
         try
         {
             var opts = new NatsJSConsumeOpts
@@ -245,7 +245,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
                                     continue;
                                 }
 
-                                logger.Debug($"{GetRunnerDescription()}: Heartbeat message received for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
+                                Logger.Debug($"{GetRunnerDescription()}: Heartbeat message received for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
                                 using var ackCts = JobMasterStopControlFactory.Cleanup(NatsJetStreamConstants.AckOperationTimeout);
                                 await msg.AckAsync(cancellationToken: ackCts.Token).ConfigureAwait(false);
                                 continue;
@@ -263,26 +263,26 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
                 {
                     // NATS internally cancelled the subscription (server-side close, heartbeat expiry, etc.)
                     // — NOT a user-requested stop. Fall through so the while loop restarts ConsumeAsync.
-                    logger.Debug($"{GetRunnerDescription()} subscriber for bucket {BucketId} ConsumeAsync cancelled internally, restarting.", JobMasterLogCategory.Bucket, BucketId);
+                    Logger.Debug($"{GetRunnerDescription()} subscriber for bucket {BucketId} ConsumeAsync cancelled internally, restarting.", JobMasterLogCategory.Bucket, BucketId);
                 }
 
                 if (!ct.IsCancellationRequested)
                 {
-                    logger.Debug($"{GetRunnerDescription()} subscriber for bucket {BucketId} ConsumeAsync completed, restarting.", JobMasterLogCategory.Bucket, BucketId);
+                    Logger.Debug($"{GetRunnerDescription()} subscriber for bucket {BucketId} ConsumeAsync completed, restarting.", JobMasterLogCategory.Bucket, BucketId);
                 }
             }
         }
         catch (OperationCanceledException)
         {
-            this.logger.Info($"{GetRunnerDescription()} subscriber for bucket {BucketId} stopped.", JobMasterLogCategory.Bucket, BucketId);
+            this.Logger.Info($"{GetRunnerDescription()} subscriber for bucket {BucketId} stopped.", JobMasterLogCategory.Bucket, BucketId);
         }
     }
 
     public override void DefineBucket(BucketRecord bucket)
     {
         base.DefineBucket(bucket);
-        agentConnectionId = bucket.GetAgentConnectionId();
-        var rootConfig = BackgroundAgentWorker.ClusterConnConfig.GetAgentConnectionConfig(agentConnectionId.IdValue);
+        agentConnectionId = bucket.AgentConnectionId;
+        var rootConfig = BackgroundAgentWorker.ClusterConnConfig.GetAgentConnectionConfig(agentConnectionId);
         agentConnectionConfig = ResolveLegConfig(rootConfig);
     }
 
@@ -290,7 +290,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
     /// Resolves the concrete leg configuration for this runner (TransportConfig for save-pending/drain-save-pending runners
     /// where <see cref="LostRisk"/> is true, or ExecutionConfig for execution/drain-processing runners).
     /// </summary>
-    protected virtual JobMasterAgentProviderConfig ResolveLegConfig(JobMasterAgentConnectionConfig connectionConfig)
+    protected virtual IProviderConnectionConfig ResolveLegConfig(IAgentConnectionConfig connectionConfig)
         => LostRisk() ? connectionConfig.TransportConfig : connectionConfig.ExecutionConfig;
 
     protected virtual Task DoOnTickAsync(CancellationToken ct) => Task.CompletedTask;
@@ -299,8 +299,8 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
     {
         try
         {
-            var (_, jsContext, _) = NatsJetStreamConnector.GetOrCreateConnection(agentConnectionId.IdValue, agentConnectionConfig);
-            var subjectName = NatsJetStreamUtils.GetSubjectName(agentConnectionId.IdValue, fullBucketAddressId);
+            var (_, jsContext, _) = NatsJetStreamConnector.GetOrCreateConnection(agentConnectionId, agentConnectionConfig);
+            var subjectName = NatsJetStreamUtils.GetSubjectName(agentConnectionId, fullBucketAddressId);
             var data = Encoding.UTF8.GetBytes(string.Empty);
             
             using var pubCts = JobMasterStopControlFactory.ForOperation(ct, TimeSpan.FromSeconds(5));
@@ -312,11 +312,11 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
             };
             await jsContext!.PublishAsync(subjectName, data, headers: headers, cancellationToken: pubCts.Token);
             
-            logger.Debug($"{GetRunnerDescription()}: Published heartbeat message for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
+            Logger.Debug($"{GetRunnerDescription()}: Published heartbeat message for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
         }
         catch (Exception ex)
         {
-            logger.Warn($"{GetRunnerDescription()}: Failed to publish heartbeat message for bucket {BucketId}: {ex.Message}", JobMasterLogCategory.Bucket, BucketId);
+            Logger.Warn($"{GetRunnerDescription()}: Failed to publish heartbeat message for bucket {BucketId}: {ex.Message}", JobMasterLogCategory.Bucket, BucketId);
         }
     }
 
@@ -338,7 +338,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
         
         if (msg.Data is null)
         {
-            this.logger.Error(
+            this.Logger.Error(
                 $"{GetRunnerDescription()}: msg data null. CorrId={correlationId} RefTime={referenceTimeUtc} Sig={signature} MsgId={messageId}",
                 JobMasterLogCategory.Bucket,
                 BucketId);
@@ -373,7 +373,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
                 return;
             }
 
-            this.logger.Error($"{GetRunnerDescription()}: failed to deserialize (failureAttempts={ackGuard.FailureCount}), retrying. {msg.ToLogSummary()}", JobMasterLogCategory.Bucket, BucketId, ex);
+            this.Logger.Error($"{GetRunnerDescription()}: failed to deserialize (failureAttempts={ackGuard.FailureCount}), retrying. {msg.ToLogSummary()}", JobMasterLogCategory.Bucket, BucketId, ex);
             await ackGuard.TryNakFailAsync().ConfigureAwait(false);
             return;
         }
@@ -386,12 +386,12 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
             if (shouldAck)
             {
                 await ackGuard.TryAckSuccessAsync().ConfigureAwait(false);
-                logger.Debug($"{GetRunnerDescription()} acked-after-lock CorrId={correlationId} MessageId={messageId}", JobMasterLogCategory.Bucket, BucketId);
+                Logger.Debug($"{GetRunnerDescription()} acked-after-lock CorrId={correlationId} MessageId={messageId}", JobMasterLogCategory.Bucket, BucketId);
                 return;
             }
 
             await ackGuard.TryNakAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
-            logger.Debug($"{GetRunnerDescription()} message already being processed, NAK'd. MessageId={messageId}", JobMasterLogCategory.Bucket, BucketId);
+            Logger.Debug($"{GetRunnerDescription()} message already being processed, NAK'd. MessageId={messageId}", JobMasterLogCategory.Bucket, BucketId);
             return;
         }
 
@@ -426,10 +426,10 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
 
         try
         {
-            logger.Debug($"{GetRunnerDescription()} processing-started CorrId={correlationId} MessageId={messageId} FailureAttempts={attempts}", JobMasterLogCategory.Bucket, BucketId);
+            Logger.Debug($"{GetRunnerDescription()} processing-started CorrId={correlationId} MessageId={messageId} FailureAttempts={attempts}", JobMasterLogCategory.Bucket, BucketId);
             sw = Stopwatch.StartNew();
 
-            logger.Debug(
+            Logger.Debug(
                 $"Processing {GetRunnerDescription()} CorrId={correlationId} RefTime={referenceTimeUtc} Sig={signature} MessageId={messageId} FailureAttempts={attempts}",
                 JobMasterLogCategory.Bucket,
                 BucketId);
@@ -438,7 +438,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
 
             await ackGuard.TryAckSuccessAsync().ConfigureAwait(false);
             success = true;
-            logger.Debug($"{GetRunnerDescription()} acked CorrId={correlationId} MessageId={messageId}", JobMasterLogCategory.Bucket, BucketId);
+            Logger.Debug($"{GetRunnerDescription()} acked CorrId={correlationId} MessageId={messageId}", JobMasterLogCategory.Bucket, BucketId);
         }
         catch (Exception ex)
         {
@@ -448,14 +448,14 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
             {
                 LogCriticalOrError($"{GetRunnerDescription()}: exhausted retries. {msg.ToLogSummary()} RefTime: {rtime} Sig: {sig}", ex);
                 await ackGuard.TryAckTerminateAsync().ConfigureAwait(false);
-                this.logger.Debug($"{GetRunnerDescription()}: ack-terminate (failureAttempts={ackGuard.FailureCount}) CorrId={corr} MsgId={mid}", JobMasterLogCategory.Bucket, BucketId);
+                this.Logger.Debug($"{GetRunnerDescription()}: ack-terminate (failureAttempts={ackGuard.FailureCount}) CorrId={corr} MsgId={mid}", JobMasterLogCategory.Bucket, BucketId);
                 return;
             }
 
-            this.logger.Error($"{GetRunnerDescription()}: failure (failureAttempts={ackGuard.FailureCount}). CorrId: {corr} RefTime: {rtime} Sig: {sig} MsgId: {mid}", JobMasterLogCategory.Bucket, BucketId, ex);
+            this.Logger.Error($"{GetRunnerDescription()}: failure (failureAttempts={ackGuard.FailureCount}). CorrId: {corr} RefTime: {rtime} Sig: {sig} MsgId: {mid}", JobMasterLogCategory.Bucket, BucketId, ex);
 
             await ackGuard.TryNakFailAsync().ConfigureAwait(false);
-            this.logger.Debug($"{GetRunnerDescription()}: nak-fail requested (failureAttempts={ackGuard.FailureCount}) with delay CorrId={corr} MsgId={mid}", JobMasterLogCategory.Bucket, BucketId);
+            this.Logger.Debug($"{GetRunnerDescription()}: nak-fail requested (failureAttempts={ackGuard.FailureCount}) with delay CorrId={corr} MsgId={mid}", JobMasterLogCategory.Bucket, BucketId);
         }
         finally
         {
@@ -482,7 +482,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
             if (sw != null)
             {
                 sw.Stop();
-                logger.Debug($"{GetRunnerDescription()} processing-duration CorrId={correlationId} MessageId={messageId} Success={success} ElapsedMs={sw.ElapsedMilliseconds}",
+                Logger.Debug($"{GetRunnerDescription()} processing-duration CorrId={correlationId} MessageId={messageId} Success={success} ElapsedMs={sw.ElapsedMilliseconds}",
                     JobMasterLogCategory.Bucket, BucketId);
             }
         }
@@ -503,14 +503,14 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
     protected void LogCriticalOrError(string message, Exception? ex = null)
     {
         if (LostRisk())
-            this.logger.Critical(message, JobMasterLogCategory.Bucket, BucketId, exception: ex);
+            this.Logger.Critical(message, JobMasterLogCategory.Bucket, BucketId, exception: ex);
         else
-            this.logger.Error(message, JobMasterLogCategory.Bucket, BucketId, exception: ex);
+            this.Logger.Error(message, JobMasterLogCategory.Bucket, BucketId, exception: ex);
     }
     
     private async Task StopConsumptionTaskAsync()
     {
-        this.logger.Info($"Stopping {GetRunnerDescription()} Runner for bucket {BucketId}. Waiting for subscriber task...", JobMasterLogCategory.Bucket, BucketId);
+        this.Logger.Info($"Stopping {GetRunnerDescription()} Runner for bucket {BucketId}. Waiting for subscriber task...", JobMasterLogCategory.Bucket, BucketId);
 
         consumerCts?.Cancel();
 
@@ -520,19 +520,19 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : EngineBucketRunner
             try
             {
                 await consumptionTask.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
-                this.logger.Info($"{GetRunnerDescription()} subscriber task stopped gracefully for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
+                this.Logger.Info($"{GetRunnerDescription()} subscriber task stopped gracefully for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
             }
             catch (OperationCanceledException) when (timeoutCts.IsCancellationRequested)
             {
-                this.logger.Warn($"{GetRunnerDescription()} subscriber task did not stop within timeout for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
+                this.Logger.Warn($"{GetRunnerDescription()} subscriber task did not stop within timeout for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
             }
             catch (TimeoutException)
             {
-                this.logger.Warn($"{GetRunnerDescription()} subscriber task did not stop within timeout for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
+                this.Logger.Warn($"{GetRunnerDescription()} subscriber task did not stop within timeout for bucket {BucketId}", JobMasterLogCategory.Bucket, BucketId);
             }
             catch (Exception ex)
             {
-                this.logger.Warn($"{GetRunnerDescription()} shutdown failed: {ex.Message}", JobMasterLogCategory.Bucket, BucketId, ex);
+                this.Logger.Warn($"{GetRunnerDescription()} shutdown failed: {ex.Message}", JobMasterLogCategory.Bucket, BucketId, ex);
             }
             finally
             {

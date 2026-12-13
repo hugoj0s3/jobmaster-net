@@ -9,12 +9,12 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 internal sealed class StandardBucketJobsOnboardingSource : IJobsOnboardingSource
 {
     private readonly IAgentJobsDispatcherService dispatcher;
-    private readonly AgentConnectionId agentConnectionId;
+    private readonly AgentConnectionIdRecord agentConnectionId;
     private readonly string bucketId;
 
     public StandardBucketJobsOnboardingSource(
         IAgentJobsDispatcherService dispatcher,
-        AgentConnectionId agentConnectionId,
+        AgentConnectionIdRecord agentConnectionId,
         string bucketId)
     {
         this.dispatcher = dispatcher;

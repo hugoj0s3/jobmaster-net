@@ -25,7 +25,7 @@ internal class MarkBucketAsLostRunner : EngineRunner, IMarkBucketAsLostRunner
 
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(2.5);
 
-    public MarkBucketAsLostRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public MarkBucketAsLostRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();

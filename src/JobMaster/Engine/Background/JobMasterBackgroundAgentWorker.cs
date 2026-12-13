@@ -1,3 +1,5 @@
+using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
+using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
 using JobMaster.Engine.Models;
@@ -31,12 +33,12 @@ using JobMaster.Sdk.Runners;
 
 namespace JobMaster.Engine.Background;
 
-internal class JobMasterBackgroundAgentWorker : IDisposable, IEngineAgentWorker
+internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroundAgentWorker
 {
     private AgentWorkerSnapshot agentWorkerSnapshot = null!;
 
     public string AgentWorkerId => agentWorkerSnapshot.Id;
-    public string HostId => agentWorkerSnapshot.HostId.IdValue;
+    public string HostId => agentWorkerSnapshot.HostIdRecord.IdValue;
 
     public string? WorkerLane => agentWorkerSnapshot.WorkerLane;
 
@@ -45,6 +47,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IEngineAgentWorker
     public IReadOnlyDictionary<JobRecordPriority, int> BucketQty { get; private set; } = null!;
 
     public JobMasterClusterConnectionConfig ClusterConnConfig { get; private set; } = null!;
+    IClusterConnectionConfig IJobMasterBackgroundAgentWorker.ClusterConnConfig => ClusterConnConfig;
 
     public IJobMasterRuntime? Runtime => JobMasterRuntimeSingleton.Instance;
 
@@ -69,7 +72,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IEngineAgentWorker
 
     public IServiceProvider MainServiceProvider { get; private set; } = null!;
 
-    public RunnerRegistry RunnerLifeCycles { get; } = new RunnerRegistry();
+    public RunnerLifeCycleCollection RunnerLifeCycles { get; } = new RunnerLifeCycleCollection();
 
     public IReadOnlyList<IJobMasterRunner> Runners => RunnerLifeCycles.Runners();
     public bool IsOnWarmUpTime()
@@ -100,6 +103,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IEngineAgentWorker
     private IMasterBucketsService masterBucketsService = null!;
 
     private IJobMasterLogger logger = null!;
+    public IJobMasterLogWriter Logger => logger;
 
     private IJobsExecutionEngineFactory jobsExecutionEngineFactory = null!;
 
@@ -149,7 +153,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IEngineAgentWorker
             ? CreateOwnBucketsAsync(agentWorkerSnapshot.AgentConnectionId!)
             : Task.CompletedTask;
 
-    private async Task CreateOwnBucketsAsync(AgentConnectionId agentConnectionId)
+    private async Task CreateOwnBucketsAsync(AgentConnectionIdRecord agentConnectionId)
     {
         var buckets = new List<BucketRecord>();
         foreach (var item in this.BucketQty)
@@ -167,7 +171,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IEngineAgentWorker
         Buckets = buckets.AsReadOnly();
     }
 
-    private async Task<IList<BucketRecord>> CreateBucketsAsync(JobRecordPriority priority, int qty, AgentConnectionId agentConnectionId)
+    private async Task<IList<BucketRecord>> CreateBucketsAsync(JobRecordPriority priority, int qty, AgentConnectionIdRecord agentConnectionId)
     {
         var buckets = new List<BucketRecord>();
         for (int i = 0; i < qty; i++)
@@ -423,6 +427,10 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IEngineAgentWorker
 
         return jobsExecutionEngineFactory.GetOrCreate(this, runnerStopControl, priority.ToPublic(), bucketId);
     }
+
+    public IJobSavePendingOperation CreateJobSavePendingOperation(string bucketId) => new JobSavePendingOperation(this, bucketId);
+
+    public IRecurringScheduleSavePendingOperation CreateRecurringScheduleSavePendingOperation() => new RecurringScheduleSavePendingOperation(this);
 
     public void RegisterRuntimeBucket(BucketRecord bucket)
     {

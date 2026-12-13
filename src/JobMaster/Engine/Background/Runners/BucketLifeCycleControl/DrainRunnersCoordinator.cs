@@ -30,7 +30,7 @@ internal class DrainRunnersCoordinator : EngineRunner, IDrainRunnersCoordinator
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private JobMasterLockKeys lockKeys;
 
-    public DrainRunnersCoordinator(IEngineAgentWorker backgroundAgentWorker) :
+    public DrainRunnersCoordinator(IJobMasterBackgroundAgentWorker backgroundAgentWorker) :
         base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();

@@ -45,6 +45,17 @@ public abstract class JobMasterRunner : IJobMasterRunner
 /// <summary>Base class for bucket runners: keeps the bucket given by <see cref="DefineBucket"/>.</summary>
 public abstract class BucketRunner : JobMasterRunner, IBucketRunner
 {
+    protected BucketRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
+    {
+        BackgroundAgentWorker = backgroundAgentWorker ?? throw new ArgumentNullException(nameof(backgroundAgentWorker));
+    }
+
+    /// <summary>The worker the runner runs on.</summary>
+    protected IJobMasterBackgroundAgentWorker BackgroundAgentWorker { get; }
+
+    /// <summary>The cluster's log writer (the worker's).</summary>
+    protected IJobMasterLogWriter Logger => BackgroundAgentWorker.Logger;
+
     public string? BucketId { get; private set; }
 
     /// <summary>Bucket runners don't wait for a slot: each bucket has its own runners.</summary>

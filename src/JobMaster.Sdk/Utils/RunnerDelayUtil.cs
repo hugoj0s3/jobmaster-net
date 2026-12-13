@@ -1,16 +1,14 @@
-using JobMaster.Sdk.Utils;
 using System.Diagnostics;
-using JobMaster.Engine.Utils;
 
-namespace JobMaster.Engine.Background;
+namespace JobMaster.Sdk.Utils;
 
-internal static class RunnerDelayUtil
+public static class RunnerDelayUtil
 {
     private const double FragmentDelayInSeconds = 2.5;
     
     public static readonly TimeSpan MaxTimeToReleaseSemaphore = TimeSpan.FromSeconds(15);
     
-    internal static async Task<TimeSpan> DelayAsync(
+    public static async Task<TimeSpan> DelayAsync(
         TimeSpan delay, 
         CancellationToken cancellationToken, 
         double earlyReleaseChance = 0)
@@ -70,7 +68,7 @@ internal static class RunnerDelayUtil
     /// </summary>
     /// <param name="consecutiveFails">The number of consecutive failures to apply a soft exponential backoff.</param>
     /// <returns>A TimeSpan representing the calculated jitter delay.</returns>
-    internal static TimeSpan CalcJitter(int consecutiveFails = 0)
+    public static TimeSpan CalcJitter(int consecutiveFails = 0)
     {
         // 1. Base Drift: A constant small noise (5ms to 50ms) 
         // to ensure threads finishing at the same time disperse immediately.
@@ -99,7 +97,7 @@ internal static class RunnerDelayUtil
     /// The delay between a cleanup runner's purges: half the cluster's data retention, between 5 minutes and 1 hour;
     /// 1 hour when retention is off or unknown.
     /// </summary>
-    internal static TimeSpan CalcCleanUpDelay(TimeSpan? dataRetentionTtl)
+    public static TimeSpan CalcCleanUpDelay(TimeSpan? dataRetentionTtl)
     {
         var ttl = dataRetentionTtl ?? TimeSpan.Zero;
         if (ttl <= TimeSpan.Zero) return TimeSpan.FromHours(1);

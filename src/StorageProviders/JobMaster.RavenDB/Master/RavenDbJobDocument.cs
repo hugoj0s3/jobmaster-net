@@ -17,7 +17,7 @@ internal sealed class RavenDbJobDocument
 
     // AgentConnectionId/HostId are flattened to their string IdValue (+ HostDisplayName for HostId,
     // which IdValue alone doesn't carry) -- same flattening SQL's SqlJobPersistenceRecord uses, reconstructed
-    // via AgentConnectionId(string)/HostId.Recover(...) on read.
+    // via AgentConnectionIdRecord(string)/HostIdRecord.Recover(...) on read.
     public string? AgentConnectionId { get; set; }
     public string? AgentWorkerId { get; set; }
     public string? HostId { get; set; }

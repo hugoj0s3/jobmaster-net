@@ -1,12 +1,12 @@
 using JobMaster.Sdk.Runners;
 
-namespace JobMaster.Engine.Abstractions.Background;
+namespace JobMaster.Sdk.Runners;
 
 /// <summary>
 /// A worker's running runners, each in its <see cref="RunnerLifeCycle"/>. Life cycles add and remove themselves from their own
 /// tasks while stops read the list, so every access is locked and reads get a copy.
 /// </summary>
-internal sealed class RunnerRegistry
+public sealed class RunnerLifeCycleCollection
 {
     private readonly object sync = new();
     private readonly List<RunnerLifeCycle> lifeCycles = new();

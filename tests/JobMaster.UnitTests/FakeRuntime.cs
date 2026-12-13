@@ -1,3 +1,5 @@
+using JobMaster.Sdk.Runners;
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Sdk.Cancellation;
@@ -21,7 +23,7 @@ internal sealed class FakeRuntime : IJobMasterRuntime
         StopControl = StopControlFactory.ForRoot();
     }
 
-    public IReadOnlyList<IEngineAgentWorker> GetAllWorkers() => new List<IEngineAgentWorker>();
+    public IReadOnlyList<IJobMasterBackgroundAgentWorker> GetAllWorkers() => new List<IJobMasterBackgroundAgentWorker>();
 
     public bool IsOnWarmUpTime() => Started;
 

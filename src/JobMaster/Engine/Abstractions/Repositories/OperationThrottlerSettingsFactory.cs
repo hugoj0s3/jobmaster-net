@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Sdk;
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions.Config;
@@ -135,7 +136,7 @@ internal static class OperationThrottlerSettingsFactory
 
     private static JobMasterAgentConnectionConfig ResolveAgentConfig(string agentConnectionId)
     {
-        var id = new AgentConnectionId(agentConnectionId);
+        var id = new AgentConnectionIdRecord(agentConnectionId);
         return JobMasterClusterConnectionConfig.Get(id.ClusterId, includeNotReady: true)
             .GetAgentConnectionConfig(id.Name);
     }

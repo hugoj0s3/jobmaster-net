@@ -16,7 +16,7 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Background.Runners.JobsExecution;
 
-internal class PollingJobsExecutionRunner : EngineBucketRunner, IJobsExecutionRunner
+internal class PollingJobsExecutionRunner : BucketRunner, IJobsExecutionRunner
 {
     private DateTime lastOnBoardingRunAtUtc = DateTime.MinValue;
     private IJobsExecutionEngine? jobExecutionEngine;
@@ -28,7 +28,7 @@ internal class PollingJobsExecutionRunner : EngineBucketRunner, IJobsExecutionRu
 
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMilliseconds(250);
     
-    public PollingJobsExecutionRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingJobsExecutionRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         this.clusterOperations = backgroundAgentWorker.WorkerClusterOperations;
         this.masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
@@ -98,7 +98,7 @@ internal class PollingJobsExecutionRunner : EngineBucketRunner, IJobsExecutionRu
         foreach (var job in jobs)
         {
             var result = await jobExecutionEngine.TryOnBoardingJobAsync(job, forceIfNoCapacity: true);
-            logger.Debug($"JobId={job.Id.ToBase64()} OnBoardingResult={result}", JobMasterLogCategory.Job, job.Id);
+            Logger.Debug($"JobId={job.Id.ToBase64()} OnBoardingResult={result}", JobMasterLogCategory.Job, job.Id);
             if (result == OnBoardingResult.Accepted)
             {
                 continue;
@@ -108,7 +108,7 @@ internal class PollingJobsExecutionRunner : EngineBucketRunner, IJobsExecutionRu
             {
                 job.MarkAsHeldOnMaster();
                 await clusterOperations.ExecWithRetryAsync(async (o) => await o.UpdateAsync(job));
-                logger.Warn($"Job is too early to onboard. JobId={job.Id.ToBase64()} NextPlanExecutionAt={job.NextPlanExecutionAt:O} Now={DateTime.UtcNow:O}", JobMasterLogCategory.Job, job.Id);
+                Logger.Warn($"Job is too early to onboard. JobId={job.Id.ToBase64()} NextPlanExecutionAt={job.NextPlanExecutionAt:O} Now={DateTime.UtcNow:O}", JobMasterLogCategory.Job, job.Id);
                 continue;
             }
             
@@ -124,7 +124,7 @@ internal class PollingJobsExecutionRunner : EngineBucketRunner, IJobsExecutionRu
                 continue;
             }
             
-            logger.Error($"Unexpected OnBoardingResult. JobId={job.Id.ToBase64()} Result={result}", JobMasterLogCategory.Job, job.Id);
+            Logger.Error($"Unexpected OnBoardingResult. JobId={job.Id.ToBase64()} Result={result}", JobMasterLogCategory.Job, job.Id);
             job.MarkAsHeldOnMaster();
             await clusterOperations.ExecWithRetryAsync(async (o) => await o.UpdateAsync(job));
         }
@@ -148,6 +148,6 @@ internal class PollingJobsExecutionRunner : EngineBucketRunner, IJobsExecutionRu
         this.Priority = bucket.Priority;
         this.jobsOnboardingSource = new StandardBucketJobsOnboardingSource(agentJobsDispatcherService, bucket.GetAgentConnectionId(), bucket.Id);
 
-        logger.Debug($"Bucket defined. bucketId {bucket.Id}, priority {Priority}", JobMasterLogCategory.Bucket, bucket.Id);
+        Logger.Debug($"Bucket defined. bucketId {bucket.Id}, priority {Priority}", JobMasterLogCategory.Bucket, bucket.Id);
     }
 }

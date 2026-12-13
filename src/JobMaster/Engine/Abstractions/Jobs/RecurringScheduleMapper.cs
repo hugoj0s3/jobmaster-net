@@ -73,18 +73,18 @@ internal static partial class RecurringScheduleMapper
     private static IRecurrenceCompiledExpr ToRecurExpression(RecurringScheduleRecord record)
         => RecurrenceExprCompilers.Compile(record.ExpressionTypeId, record.Expression);
 
-    private static AgentConnectionId? ToAgentConnectionId(string? value)
-        => string.IsNullOrEmpty(value) ? null : new AgentConnectionId(value!);
+    private static AgentConnectionIdRecord? ToAgentConnectionId(string? value)
+        => string.IsNullOrEmpty(value) ? null : new AgentConnectionIdRecord(value!);
 
-    private static string? AgentConnectionIdValue(AgentConnectionId? value) => value?.IdValue;
+    private static string? AgentConnectionIdValue(AgentConnectionIdRecord? value) => value?.IdValue;
 
-    private static HostId? ToHostId(RecurringScheduleRecord record) => record.GetHostId();
-
-    [UserMapping(Default = false)]
-    private static string? HostIdValue(HostId? value) => value?.IdValue;
+    private static HostIdRecord? ToHostId(RecurringScheduleRecord record) => record.GetHostId();
 
     [UserMapping(Default = false)]
-    private static string? HostDisplayName(HostId? value) => value?.HostDisplayName;
+    private static string? HostIdValue(HostIdRecord? value) => value?.IdValue;
+
+    [UserMapping(Default = false)]
+    private static string? HostDisplayName(HostIdRecord? value) => value?.HostDisplayName;
 
     private static IWritableMessageData ToMsgData(string value) => KeyValueBagUtil.DeserializeMessageData(value);
 

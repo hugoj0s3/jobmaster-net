@@ -1,12 +1,11 @@
 ﻿using JobMaster.Sdk.Utils;
 using System.Text.Json.Serialization;
-using JobMaster.Engine.Utils;
 
-namespace JobMaster.Engine.Abstractions.Models.Hosts;
+namespace JobMaster.Sdk.Models;
 
-internal class HostId
+public class HostIdRecord
 {
-    public HostId(string clusterId, string hostDisplayName)
+    public HostIdRecord(string clusterId, string hostDisplayName)
     {
         ClusterId = clusterId;
         HostDisplayName = hostDisplayName;
@@ -16,7 +15,7 @@ internal class HostId
     }
     
     [JsonConstructor]
-    internal HostId()
+    internal HostIdRecord()
     {
     }
     
@@ -35,13 +34,13 @@ internal class HostId
     [JsonInclude]
     public string IdValue => $"{ClusterId}:{HostNameSanitized}:{InstanceId}";
     
-    public static HostId Recover(string hostDisplayName, string idValue)
+    public static HostIdRecord Recover(string hostDisplayName, string idValue)
     {
         var parts = idValue.Split(':');
         if (parts.Length != 3)
             throw new ArgumentException("Invalid host id value");
         
-        var result = new HostId()
+        var result = new HostIdRecord()
         {
             ClusterId = parts[0],
             HostNameSanitized = parts[1],
@@ -58,9 +57,10 @@ internal class HostId
     }
 }
 
-internal static class HostIdExtensions
+/// <summary>Checks for a <see cref="HostIdRecord"/>.</summary>
+public static class SdkHostIdRecords
 {
-    public static bool IsNotNullAndValid(this HostId? hostId)
+    public static bool IsNotNullAndValid(this HostIdRecord? hostId)
     {
         return hostId != null && hostId.IsValid();
     }

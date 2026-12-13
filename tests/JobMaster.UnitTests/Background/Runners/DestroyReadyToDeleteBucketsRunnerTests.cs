@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Runners;
 using FluentAssertions;
@@ -26,7 +27,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
         { ClusterId = clusterId,
             Id = bucketId,
             Status = BucketRecordStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "fake-agent").IdValue,
             AgentWorkerId = null,
             DeletesAt = DateTime.UtcNow.AddMinutes(-1),
         };
@@ -68,7 +69,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
             ClusterId = f.ClusterId,
             Id = "future-bucket",
             Status = BucketRecordStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent").IdValue,
             DeletesAt = DateTime.UtcNow.AddMinutes(30),
         };
         f.Buckets.Buckets.Add(bucket);
@@ -89,7 +90,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
             ClusterId = f.ClusterId,
             Id = "no-deletes-at-bucket",
             Status = BucketRecordStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent").IdValue,
             DeletesAt = null,
         };
         f.Buckets.Buckets.Add(bucket);
@@ -149,7 +150,7 @@ public class DestroyReadyToDeleteBucketsRunnerTests
             Id = "fallback-has-jobs-bucket",
             Status = BucketRecordStatus.ReadyToDelete,
             BucketType = BucketRecordType.Fallback,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName).IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName).IdValue,
             DeletesAt = DateTime.UtcNow.AddMinutes(-1),
         };
         f.Buckets.Buckets.Add(bucket);

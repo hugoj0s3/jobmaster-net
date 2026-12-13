@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk;
+using JobMaster.Sdk.Utils;
 using System.Text;
 using JobMaster.Sdk.Services;
 using JobMaster.NatsJetStream.Agents;
@@ -25,10 +26,10 @@ internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBa
 {
     private readonly IMasterJobsService masterJobsService;
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
-    private JobSavePendingOperation? savePendingOperation;
+    private IJobSavePendingOperation? savePendingOperation;
 
 
-    public NatsJetStreamSavePendingJobsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamSavePendingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
         masterClusterConfigurationService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
@@ -57,7 +58,7 @@ internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBa
     {
         if (savePendingOperation is null)
         {
-            savePendingOperation = new JobSavePendingOperation(this.BackgroundAgentWorker, this.BucketId!);
+            savePendingOperation = this.BackgroundAgentWorker.CreateJobSavePendingOperation(this.BucketId!);
         }
         
         var configuration = masterClusterConfigurationService.Get();

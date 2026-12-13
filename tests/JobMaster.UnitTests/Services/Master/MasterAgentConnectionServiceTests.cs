@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using FluentAssertions;
@@ -56,7 +57,7 @@ public class MasterAgentConnectionServiceTests
             clusterConfig, repo.Object, cache.Object, sentinel.Object, knownEx.Object,
             heartbeat.Object, buckets.Object, locker.Object);
 
-        var connId = new AgentConnectionId(clusterId, "agent");
+        var connId = new AgentConnectionIdRecord(clusterId, "agent");
         var model = await sut.SaveConnectionAsync(connId.IdValue, "repo", "fp1", protectChanges: true);
 
         model.ProtectConnectionChanges.Should().BeTrue();
@@ -81,7 +82,7 @@ public class MasterAgentConnectionServiceTests
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
 
-        var connId = new AgentConnectionId(clusterId, "agent");
+        var connId = new AgentConnectionIdRecord(clusterId, "agent");
         var existing = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.AgentConnection, connId.IdValue,
             new AgentConnectionRecordDto
             {
@@ -121,7 +122,7 @@ public class MasterAgentConnectionServiceTests
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
 
-        var connId = new AgentConnectionId(clusterId, "agent");
+        var connId = new AgentConnectionIdRecord(clusterId, "agent");
         // Connection was deleted and just recreated — fresh FingerprintCreatedAt, but the
         // heartbeat log entry from before the deletion was never cleared and is much older.
         var freshCreatedAt = DateTime.UtcNow;
@@ -172,7 +173,7 @@ public class MasterAgentConnectionServiceTests
             clusterConfig, repo.Object, cache.Object, sentinel.Object, knownEx.Object,
             heartbeat.Object, buckets.Object, locker.Object);
 
-        var connId = new AgentConnectionId(clusterId, "agent");
+        var connId = new AgentConnectionIdRecord(clusterId, "agent");
         var result = await sut.SafeDeleteConnectionAsync(connId.IdValue);
 
         result.Should().BeFalse();
@@ -194,7 +195,7 @@ public class MasterAgentConnectionServiceTests
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
 
-        var connId = new AgentConnectionId(clusterId, "agent");
+        var connId = new AgentConnectionIdRecord(clusterId, "agent");
         buckets.Setup(x => x.QueryAsync(It.IsAny<MasterBucketQueryCriteria>(), null))
             .ReturnsAsync(new List<BucketRecord> { new() { ClusterId = clusterId, Id = "b1" } });
 
@@ -223,7 +224,7 @@ public class MasterAgentConnectionServiceTests
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
 
-        var connId = new AgentConnectionId(clusterId, "agent");
+        var connId = new AgentConnectionIdRecord(clusterId, "agent");
         buckets.Setup(x => x.QueryAsync(It.IsAny<MasterBucketQueryCriteria>(), null))
             .ReturnsAsync(new List<BucketRecord>());
         repo.Setup(x => x.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, connId.IdValue))

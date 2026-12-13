@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using System.Reflection;
 using JobMaster.Engine.Abstractions;
 using Microsoft.Extensions.DependencyInjection;

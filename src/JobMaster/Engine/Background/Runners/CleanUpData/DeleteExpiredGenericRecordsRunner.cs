@@ -25,7 +25,7 @@ internal sealed class DeleteExpiredGenericRecordsRunner : EngineRunner, IDeleteE
     
     private readonly ConsecutiveBurstLimiter burstLimiter;
 
-    public DeleteExpiredGenericRecordsRunner(IEngineAgentWorker backgroundAgentWorker)
+    public DeleteExpiredGenericRecordsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         masterGenericRecordRepository = backgroundAgentWorker.GetClusterAwareRepository<IMasterGenericRecordRepository>();

@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Services;
 using JobMaster.Sdk.Models;
@@ -16,7 +17,7 @@ namespace JobMaster.Engine.Background.Runners.DrainRunners;
 /// Calls <c>ReadyToDelete()</c> on the bucket model and stops itself after the transition.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class MarkBucketReadyToDeleteRunner : EngineBucketRunner, IMarkBucketReadyToDeleteRunner
+internal class MarkBucketReadyToDeleteRunner : BucketRunner, IMarkBucketReadyToDeleteRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
@@ -27,7 +28,7 @@ internal class MarkBucketReadyToDeleteRunner : EngineBucketRunner, IMarkBucketRe
 
     public override TimeSpan WarmUpInterval => TimeSpan.FromSeconds(10);
 
-    public MarkBucketReadyToDeleteRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public MarkBucketReadyToDeleteRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();

@@ -1,26 +1,22 @@
+using JobMaster.Sdk.Utils;
 using System.Diagnostics;
-using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Background;
 using JobMaster.Sdk.Cancellation;
-using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
-using JobMaster.Sdk.Runners;
 
-namespace JobMaster.Engine.Abstractions.Background;
+namespace JobMaster.Sdk.Runners;
 
 /// <summary>
 /// Runs one <see cref="IJobMasterRunner"/> on a worker: its task, its stop control and its loop (ticks, intervals,
 /// worker slots, failure back-off). The runner itself only holds the logic of a tick.
 /// </summary>
-internal sealed class RunnerLifeCycle
+public sealed class RunnerLifeCycle
 {
     private const int MaxOfConsecutiveFails = 15;
     private const int StopTimeoutSeconds = 10;
     private const int MaxOfConsecutiveToDelay = 3;
 
-    private readonly IEngineAgentWorker worker;
-    private readonly IJobMasterLogger logger;
+    private readonly IJobMasterBackgroundAgentWorker worker;
+    private readonly IJobMasterLogWriter logger;
     private readonly IKnownExceptionIdentifier knownExceptionIdentifier;
     private readonly bool isBucketRunner;
     private Task? taskRunner;
@@ -28,12 +24,12 @@ internal sealed class RunnerLifeCycle
     // Inside the runner's own task, so StopAsync can tell a stop that comes from the runner itself.
     private readonly AsyncFlowGuard ownTask = new();
 
-    public RunnerLifeCycle(IEngineAgentWorker worker, IJobMasterRunner runner)
+    public RunnerLifeCycle(IJobMasterBackgroundAgentWorker worker, IJobMasterRunner runner)
     {
         this.worker = worker;
         Runner = runner ?? throw new ArgumentNullException(nameof(runner));
         isBucketRunner = runner is IBucketRunner;
-        logger = worker.GetClusterAwareService<IJobMasterLogger>();
+        logger = worker.Logger;
         knownExceptionIdentifier = worker.GetClusterAwareComponent<IKnownExceptionIdentifier>();
     }
 

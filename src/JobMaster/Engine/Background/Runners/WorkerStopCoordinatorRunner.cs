@@ -21,7 +21,7 @@ internal class WorkerStopCoordinatorRunner : EngineRunner, IWorkerStopCoordinato
 
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(30);
 
-    public WorkerStopCoordinatorRunner(IEngineAgentWorker backgroundAgentWorker)
+    public WorkerStopCoordinatorRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);

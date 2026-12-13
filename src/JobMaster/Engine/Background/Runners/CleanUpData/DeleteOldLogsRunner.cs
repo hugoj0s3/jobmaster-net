@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Keys;
 using JobMaster.Sdk.Services;
@@ -25,7 +26,7 @@ internal sealed class DeleteOldLogsRunner : EngineRunner, IDeleteOldLogsRunner
     private readonly JobMasterLockKeys lockKeys;
     private readonly ConsecutiveBurstLimiter burstLimiter;
 
-    public DeleteOldLogsRunner(IEngineAgentWorker backgroundAgentWorker)
+    public DeleteOldLogsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();

@@ -33,7 +33,7 @@ internal sealed class MigrateJobsRunner : EngineRunner, IMigrateJobsRunner
     private readonly IMasterJobsRepository jobsRepo;
     private readonly IMasterLogsRepository logsRepo;
 
-    public MigrateJobsRunner(IEngineAgentWorker backgroundAgentWorker)
+    public MigrateJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();

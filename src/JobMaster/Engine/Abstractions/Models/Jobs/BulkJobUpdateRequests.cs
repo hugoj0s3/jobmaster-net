@@ -8,7 +8,7 @@ internal static class BulkJobUpdateRequests
 {
     public static BulkJobUpdateRequest Cancel(IList<Guid> jobIds)
     {
-        var excludeStatuses = JobStatusUtil.GetFinalStatuses().ToRecord();
+        var excludeStatuses = SdkRecordEnumExtensions.GetFinalStatuses();
         excludeStatuses.Add(JobRecordStatus.Processing);
 
         return new BulkJobUpdateRequest(jobIds,
@@ -37,7 +37,7 @@ internal static class BulkJobUpdateRequests
     /// </summary>
     public static BulkJobUpdateRequest HeldOnMaster(IList<Guid> jobIds)
     {
-        var excludeStatuses = JobStatusUtil.GetFinalStatuses().ToRecord();
+        var excludeStatuses = SdkRecordEnumExtensions.GetFinalStatuses();
         excludeStatuses.Add(JobRecordStatus.OnMaster);
 
         return new BulkJobUpdateRequest(jobIds,

@@ -1,14 +1,9 @@
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Abstractions.Models.Agents;
-using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Utils;
-using JobMaster.Sdk.Models;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 
-namespace JobMaster.Engine.Abstractions.Models.Jobs;
+namespace JobMaster.Sdk.Models;
 
-/// <summary>Engine-side creation and state rules for <see cref="JobExecutionRecord"/>.</summary>
-internal static class JobExecutionRecords
+/// <summary>Creation and state rules for a <see cref="JobExecutionRecord"/>.</summary>
+public static class SdkJobExecutionRecords
 {
     public static JobExecutionRecord New(string clusterId) => new()
     {
@@ -16,12 +11,6 @@ internal static class JobExecutionRecords
         Id = JobMasterRandomUtil.NewGuid7(),
         StartedAt = DateTime.UtcNow,
     };
-
-    public static AgentConnectionId? GetAgentConnectionId(this JobExecutionRecord execution)
-        => string.IsNullOrEmpty(execution.AgentConnectionId) ? null : new AgentConnectionId(execution.AgentConnectionId!);
-
-    public static HostId? GetHostId(this JobExecutionRecord execution)
-        => string.IsNullOrEmpty(execution.HostId) ? null : HostId.Recover(execution.HostDisplayName ?? string.Empty, execution.HostId!);
 
     public static void Fail(this JobExecutionRecord execution, string message)
     {
@@ -48,4 +37,10 @@ internal static class JobExecutionRecords
         if ((int)execution.Outcome == 0)
             throw new InvalidOperationException($"JobExecution {execution.Id.ToBase64()} has no outcome set. Call Succeed() or Fail() before persisting.");
     }
+
+    public static AgentConnectionIdRecord? GetAgentConnectionId(this JobExecutionRecord execution)
+        => string.IsNullOrEmpty(execution.AgentConnectionId) ? null : new AgentConnectionIdRecord(execution.AgentConnectionId!);
+
+    public static HostIdRecord? GetHostId(this JobExecutionRecord execution)
+        => string.IsNullOrEmpty(execution.HostId) ? null : HostIdRecord.Recover(execution.HostDisplayName ?? string.Empty, execution.HostId!);
 }

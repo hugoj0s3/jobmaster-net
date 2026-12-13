@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Services;
@@ -32,7 +33,7 @@ internal sealed record EngineFixture(
     int BufferSize,
     IList<JobRecord> BulkUpdateWatcher,
     IList<JobRecord> SingleUpdateWatcher,
-    Mock<IEngineAgentWorker> Worker,
+    Mock<IJobMasterBackgroundAgentWorker> Worker,
     Mock<IServiceProvider> ScopeServices);
 
 internal static class JobsExecutionEngineFixture
@@ -65,7 +66,7 @@ internal static class JobsExecutionEngineFixture
         scopeFactory.Setup(x => x.CreateScope()).Returns(serviceScope.Object);
         serviceProvider.Setup(x => x.GetService(typeof(IServiceScopeFactory))).Returns(scopeFactory.Object);
 
-        var worker = new Mock<IEngineAgentWorker>(MockBehavior.Loose);
+        var worker = new Mock<IJobMasterBackgroundAgentWorker>(MockBehavior.Loose);
         worker.SetupGet(x => x.ClusterConnConfig).Returns(clusterConfig);
         worker.SetupGet(x => x.BucketBufferSize).Returns(bufferSize);
         worker.SetupGet(x => x.ParallelismFactor).Returns(1.0);

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Background;
 using JobMaster.Sdk.Services;
 using JobMaster.Sdk;
@@ -22,11 +23,11 @@ internal interface IJobMasterClusterAwareComponentFactory
     IAgentFingerprintResolver GetFingerprintResolver(string agentRepoTypeId);
 
     /// <summary>Creates the cluster runner registered for <typeparamref name="TRunner"/>.</summary>
-    TRunner CreateRunner<TRunner>(IEngineAgentWorker backgroundWorker)
+    TRunner CreateRunner<TRunner>(IJobMasterBackgroundAgentWorker backgroundWorker)
         where TRunner : class, JobMaster.Sdk.Runners.IJobMasterRunner;
 
     /// <summary>Creates the bucket runner registered for <typeparamref name="TRunner"/> under <paramref name="repoType"/>.</summary>
-    TRunner CreateBucketRunner<TRunner>(string repoType, IEngineAgentWorker backgroundWorker)
+    TRunner CreateBucketRunner<TRunner>(string repoType, IJobMasterBackgroundAgentWorker backgroundWorker)
         where TRunner : class, JobMaster.Sdk.Runners.IBucketRunner;
 
     bool HasBucketRunner(Type runnerRole, string repoType);

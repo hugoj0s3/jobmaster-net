@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Utils;
@@ -51,7 +52,7 @@ internal class JobMasterAgentConnectionConfig : IAgentConnectionConfig
         
         ClusterId = clusterId;
         Name = name;
-        Id = new AgentConnectionId(clusterId, name).IdValue;
+        Id = new AgentConnectionIdRecord(clusterId, name).IdValue;
         RepoType = repositoryTypeId;
         IsHybrid = isHybrid;
     }

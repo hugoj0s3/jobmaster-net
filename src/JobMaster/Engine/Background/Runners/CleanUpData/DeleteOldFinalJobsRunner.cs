@@ -34,7 +34,7 @@ internal sealed class DeleteOldFinalJobsRunner : EngineRunner, IDeleteOldFinalJo
     private readonly JobMasterLockKeys lockKeys;
     private readonly ConsecutiveBurstLimiter burstLimiter;
 
-    public DeleteOldFinalJobsRunner(IEngineAgentWorker backgroundAgentWorker)
+    public DeleteOldFinalJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();

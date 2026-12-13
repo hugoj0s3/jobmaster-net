@@ -17,7 +17,7 @@ internal class CleanupDeadHostsRunner : EngineRunner, ICleanupDeadHostsRunner
     
     private readonly IMasterHostService masterHostService;
 
-    public CleanupDeadHostsRunner(IEngineAgentWorker backgroundAgentWorker)
+    public CleanupDeadHostsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterHostService = backgroundAgentWorker.GetClusterAwareService<IMasterHostService>();

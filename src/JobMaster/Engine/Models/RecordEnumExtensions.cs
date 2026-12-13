@@ -3,8 +3,8 @@ using JobMaster.Sdk.Models;
 namespace JobMaster.Engine.Models;
 
 /// <summary>
-/// Converts between JobMaster's public enums and JobMaster.Sdk's copies (same values, so a cast),
-/// and gives the SDK copies the same status helpers as the public ones.
+/// Converts between JobMaster's public enums and JobMaster.Sdk's copies (same values, so a cast).
+/// The record enums' status rules are in the SDK (<see cref="SdkRecordEnumExtensions"/>).
 /// </summary>
 internal static class RecordEnumExtensions
 {
@@ -19,19 +19,11 @@ internal static class RecordEnumExtensions
 
     public static IList<JobRecordStatus> ToRecord(this IEnumerable<JobStatus> statuses) => statuses.Select(ToRecord).ToList();
 
-    public static bool IsFinalStatus(this JobRecordStatus status) => status.ToPublic().IsFinalStatus();
-    public static bool IsBucketStatus(this JobRecordStatus status) => status.ToPublic().IsBucketStatus();
-    public static bool IsPreExecutionBucketStatus(this JobRecordStatus status) => status.ToPublic().IsPreExecutionBucketStatus();
-    public static bool IsRecurringTrigger(this JobRecordTriggerSourceType type) => type.ToPublic().IsRecurringTrigger();
-
     public static RecurringScheduleRecordStatus ToRecord(this RecurringScheduleStatus status) => (RecurringScheduleRecordStatus)status;
     public static RecurringScheduleStatus ToPublic(this RecurringScheduleRecordStatus status) => (RecurringScheduleStatus)status;
 
     public static RecurringScheduleRecordType ToRecord(this RecurringScheduleType type) => (RecurringScheduleRecordType)type;
     public static RecurringScheduleType ToPublic(this RecurringScheduleRecordType type) => (RecurringScheduleType)type;
-
-    public static bool IsFinalStatus(this RecurringScheduleRecordStatus status) => status.ToPublic().IsFinalStatus();
-    public static bool IsCanceledOrInactive(this RecurringScheduleRecordStatus status) => status.ToPublic().IsCanceledOrInactive();
 
     public static AgentWorkerRecordMode ToRecord(this AgentWorkerMode mode) => (AgentWorkerRecordMode)mode;
     public static AgentWorkerMode ToPublic(this AgentWorkerRecordMode mode) => (AgentWorkerMode)mode;

@@ -64,7 +64,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         schedule.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         schedule.PartitionLockExpiresAt = now.AddMinutes(30);
 
-        schedule.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
+        schedule.SetHostId(new JobMaster.Sdk.Models.HostIdRecord("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
 
         schedule.CreatedAt = now;
         schedule.StartAfter = now.AddMinutes(-10);
@@ -153,7 +153,7 @@ public abstract class RepositoryRecurringSchedulesConformanceTests<TFixture>
         updated.AgentWorkerId = "worker-upd";
         updated.PartitionLockId = JobMasterRandomUtil.NewGuid4();
         updated.PartitionLockExpiresAt = DateTime.UtcNow.AddMinutes(10);
-        updated.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
+        updated.SetHostId(new JobMaster.Sdk.Models.HostIdRecord("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
         updated.StartAfter = DateTime.UtcNow.AddHours(-1);
         updated.EndBefore = DateTime.UtcNow.AddHours(5);
         updated.LastPlanCoverageUntil = DateTime.UtcNow.AddHours(3);

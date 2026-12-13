@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
 using JobMaster.Engine.Abstractions;

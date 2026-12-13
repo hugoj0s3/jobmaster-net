@@ -10,7 +10,7 @@ internal class AgentWorkerSnapshot : JobMasterBaseModel
     {
         Id = worker.Id;
         Name = worker.Name;
-        HostId = worker.GetHostId();
+        HostIdRecord = worker.GetHostId();
         AgentConnectionId = worker.GetAgentConnectionId();
         CreatedAt = worker.CreatedAt;
         Mode = worker.Mode.ToPublic();
@@ -20,8 +20,8 @@ internal class AgentWorkerSnapshot : JobMasterBaseModel
     
     public string Id { get; private set; } = string.Empty;
     public string Name { get; private  set; } = string.Empty;
-    public HostId HostId { get; private set; } = null!;
-    public AgentConnectionId? AgentConnectionId { get; private set; }
+    public HostIdRecord HostIdRecord { get; private set; } = null!;
+    public AgentConnectionIdRecord? AgentConnectionId { get; private set; }
     public DateTime CreatedAt { get; private  set; }
     public AgentWorkerMode Mode { get; private set; } = AgentWorkerMode.Full;
 

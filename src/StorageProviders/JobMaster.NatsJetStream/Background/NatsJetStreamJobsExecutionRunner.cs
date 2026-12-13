@@ -21,7 +21,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
     private readonly Stopwatch lifetimeSw = new();
     private volatile TaskCompletionSource<bool> pulseSignal = new();
     
-    public NatsJetStreamJobsExecutionRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamJobsExecutionRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         lifetimeSw.Start();
     }
@@ -51,7 +51,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
 
     private async Task DoProcessPayloadAsync(JobRecord payload, MsgAckGuard ackGuard)
     {
-        logger.Debug($"Processing payload: JobId={payload.Id.ToBase64()}");
+        Logger.Debug($"Processing payload: JobId={payload.Id.ToBase64()}");
         
         var utcNow = DateTime.UtcNow;
         if (jobsExecutionEngine is null)
@@ -64,7 +64,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
         if (onBoardingResult == OnBoardingResult.Cancelled)
         {
             // Job was cancelled (e.g., recurring schedule cancelled) - ACK to remove from queue
-            logger.Debug($"{GetRunnerDescription()}: Job cancelled. JobId={payload.Id.ToBase64()} Status={payload.Status}", JobMasterLogCategory.Job, payload.Id);
+            Logger.Debug($"{GetRunnerDescription()}: Job cancelled. JobId={payload.Id.ToBase64()} Status={payload.Status}", JobMasterLogCategory.Job, payload.Id);
             return; // Message will be ACK'd automatically by NatsJetStreamRunnerBase
         }
 
@@ -75,7 +75,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
             {
                 payload.MarkAsHeldOnMaster();
                 await this.BackgroundAgentWorker.WorkerClusterOperations.ExecWithRetryAsync(o => o.Upsert(payload));
-                logger.Warn($"{GetRunnerDescription()}: NextPlanExecutionAt > 2 minutes. HeldOnMaster and terminated. JobId={payload.Id.ToBase64()} NextPlanExecutionAt={payload.NextPlanExecutionAt:O} now={utcNow:O}", JobMasterLogCategory.Job, payload.Id);
+                Logger.Warn($"{GetRunnerDescription()}: NextPlanExecutionAt > 2 minutes. HeldOnMaster and terminated. JobId={payload.Id.ToBase64()} NextPlanExecutionAt={payload.NextPlanExecutionAt:O} now={utcNow:O}", JobMasterLogCategory.Job, payload.Id);
                 return;
             }
 
@@ -89,19 +89,19 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
 
             await ackGuard.TryNakAsync(delay + jitter);
 
-            logger.Debug($"{GetRunnerDescription()}: NextPlanExecutionAt > {JobMasterConstants.OnBoardingWindow.TotalSeconds:F0}s ahead. Nak with delay={delay}. JobId={payload.Id.ToBase64()} NextPlanExecutionAt={payload.NextPlanExecutionAt:O} now={utcNow:O}", JobMasterLogCategory.Job, payload.Id);
+            Logger.Debug($"{GetRunnerDescription()}: NextPlanExecutionAt > {JobMasterConstants.OnBoardingWindow.TotalSeconds:F0}s ahead. Nak with delay={delay}. JobId={payload.Id.ToBase64()} NextPlanExecutionAt={payload.NextPlanExecutionAt:O} now={utcNow:O}", JobMasterLogCategory.Job, payload.Id);
             return;
         }
 
         if (onBoardingResult == OnBoardingResult.MovedToMaster)
         {
-            logger.Debug($"{GetRunnerDescription()}: MovedToMaster. JobId={payload.Id.ToBase64()}", JobMasterLogCategory.Job, payload.Id);
+            Logger.Debug($"{GetRunnerDescription()}: MovedToMaster. JobId={payload.Id.ToBase64()}", JobMasterLogCategory.Job, payload.Id);
             return;
         }
 
         if (onBoardingResult == OnBoardingResult.Invalid)
         {
-            logger.Warn($"{GetRunnerDescription()}: Invalid onboarding result. JobId={payload.Id.ToBase64()} Status={payload.Status}", JobMasterLogCategory.Job, payload.Id);
+            Logger.Warn($"{GetRunnerDescription()}: Invalid onboarding result. JobId={payload.Id.ToBase64()} Status={payload.Status}", JobMasterLogCategory.Job, payload.Id);
             payload.MarkAsHeldOnMaster();
             await this.BackgroundAgentWorker.WorkerClusterOperations.ExecWithRetryAsync(o => o.Upsert(payload));
             return;
@@ -115,11 +115,11 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
             {
                 payload.MarkAsHeldOnMaster();
                 await this.BackgroundAgentWorker.WorkerClusterOperations.ExecWithRetryAsync(o => o.Upsert(payload));
-                logger.Warn($"{GetRunnerDescription()}: Onboarding busy, retries exhausted. Moved to master. JobId={payload.Id.ToBase64()}", JobMasterLogCategory.Job, payload.Id);
+                Logger.Warn($"{GetRunnerDescription()}: Onboarding busy, retries exhausted. Moved to master. JobId={payload.Id.ToBase64()}", JobMasterLogCategory.Job, payload.Id);
             }
             else
             {
-                logger.Debug($"{GetRunnerDescription()}: Onboarding busy, NAK'd for retry. JobId={payload.Id.ToBase64()}", JobMasterLogCategory.Job, payload.Id);
+                Logger.Debug($"{GetRunnerDescription()}: Onboarding busy, NAK'd for retry. JobId={payload.Id.ToBase64()}", JobMasterLogCategory.Job, payload.Id);
             }
 
             return;
@@ -143,7 +143,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
         base.DefineBucket(bucket);
         this.Priority = bucket.Priority;
 
-        logger.Debug($"Bucket defined. bucketId {bucket.Id}, priority {Priority}", JobMasterLogCategory.Bucket, bucket.Id);
+        Logger.Debug($"Bucket defined. bucketId {bucket.Id}, priority {Priority}", JobMasterLogCategory.Bucket, bucket.Id);
     }
     
     public override async Task OnStopAsync()
@@ -151,7 +151,7 @@ internal class NatsJetStreamJobsExecutionRunner : NatsJetStreamRunnerBase<JobRec
         // 1. Standard Backbone Shutdown (stops subscribers and waits for loops)
         await base.OnStopAsync();
 
-        this.logger.Info($"{GetRunnerDescription()}: Starting flush of buffered jobs for {BucketId}.", JobMasterLogCategory.Bucket, BucketId);
+        this.Logger.Info($"{GetRunnerDescription()}: Starting flush of buffered jobs for {BucketId}.", JobMasterLogCategory.Bucket, BucketId);
 
         if (jobsExecutionEngine is not null)
         {

@@ -19,22 +19,22 @@ public class MarkBucketAsLostRunnerTests
 {
     private const string TestBucketId = "bucket-1";
 
-    private static AgentWorkerRecord AliveWorker(string clusterId, string workerId, AgentConnectionId connectionId)
+    private static AgentWorkerRecord AliveWorker(string clusterId, string workerId, AgentConnectionIdRecord connectionIdRecord)
         => new()
         {
             ClusterId = clusterId,
             Id = workerId,
             LastHeartbeat = DateTime.UtcNow,
-            AgentConnectionId = connectionId.IdValue,
+            AgentConnectionId = connectionIdRecord.IdValue,
         };
 
-    private static AgentWorkerRecord DeadWorker(string clusterId, string workerId, AgentConnectionId connectionId)
+    private static AgentWorkerRecord DeadWorker(string clusterId, string workerId, AgentConnectionIdRecord connectionIdRecord)
         => new()
         {
             ClusterId = clusterId,
             Id = workerId,
             LastHeartbeat = DateTime.UtcNow.AddHours(-2),
-            AgentConnectionId = connectionId.IdValue,
+            AgentConnectionId = connectionIdRecord.IdValue,
         };
 
     // ── OnTickAsync ────────────────────────────────────────────────────────────
@@ -65,7 +65,7 @@ public class MarkBucketAsLostRunnerTests
             Id = TestBucketId,
             Status = BucketRecordStatus.Active,
             AgentWorkerId = f.WorkerId,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent").IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 
@@ -97,7 +97,7 @@ public class MarkBucketAsLostRunnerTests
     public async Task OnTickAsync_WhenBucketWorkerIsAlive_ShouldNotMarkBucketAsLost()
     {
         var f = RunnerFixture.Create();
-        var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
+        var connectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent");
         var aliveWorker = AliveWorker(f.ClusterId, "other-worker", connectionId);
         f.AgentWorkers.Workers.Add(aliveWorker);
 
@@ -124,7 +124,7 @@ public class MarkBucketAsLostRunnerTests
     public async Task OnTickAsync_WhenBucketWorkerIsDead_ShouldMarkBucketAsLost()
     {
         var f = RunnerFixture.Create();
-        var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
+        var connectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent");
         var deadWorker = DeadWorker(f.ClusterId, "dead-worker", connectionId);
         f.AgentWorkers.Workers.Add(deadWorker);
 
@@ -162,7 +162,7 @@ public class MarkBucketAsLostRunnerTests
             Id = TestBucketId,
             Status = BucketRecordStatus.Active,
             AgentWorkerId = "missing-worker",
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent").IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 
@@ -189,7 +189,7 @@ public class MarkBucketAsLostRunnerTests
             Id = TestBucketId,
             Status = BucketRecordStatus.Active,
             AgentWorkerId = null,
-            AgentConnectionId = new AgentConnectionId(f.ClusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent").IdValue,
         };
         f.Buckets.Buckets.Add(bucket);
 

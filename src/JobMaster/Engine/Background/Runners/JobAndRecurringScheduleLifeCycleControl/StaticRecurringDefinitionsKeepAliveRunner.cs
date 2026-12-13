@@ -24,7 +24,7 @@ internal class StaticRecurringDefinitionsKeepAliveRunner : EngineRunner, IStatic
 
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(1);
 
-    public StaticRecurringDefinitionsKeepAliveRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public StaticRecurringDefinitionsKeepAliveRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();

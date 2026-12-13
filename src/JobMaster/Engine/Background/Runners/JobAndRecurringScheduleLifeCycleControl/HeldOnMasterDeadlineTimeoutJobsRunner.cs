@@ -40,7 +40,7 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : EngineRunner, IHeldOnMast
     
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(1);
     
-    public HeldOnMasterDeadlineTimeoutJobsRunner(IEngineAgentWorker backgroundAgentWorker) 
+    public HeldOnMasterDeadlineTimeoutJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) 
         : base(backgroundAgentWorker)
     {
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();

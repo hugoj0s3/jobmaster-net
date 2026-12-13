@@ -187,14 +187,14 @@ internal static class GenericRecordEntries
             return dict;
         }
         
-        if (t == typeof(AgentConnectionId))
+        if (t == typeof(AgentConnectionIdRecord))
         {
-            return value is AgentConnectionId connId ? connId.IdValue : null;
+            return value is AgentConnectionIdRecord connId ? connId.IdValue : null;
         }
         
-        if (t == typeof(HostId))
+        if (t == typeof(HostIdRecord))
         {
-            return value is HostId hostId ? hostId.IdValue + "||" + hostId.HostDisplayName : null;
+            return value is HostIdRecord hostId ? hostId.IdValue + "||" + hostId.HostDisplayName : null;
         }
         
         // Complex types → JSON string using internal serializer/options
@@ -274,11 +274,11 @@ internal static class GenericRecordEntries
             return config;
         }
         
-        if (t == typeof(AgentConnectionId))
+        if (t == typeof(AgentConnectionIdRecord))
         {
             try 
             {
-                return new AgentConnectionId(stored.ToString()!);
+                return new AgentConnectionIdRecord(stored.ToString()!);
             }
             catch (ArgumentException)
             {
@@ -286,7 +286,7 @@ internal static class GenericRecordEntries
             }
         }
 
-        if (t == typeof(HostId))
+        if (t == typeof(HostIdRecord))
         {
             try
             {
@@ -303,7 +303,7 @@ internal static class GenericRecordEntries
                 var displayName = parts[1];
 
                 // Use Recover helper so you keep the same rules everywhere
-                return HostId.Recover(displayName, id);
+                return HostIdRecord.Recover(displayName, id);
             }
             catch (ArgumentException)
             {

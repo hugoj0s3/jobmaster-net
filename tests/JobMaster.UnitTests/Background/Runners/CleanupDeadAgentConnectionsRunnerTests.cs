@@ -1,4 +1,5 @@
-﻿using FluentAssertions;
+﻿using JobMaster.Sdk;
+using FluentAssertions;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions;
@@ -25,7 +26,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         => new()
         {
             ClusterId = clusterId,
-            Id = new AgentConnectionId(clusterId, name).IdValue,
+            Id = new AgentConnectionIdRecord(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow,
             FingerprintCreatedAt = DateTime.UtcNow,
         };
@@ -34,7 +35,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         => new()
         {
             ClusterId = clusterId,
-            Id = new AgentConnectionId(clusterId, name).IdValue,
+            Id = new AgentConnectionIdRecord(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-(DeadThresholdMinutes + 1)),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-2),
             ProtectConnectionChanges = protect,
@@ -107,7 +108,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var recentProtected = new AgentConnectionRecord
         {
             ClusterId = f.ClusterId,
-            Id = new AgentConnectionId(f.ClusterId, "recent-protected-conn").IdValue,
+            Id = new AgentConnectionIdRecord(f.ClusterId, "recent-protected-conn").IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-2),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-1),
             ProtectConnectionChanges = true,
@@ -130,7 +131,7 @@ public class CleanupDeadAgentConnectionsRunnerTests
         var recent = new AgentConnectionRecord
         {
             ClusterId = f.ClusterId,
-            Id = new AgentConnectionId(f.ClusterId, "recent-conn").IdValue,
+            Id = new AgentConnectionIdRecord(f.ClusterId, "recent-conn").IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-2),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-1),
         };

@@ -1,11 +1,11 @@
 using JobMaster.Sdk.Utils;
-namespace JobMaster.Engine.Abstractions;
+namespace JobMaster.Sdk;
 
 /// <summary>
 /// Defines system-wide constants for JobMaster infrastructure.
 /// These values are not configurable and represent core system behavior.
 /// </summary>
-internal static class JobMasterConstants
+public static class JobMasterConstants
 {
     /// <summary>
     /// The grace period added to HeartbeatThreshold before permanently cleaning up a dead worker.
@@ -141,7 +141,7 @@ internal static class JobMasterConstants
     /// is treated as reserved (see <see cref="IsReservedAgentConnectionName"/>), so future reserved
     /// names are automatically covered without updating that check.
     /// </summary>
-    public const string ReservedAgentConnectionNamePrefix = JobMaster.Sdk.JobMasterReservedNames.Prefix;
+    public const string ReservedAgentConnectionNamePrefix = JobMasterReservedNames.Prefix;
 
     public const string StandaloneAgentConnName = ReservedAgentConnectionNamePrefix + "standalone";
 

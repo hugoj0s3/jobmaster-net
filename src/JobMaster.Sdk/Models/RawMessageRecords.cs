@@ -1,10 +1,10 @@
-namespace JobMaster.Engine.Abstractions.Models.GenericRecords;
+namespace JobMaster.Sdk.Models;
 
-/// <summary>Helpers for agent queue messages (<see cref="JobMaster.Sdk.Models.RawMessageRecord"/>).</summary>
-internal static class RawMessageRecords
+/// <summary>Helpers for agent queue messages (<see cref="RawMessageRecord"/>).</summary>
+public static class RawMessageRecords
 {
     private const int IsoUtcLength = 28; 
-    
+
     public static int CalcEstimateByteSize(
         string msgData,
         int clusterIdLength = 256,

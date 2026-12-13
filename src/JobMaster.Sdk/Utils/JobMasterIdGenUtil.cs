@@ -1,9 +1,8 @@
-using JobMaster.Sdk.Utils;
 using System.Text;
 
-namespace JobMaster.Engine.Utils;
+namespace JobMaster.Sdk.Utils;
 
-internal class JobMasterIdGenUtil
+public static class JobMasterIdGenUtil
 {
     private const string NanoIdAlphabet = "abcdefghjkmnpqrstuvwxyz23456789";
     private const int NanoIdLength = 5;

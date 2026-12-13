@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Services;
@@ -55,7 +56,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var act = async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
+        var act = async () => await sut.CreateAsync(new AgentConnectionIdRecord(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
         act.Should().ThrowAsync<ArgumentException>().WithParameterName("workerId");
     }
 
@@ -81,7 +82,7 @@ public class MasterBucketsServiceTests
             ClusterId = clusterId,
             Id = "w",
             Name = "invalid name",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent").IdValue,
             WorkerLane = "lane"
         };
 
@@ -100,11 +101,11 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var act =  async () => await sut.CreateAsync(new AgentConnectionId(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
+        var act =  async () => await sut.CreateAsync(new AgentConnectionIdRecord(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
         act.Should().ThrowAsync<ArgumentException>().WithParameterName("Id");
 
         repo.Verify(x => x.Insert(It.IsAny<GenericRecordEntry>()), Times.Never);
-        dispatcher.Verify(x => x.CreateBucketAsync(It.IsAny<AgentConnectionId>(), It.IsAny<string>()), Times.Never);
+        dispatcher.Verify(x => x.CreateBucketAsync(It.IsAny<AgentConnectionIdRecord>(), It.IsAny<string>()), Times.Never);
         sentinel.Verify(x => x.NotifyChanges(It.IsAny<string>()), Times.Never);
     }
 
@@ -130,8 +131,8 @@ public class MasterBucketsServiceTests
             ClusterId = clusterId,
             Id = "w",
             Name = "worker",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent").IdValue,
-            HostId = new HostId(clusterId, "host").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent").IdValue,
+            HostId = new HostIdRecord(clusterId, "host").IdValue,
             HostDisplayName = "host",
             WorkerLane = "lane"
         };
@@ -157,7 +158,7 @@ public class MasterBucketsServiceTests
             new Mock<IKnownExceptionIdentifier>().Object,
             logger.Object);
 
-        var created = await sut.CreateAsync(new AgentConnectionId(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
+        var created = await sut.CreateAsync(new AgentConnectionIdRecord(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
 
         created.ClusterId.Should().Be(clusterId);
         created.AgentWorkerId.Should().Be("w");
@@ -170,7 +171,7 @@ public class MasterBucketsServiceTests
         inserted!.GroupId.Should().Be(MasterGenericRecordGroupIds.Bucket);
         inserted.EntryId.Should().Be(created.Id);
 
-        dispatcher.Verify(x => x.CreateBucketAsync(It.Is<AgentConnectionId>(a => a.IdValue == $"{clusterId}:agent"), created.Id), Times.Once);
+        dispatcher.Verify(x => x.CreateBucketAsync(It.Is<AgentConnectionIdRecord>(a => a.IdValue == $"{clusterId}:agent"), created.Id), Times.Once);
 
         var keys = new JobMasterSentinelKeys(clusterId);
         sentinel.Verify(x => x.NotifyChanges(keys.AllBuckets()), Times.Once);
@@ -211,7 +212,7 @@ public class MasterBucketsServiceTests
         await sut.DestroyAsync("missing");
 
         repo.Verify(x => x.Delete(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        dispatcher.Verify(x => x.DestroyBucketAsync(It.IsAny<AgentConnectionId>(), It.IsAny<string>()), Times.Never);
+        dispatcher.Verify(x => x.DestroyBucketAsync(It.IsAny<AgentConnectionIdRecord>(), It.IsAny<string>()), Times.Never);
         sentinel.Verify(x => x.NotifyChanges(It.IsAny<string>()), Times.Never);
     }
 
@@ -231,7 +232,7 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        var agent = new AgentConnectionId(clusterId, "agent");
+        var agent = new AgentConnectionIdRecord(clusterId, "agent");
         var bucket = new BucketModel(clusterId)
         {
             Id = "b1",
@@ -264,7 +265,7 @@ public class MasterBucketsServiceTests
         await sut.DestroyAsync(bucket.Id);
 
         repo.Verify(x => x.DeleteAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id), Times.Once);
-        dispatcher.Verify(x => x.DestroyBucketAsync(It.Is<AgentConnectionId>(a => a.IdValue == agent.IdValue), bucket.Id), Times.Once);
+        dispatcher.Verify(x => x.DestroyBucketAsync(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agent.IdValue), bucket.Id), Times.Once);
 
         var keys = new JobMasterSentinelKeys(clusterId);
         sentinel.Verify(x => x.NotifyChanges(keys.Bucket(bucket.Id)), Times.Once);
@@ -286,7 +287,7 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        var agent = new AgentConnectionId(clusterId, "agent");
+        var agent = new AgentConnectionIdRecord(clusterId, "agent");
         var bucket = new BucketModel(clusterId)
         {
             Id = "b1",
@@ -303,7 +304,7 @@ public class MasterBucketsServiceTests
 
         var entry = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
         repo.Setup(x => x.GetAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id, false)).ReturnsAsync(entry);
-        dispatcher.Setup(x => x.HasJobsAsync(It.IsAny<AgentConnectionId>(), bucket.Id)).ReturnsAsync(true);
+        dispatcher.Setup(x => x.HasJobsAsync(It.IsAny<AgentConnectionIdRecord>(), bucket.Id)).ReturnsAsync(true);
 
         var sut = new MasterBucketsService(
             clusterConfig,
@@ -321,7 +322,7 @@ public class MasterBucketsServiceTests
         await sut.DestroyAsync(bucket.Id);
 
         repo.Verify(x => x.DeleteAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id), Times.Never);
-        dispatcher.Verify(x => x.DestroyBucketAsync(It.IsAny<AgentConnectionId>(), It.IsAny<string>()), Times.Never);
+        dispatcher.Verify(x => x.DestroyBucketAsync(It.IsAny<AgentConnectionIdRecord>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -340,7 +341,7 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        var fallbackAgent = new AgentConnectionId(clusterId, JobMasterConstants.MasterFallbackAgentConnName);
+        var fallbackAgent = new AgentConnectionIdRecord(clusterId, JobMasterConstants.MasterFallbackAgentConnName);
         var bucket = new BucketModel(clusterId)
         {
             Id = "fallback-b1",
@@ -357,7 +358,7 @@ public class MasterBucketsServiceTests
         var entry = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
         repo.Setup(x => x.GetAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id, false)).ReturnsAsync(entry);
         // Even though jobs are still present, a fallback bucket must be destroyed anyway.
-        dispatcher.Setup(x => x.HasJobsAsync(It.IsAny<AgentConnectionId>(), bucket.Id)).ReturnsAsync(true);
+        dispatcher.Setup(x => x.HasJobsAsync(It.IsAny<AgentConnectionIdRecord>(), bucket.Id)).ReturnsAsync(true);
 
         var sut = new MasterBucketsService(
             clusterConfig,
@@ -375,8 +376,8 @@ public class MasterBucketsServiceTests
         await sut.DestroyAsync(bucket.Id);
 
         repo.Verify(x => x.DeleteAsync(MasterGenericRecordGroupIds.Bucket, bucket.Id), Times.Once);
-        dispatcher.Verify(x => x.DestroyBucketAsync(It.Is<AgentConnectionId>(a => a.IdValue == fallbackAgent.IdValue), bucket.Id), Times.Once);
-        dispatcher.Verify(x => x.HasJobsAsync(It.IsAny<AgentConnectionId>(), It.IsAny<string>()), Times.Never);
+        dispatcher.Verify(x => x.DestroyBucketAsync(It.Is<AgentConnectionIdRecord>(a => a.IdValue == fallbackAgent.IdValue), bucket.Id), Times.Once);
+        dispatcher.Verify(x => x.HasJobsAsync(It.IsAny<AgentConnectionIdRecord>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -401,7 +402,7 @@ public class MasterBucketsServiceTests
             ClusterId = clusterId,
             Id = "b1",
             Name = "b1",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent").IdValue,
             Priority = JobRecordPriority.High,
             Status = BucketRecordStatus.Active,
             CreatedAt = DateTime.UtcNow
@@ -473,7 +474,7 @@ public class MasterBucketsServiceTests
         {
             Id = "b1",
             Name = "b1",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent"),
             AgentWorkerId = "w",
             Priority = JobPriority.High,
             Status = BucketStatus.Active,
@@ -485,7 +486,7 @@ public class MasterBucketsServiceTests
         {
             Id = "b2",
             Name = "b2",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent"),
             AgentWorkerId = null,
             Priority = JobPriority.High,
             Status = BucketStatus.Active,
@@ -497,7 +498,7 @@ public class MasterBucketsServiceTests
         {
             Id = "b3",
             Name = "b3",
-            AgentConnectionId = new AgentConnectionId(clusterId, "missing"),
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "missing"),
             AgentWorkerId = "w",
             Priority = JobPriority.High,
             Status = BucketStatus.Active,
@@ -577,7 +578,7 @@ public class MasterBucketsServiceTests
         {
             Id = "b1",
             Name = "b1",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent"),
             AgentWorkerId = "w",
             Priority = JobPriority.High,
             Status = BucketStatus.Active,
@@ -589,7 +590,7 @@ public class MasterBucketsServiceTests
         {
             Id = "b2",
             Name = "b2",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent"),
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent"),
             AgentWorkerId = null,
             Priority = JobPriority.High,
             Status = BucketStatus.Active,
@@ -601,7 +602,7 @@ public class MasterBucketsServiceTests
         {
             Id = "b3",
             Name = "b3",
-            AgentConnectionId = new AgentConnectionId(clusterId, "missing"),
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "missing"),
             AgentWorkerId = "w",
             Priority = JobPriority.High,
             Status = BucketStatus.Active,

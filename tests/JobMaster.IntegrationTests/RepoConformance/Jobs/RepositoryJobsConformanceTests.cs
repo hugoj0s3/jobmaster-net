@@ -63,7 +63,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         job.FinalizedAt = now.AddMinutes(-1);
         job.MsgData = "{\"a\":1,\"b\":\"x\"}";
         job.Metadata = "{\"meta_k\":\"meta_v\",\"n\":5}";
-        job.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
+        job.SetHostId(new JobMaster.Sdk.Models.HostIdRecord("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "test-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
 
         await Fixture.MasterJobs.AddAsync(job);
 
@@ -146,7 +146,7 @@ public abstract class RepositoryJobsConformanceTests<TFixture>
         updated.FinalizedAt = DateTime.UtcNow.AddMinutes(-1);
         updated.MsgData = "{\"x\":\"y\"}";
         updated.Metadata = "{\"should\":\"not-persist\"}";
-        updated.SetHostId(new JobMaster.Engine.Abstractions.Models.Hosts.HostId("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
+        updated.SetHostId(new JobMaster.Sdk.Models.HostIdRecord("host-" + JobMasterRandomUtil.NewGuid4().ToString("N"), "updated-host-" + JobMasterRandomUtil.NewGuid4().ToString("N")));
 
         await Fixture.MasterJobs.UpdateAsync(updated);
 

@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Sdk.Utils;
 using FluentAssertions;

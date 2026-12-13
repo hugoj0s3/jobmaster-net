@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Utils;
+﻿using JobMaster.Sdk.Runners;
+using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.Extensions;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Abstractions.Models;
@@ -13,7 +14,7 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
 
-internal class RecurringScheduleSavePendingOperation
+internal class RecurringScheduleSavePendingOperation : IRecurringScheduleSavePendingOperation
 {
     protected readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     protected readonly IRecentlyInsertedRecurringScheduleQueue recentlyInsertedQueue;
@@ -21,7 +22,7 @@ internal class RecurringScheduleSavePendingOperation
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly string clusterId;
 
-    public RecurringScheduleSavePendingOperation(IEngineAgentWorker backgroundAgentWorker)
+    public RecurringScheduleSavePendingOperation(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
     {
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         recentlyInsertedQueue = backgroundAgentWorker.GetClusterAwareService<IRecentlyInsertedRecurringScheduleQueue>();

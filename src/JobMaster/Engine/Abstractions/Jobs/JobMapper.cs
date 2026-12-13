@@ -46,21 +46,21 @@ internal static partial class JobMapper
         };
     }
 
-    private static AgentConnectionId? ToAgentConnectionId(string? value)
-        => string.IsNullOrEmpty(value) ? null : new AgentConnectionId(value!);
+    private static AgentConnectionIdRecord? ToAgentConnectionId(string? value)
+        => string.IsNullOrEmpty(value) ? null : new AgentConnectionIdRecord(value!);
 
-    private static string? AgentConnectionIdValue(AgentConnectionId? value) => value?.IdValue;
+    private static string? AgentConnectionIdValue(AgentConnectionIdRecord? value) => value?.IdValue;
 
-    private static HostId? ToHostId(JobRecord record)
+    private static HostIdRecord? ToHostId(JobRecord record)
         => string.IsNullOrEmpty(record.HostId) || string.IsNullOrEmpty(record.HostDisplayName)
             ? null
-            : HostId.Recover(record.HostDisplayName!, record.HostId!);
+            : HostIdRecord.Recover(record.HostDisplayName!, record.HostId!);
 
     [UserMapping(Default = false)]
-    private static string? HostIdValue(HostId? value) => value?.IdValue;
+    private static string? HostIdValue(HostIdRecord? value) => value?.IdValue;
 
     [UserMapping(Default = false)]
-    private static string? HostDisplayName(HostId? value) => value?.HostDisplayName;
+    private static string? HostDisplayName(HostIdRecord? value) => value?.HostDisplayName;
 
     private static IWritableMessageData ToMsgData(string value) => KeyValueBagUtil.DeserializeMessageData(value);
 

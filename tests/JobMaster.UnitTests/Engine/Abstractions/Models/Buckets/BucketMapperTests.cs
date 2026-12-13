@@ -14,13 +14,13 @@ public class BucketMapperTests
     [Fact]
     public void ToRecord_ThenToModel_KeepsEveryProperty()
     {
-        var hostId = new HostId(ClusterId, "host-1");
+        var hostId = new HostIdRecord(ClusterId, "host-1");
         var model = new BucketModel(ClusterId)
         {
             Id = $"{ClusterId}.w1:High:bucket-0",
             Name = "w1:High:bucket-0",
-            AgentConnectionId = new AgentConnectionId(ClusterId, "agent-1"),
-            HostId = hostId,
+            AgentConnectionId = new AgentConnectionIdRecord(ClusterId, "agent-1"),
+            HostIdRecord = hostId,
             AgentWorkerId = "w1",
             RepositoryTypeId = "Postgres",
             Priority = JobPriority.High,
@@ -62,6 +62,6 @@ public class BucketMapperTests
         var model = BucketMapper.ToModel(new BucketRecord { ClusterId = ClusterId, Id = $"{ClusterId}.b" });
 
         model.AgentConnectionId.Should().BeNull();
-        model.HostId.Should().BeNull();
+        model.HostIdRecord.Should().BeNull();
     }
 }

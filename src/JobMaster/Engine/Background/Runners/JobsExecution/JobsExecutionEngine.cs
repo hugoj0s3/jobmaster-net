@@ -1,3 +1,4 @@
+using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
@@ -84,7 +85,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 {
     private readonly IJobMasterLogger logger;
     private readonly IMasterDistributedLockerService distributedLockerService;
-    private readonly IEngineAgentWorker backgroundAgentWorker;
+    private readonly IJobMasterBackgroundAgentWorker backgroundAgentWorker;
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
@@ -127,7 +128,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     public ITaskQueueControl<JobRecord> TaskQueueControl { get; }
 
     public JobsExecutionEngine(
-        IEngineAgentWorker backgroundAgentWorker,
+        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
         StopControl runnerStopControl,
         string bucketId,
         JobPriority priority)
@@ -140,7 +141,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         this.masterClusterConfigurationService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
         this.masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
         this.logger = backgroundAgentWorker.GetClusterAwareService<IJobMasterLogger>();
-        this.retryDecider = new JobRetryDecider(backgroundAgentWorker.ClusterConnConfig, backgroundAgentWorker.MainServiceProvider, logger, StopControlFactory);
+        this.retryDecider = new JobRetryDecider(backgroundAgentWorker.ClusterConnConfig.CastToEngineConfig(), backgroundAgentWorker.MainServiceProvider, logger, StopControlFactory);
 
         this.lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
         this.bucketId = bucketId;
@@ -1126,7 +1127,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     /// </summary>
     private async Task<string> RetryOrFailAsync(JobRecord job, Exception exception, StopControl taskItemStopControl)
     {
-        var settings = backgroundAgentWorker.ClusterConnConfig.RetrySettings;
+        var settings = backgroundAgentWorker.ClusterConnConfig.CastToEngineConfig().RetrySettings;
         if (!job.HasRetriesLeft())
         {
             job.MarkAsFailed();

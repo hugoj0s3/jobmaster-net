@@ -35,7 +35,7 @@ internal class RecentlyInsertedScheduleRecurringJobsRunner : EngineRunner, IRece
     private const int MinPartitionLockId = 5 * ScanPlanner.LaneWidth + 1;
 
     public RecentlyInsertedScheduleRecurringJobsRunner(
-        IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+        IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         recurringSchedulePlanner = backgroundAgentWorker.GetClusterAwareService<IRecurringSchedulePlanner>();

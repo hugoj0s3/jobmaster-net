@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.MySql;
 using JobMaster.Engine.Abstractions;
@@ -13,7 +14,7 @@ public sealed class MySqlRepositoryFixture : RepositoryFixtureBase
 {
     internal override string ClusterId { get; set; } = RepoConformanceBootstrap.MySqlClusterId;
 
-    internal override AgentConnectionId AgentConnectionId { get; set; } = null!;
+    internal override AgentConnectionIdRecord AgentConnectionId { get; set; } = null!;
 
     internal override IMasterJobsRepository MasterJobs { get;  set; } = null!;
     internal override IMasterRecurringSchedulesRepository MasterRecurringSchedules { get; set; } = null!;
@@ -60,6 +61,6 @@ public sealed class MySqlRepositoryFixture : RepositoryFixtureBase
         rawRepo.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         AgentMessages = rawRepo;
 
-        AgentConnectionId = new AgentConnectionId(ClusterId, RepoConformanceBootstrap.MySqlAgentConnectionName);
+        AgentConnectionId = new AgentConnectionIdRecord(ClusterId, RepoConformanceBootstrap.MySqlAgentConnectionName);
     }
 }

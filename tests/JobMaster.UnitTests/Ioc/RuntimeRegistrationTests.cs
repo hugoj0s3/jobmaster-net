@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using FluentAssertions;
 using JobMaster.Postgres;
 using JobMaster.Engine.Abstractions;

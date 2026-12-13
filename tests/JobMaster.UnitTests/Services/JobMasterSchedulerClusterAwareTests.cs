@@ -28,7 +28,7 @@ public class JobMasterSchedulerClusterAwareTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfigWithActiveAgent(clusterId, agentName: "a");
 
-        var agentConnId = new AgentConnectionId(clusterId, "a");
+        var agentConnId = new AgentConnectionIdRecord(clusterId, "a");
         var bucket = new BucketRecord
         {
             ClusterId = clusterId,
@@ -193,7 +193,7 @@ public class JobMasterSchedulerClusterAwareTests
                 ClusterId = clusterId,
                 Id = $"{clusterId}.bucket",
                 Name = $"{clusterId}.bucket",
-                AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
+                AgentConnectionId = new AgentConnectionIdRecord(clusterId, "a").IdValue,
                 AgentWorkerId = "w",
                 Status = BucketRecordStatus.Active,
                 Priority = JobRecordPriority.Medium,
@@ -366,7 +366,7 @@ public class JobMasterSchedulerClusterAwareTests
                 ClusterId = clusterId,
                 Id = $"{clusterId}.bucket",
                 Name = $"{clusterId}.bucket",
-                AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
+                AgentConnectionId = new AgentConnectionIdRecord(clusterId, "a").IdValue,
                 AgentWorkerId = "w",
                 Status = BucketRecordStatus.Active,
                 Priority = JobRecordPriority.Medium,
@@ -880,7 +880,7 @@ public class JobMasterSchedulerClusterAwareTests
     { ClusterId = clusterId,
         Id = $"{clusterId}.bucket",
         Name = $"{clusterId}.bucket",
-        AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
+        AgentConnectionId = new AgentConnectionIdRecord(clusterId, "a").IdValue,
         AgentWorkerId = "w",
         Status = BucketRecordStatus.Active,
         Priority = JobRecordPriority.Medium,

@@ -11,6 +11,10 @@ namespace JobMaster.Sdk.Runners;
 public interface IJobMasterBackgroundAgentWorker
 {
     string ClusterId { get; }
+
+    /// <summary>The connection config of the worker's cluster.</summary>
+    IClusterConnectionConfig ClusterConnConfig { get; }
+
     string AgentWorkerId { get; }
     string HostId { get; }
     string? WorkerLane { get; }
@@ -83,4 +87,41 @@ public interface IJobMasterBackgroundAgentWorker
     /// it stops with <paramref name="runnerStopControl"/>.
     /// </summary>
     IJobsExecutionEngine GetOrCreateEngine(StopControl runnerStopControl, JobRecordPriority priority, string bucketId);
+
+    /// <summary>The runtime the worker runs in, or <see langword="null"/> when it isn't running in one.</summary>
+    IJobMasterRuntime? Runtime { get; }
+
+    /// <summary>The application's service provider, where job handlers are resolved.</summary>
+    IServiceProvider MainServiceProvider { get; }
+
+    /// <summary>Writes the cluster's logs.</summary>
+    IJobMasterLogWriter Logger { get; }
+
+    Task StartAsync();
+    Task StopImmediatelyAsync();
+
+    /// <summary>
+    /// Graceful stop: takes no new jobs and runs the ones it has for <paramref name="period"/> (at least
+    /// <see cref="JobMasterConstants.MinGracefulStopPeriod"/>; default
+    /// <see cref="JobMasterConstants.DefaultGracefulStopPeriod"/>), then stops immediately.
+    /// </summary>
+    void RequestGracefulStop(TimeSpan? period = null);
+
+    /// <summary>The slots bucket runners take for a tick.</summary>
+    SemaphoreSlim BucketAwareSemaphoreSlim { get; }
+
+    /// <summary>The slots the other runners take for a tick.</summary>
+    SemaphoreSlim MainSemaphoreSlim { get; }
+
+    /// <summary>The life cycles of the runners running on this worker.</summary>
+    RunnerLifeCycleCollection RunnerLifeCycles { get; }
+
+    /// <summary>Creates the operation that saves pending-save jobs on master for <paramref name="bucketId"/>.</summary>
+    IJobSavePendingOperation CreateJobSavePendingOperation(string bucketId);
+
+    /// <summary>Creates the operation that saves pending-save recurring schedules on master.</summary>
+    IRecurringScheduleSavePendingOperation CreateRecurringScheduleSavePendingOperation();
+
+    /// <summary>Adds a bucket created while the worker runs (such as a fallback bucket) to the worker's buckets.</summary>
+    void RegisterRuntimeBucket(BucketRecord bucket);
 }

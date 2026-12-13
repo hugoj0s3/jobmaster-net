@@ -138,8 +138,8 @@ internal class Job : JobMasterBaseModel
     public  DateTime? NextPlanExecutionAt { get; internal set; }
     public  JobStatus Status { get; internal set;}
     public  string? BucketId { get; internal set; }
-    public  AgentConnectionId? AgentConnectionId { get; internal set; }
-    public  HostId? HostId { get; internal set; }
+    public  AgentConnectionIdRecord? AgentConnectionId { get; internal set; }
+    public  HostIdRecord? HostId { get; internal set; }
     public  JobPriority Priority { get; internal set;}
     public  string? AgentWorkerId { get; internal set; }
     public  string JobDefinitionId { get; internal set; } = string.Empty;

@@ -18,13 +18,13 @@ internal sealed class NatsJetStreamDrainSavePendingRecurringScheduleRunner
     : NatsJetStreamRunnerBase<RecurringScheduleRecord>, IDrainSavePendingRecurringScheduleRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
-    private readonly RecurringScheduleSavePendingOperation savePendingOperation;
+    private readonly IRecurringScheduleSavePendingOperation savePendingOperation;
 
-    public NatsJetStreamDrainSavePendingRecurringScheduleRunner(IEngineAgentWorker backgroundAgentWorker)
+    public NatsJetStreamDrainSavePendingRecurringScheduleRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
-        savePendingOperation = new RecurringScheduleSavePendingOperation(backgroundAgentWorker);
+        savePendingOperation = backgroundAgentWorker.CreateRecurringScheduleSavePendingOperation();
     }
 
     protected override string GetFullBucketAddressId(string bucketId)

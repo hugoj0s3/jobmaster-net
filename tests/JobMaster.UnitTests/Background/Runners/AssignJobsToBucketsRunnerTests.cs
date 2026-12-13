@@ -1,3 +1,5 @@
+using JobMaster.Sdk;
+using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
 using JobMaster.Sdk.Runners;
@@ -188,7 +190,7 @@ public class AssignJobsToBucketsRunnerTests
     {
         var f = RunnerFixture.Create();
         f.ClusterConfig.Config = ActiveClusterConfig();
-        f.Worker.Object.ClusterConnConfig.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.Critical });
+        f.Worker.Object.ClusterConnConfig.CastToEngineConfig().SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.Critical });
 
         var engine = new Mock<IJobsExecutionEngine>(MockBehavior.Loose);
         engine.Setup(x => x.PulseAsync()).Returns(Task.CompletedTask);
@@ -229,7 +231,7 @@ public class AssignJobsToBucketsRunnerTests
     {
         var f = RunnerFixture.Create();
         f.ClusterConfig.Config = ActiveClusterConfig();
-        f.Worker.Object.ClusterConnConfig.SetDisabledPriorities(new HashSet<JobPriority>
+        f.Worker.Object.ClusterConnConfig.CastToEngineConfig().SetDisabledPriorities(new HashSet<JobPriority>
         {
             JobPriority.Critical,
             JobPriority.High,
@@ -331,7 +333,7 @@ public class AssignJobsToBucketsRunnerTests
         f.ClusterConfig.Config = ActiveClusterConfig();
 
         var runner = new AssignJobsToBucketsRunner(f.Worker.Object);
-        var fallbackConnectionId = new AgentConnectionId(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName);
+        var fallbackConnectionId = new AgentConnectionIdRecord(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName);
         var fallbackBucketField = typeof(AssignJobsToBucketsRunner)
             .GetField("fallbackBucket", BindingFlags.NonPublic | BindingFlags.Instance)!;
         fallbackBucketField.SetValue(runner, new BucketRecord

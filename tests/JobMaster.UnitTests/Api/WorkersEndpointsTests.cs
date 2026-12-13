@@ -24,7 +24,7 @@ public class WorkersEndpointsTests
         ClusterId = "cluster",
         Id = id,
         Name = id,
-        AgentConnectionId = new AgentConnectionId("cluster", "agent").IdValue,
+        AgentConnectionId = new AgentConnectionIdRecord("cluster", "agent").IdValue,
         WorkerLane = lane,
     };
 }

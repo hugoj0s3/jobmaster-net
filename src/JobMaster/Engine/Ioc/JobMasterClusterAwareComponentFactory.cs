@@ -90,19 +90,19 @@ internal class JobMasterClusterAwareComponentFactory : IJobMasterClusterAwareCom
             ClusterServiceProvider.GetAgentRawFingerprintResolver(execution));
     }
 
-    public TRunner CreateRunner<TRunner>(IEngineAgentWorker backgroundWorker)
+    public TRunner CreateRunner<TRunner>(IJobMasterBackgroundAgentWorker backgroundWorker)
         where TRunner : class, IJobMasterRunner
     {
-        var create = ClusterServiceProvider.GetService<Func<IEngineAgentWorker, TRunner>>()
+        var create = ClusterServiceProvider.GetService<Func<IJobMasterBackgroundAgentWorker, TRunner>>()
             ?? throw new InvalidOperationException($"No runner is registered for {typeof(TRunner).Name} on cluster '{ClusterId}'.");
 
         return create(backgroundWorker);
     }
 
-    public TRunner CreateBucketRunner<TRunner>(string repoType, IEngineAgentWorker backgroundWorker)
+    public TRunner CreateBucketRunner<TRunner>(string repoType, IJobMasterBackgroundAgentWorker backgroundWorker)
         where TRunner : class, IBucketRunner
     {
-        var create = ClusterServiceProvider.GetKeyedService<Func<IEngineAgentWorker, TRunner>>(GetBucketRunnerKey(repoType))
+        var create = ClusterServiceProvider.GetKeyedService<Func<IJobMasterBackgroundAgentWorker, TRunner>>(GetBucketRunnerKey(repoType))
             ?? throw new InvalidOperationException($"No {typeof(TRunner).Name} is registered for repo type '{repoType}' on cluster '{ClusterId}'.");
 
         return create(backgroundWorker);
@@ -110,7 +110,7 @@ internal class JobMasterClusterAwareComponentFactory : IJobMasterClusterAwareCom
 
     public bool HasBucketRunner(Type runnerRole, string repoType)
     {
-        var funcType = typeof(Func<,>).MakeGenericType(typeof(IEngineAgentWorker), runnerRole);
+        var funcType = typeof(Func<,>).MakeGenericType(typeof(IJobMasterBackgroundAgentWorker), runnerRole);
         return ClusterServiceProvider is IKeyedServiceProvider keyed && keyed.GetKeyedService(funcType, GetBucketRunnerKey(repoType)) != null;
     }
 

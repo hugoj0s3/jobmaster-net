@@ -422,7 +422,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         });
     }
 
-    private OperationThrottler SchedulingThrottlerFor(AgentConnectionId agentConnectionId) =>
+    private OperationThrottler SchedulingThrottlerFor(AgentConnectionIdRecord agentConnectionId) =>
         OperationThrottlerSettingsFactory.GetSchedulingAgentThrottler(agentConnectionId.IdValue);
 
     private void EnforceSizeLimit(JobRecord job)

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
@@ -50,8 +51,8 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
     // Running jobs' 5 s plus the cleanup; leaves room in Docker's default 10 s for the loggers' final flush after it.
     internal static readonly TimeSpan ShutdownStopTimeout = JobMasterConstants.ImmediateStopTimeout;
 
-    public IReadOnlyList<IEngineAgentWorker> GetAllWorkers() =>
-        new List<IEngineAgentWorker>(Workers);
+    public IReadOnlyList<IJobMasterBackgroundAgentWorker> GetAllWorkers() =>
+        new List<IJobMasterBackgroundAgentWorker>(Workers);
 
     public bool IsOnWarmUpTime()
     {

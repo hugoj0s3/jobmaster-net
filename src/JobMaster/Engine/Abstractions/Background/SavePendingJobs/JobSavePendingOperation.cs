@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using JobMaster.Engine.Models;
@@ -22,7 +23,7 @@ namespace JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 /// process's engine for that bucket, or a publish). Polling runners save leased batches
 /// (<see cref="SaveAndAckAsync"/>), the NATS runner one message at a time (<see cref="SaveAndDispatchAsync"/>).
 /// </summary>
-internal class JobSavePendingOperation
+internal class JobSavePendingOperation : IJobSavePendingOperation
 {
     
     protected readonly IAgentJobsDispatcherService agentJobsDispatcherService;
@@ -30,7 +31,7 @@ internal class JobSavePendingOperation
     protected readonly IMasterBucketsService masterBucketsService;
     protected readonly IWorkerClusterOperations workerClusterOperations;
     protected readonly IJobMasterLogger logger;
-    protected readonly IEngineAgentWorker backgroundAgentWorker;
+    protected readonly IJobMasterBackgroundAgentWorker backgroundAgentWorker;
     private readonly string bucketId;
 
     /// <summary>
@@ -52,7 +53,7 @@ internal class JobSavePendingOperation
     /// <param name="bucketId">
     /// The bucket this operation is associated with, used for engine look-ups and fallback bucket retrieval.
     /// </param>
-    public JobSavePendingOperation(IEngineAgentWorker backgroundAgentWorker, string bucketId)
+    public JobSavePendingOperation(IJobMasterBackgroundAgentWorker backgroundAgentWorker, string bucketId)
     {
         
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();

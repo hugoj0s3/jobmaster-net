@@ -30,7 +30,7 @@ internal class DestroyReadyToDeleteBucketsRunner : EngineRunner, IDestroyReadyTo
 
     protected override TimeSpan DefaultSucceedInterval => JobMasterConstants.BucketNoJobsBeforeReadyToDelete;
 
-    public DestroyReadyToDeleteBucketsRunner(IEngineAgentWorker backgroundAgentWorker)
+    public DestroyReadyToDeleteBucketsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);

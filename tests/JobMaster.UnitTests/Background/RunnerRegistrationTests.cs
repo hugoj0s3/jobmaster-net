@@ -31,7 +31,7 @@ public class RunnerRegistrationTests
 {
     private static string UniqueClusterId() => $"Run-{Guid.NewGuid():N}"[..16];
 
-    private static IEngineAgentWorker Worker() => new Mock<IEngineAgentWorker>().Object;
+    private static IJobMasterBackgroundAgentWorker Worker() => new Mock<IJobMasterBackgroundAgentWorker>().Object;
 
     private static void AddFakeBucketRunners<TImpl>(IClusterIocRegistration registration, string repoType, bool transport = true, bool execution = true)
         where TImpl : FakeBucketRunner
@@ -187,7 +187,7 @@ public class RunnerRegistrationTests
         var factory = registration.BuildFactory();
 
         // A drain worker creates it for each bucket, so it needs no repository but the worker's services.
-        var worker = new Mock<IEngineAgentWorker>(MockBehavior.Loose);
+        var worker = new Mock<IJobMasterBackgroundAgentWorker>(MockBehavior.Loose);
         factory.CreateRunner<IMarkBucketReadyToDeleteRunner>(worker.Object).Should().BeOfType<MarkBucketReadyToDeleteRunner>();
     }
 
@@ -393,6 +393,7 @@ public class RunnerRegistrationTests
         public List<StartedRunner> Started { get; } = new();
 
         public string ClusterId => "c";
+        public IClusterConnectionConfig ClusterConnConfig => throw new NotSupportedException();
         public string AgentWorkerId => "w";
         public AgentWorkerRecordMode Mode { get; init; } = AgentWorkerRecordMode.Full;
         public ClusterConfigurationRecordMode ClusterMode { get; init; } = ClusterConfigurationRecordMode.Active;
@@ -425,6 +426,18 @@ public class RunnerRegistrationTests
         public Task StopRunnerAsync(IJobMasterRunner runner) => Task.CompletedTask;
         public IJobsExecutionEngine? GetEngine(string bucketId) => throw new NotSupportedException();
         public IJobsExecutionEngine GetOrCreateEngine(StopControl runnerStopControl, JobRecordPriority priority, string bucketId) => throw new NotSupportedException();
+        public IJobMasterRuntime? Runtime => null;
+        public IServiceProvider MainServiceProvider => throw new NotSupportedException();
+        public IJobMasterLogWriter Logger => throw new NotSupportedException();
+        public Task StartAsync() => throw new NotSupportedException();
+        public Task StopImmediatelyAsync() => throw new NotSupportedException();
+        public void RequestGracefulStop(TimeSpan? period = null) => throw new NotSupportedException();
+        public SemaphoreSlim BucketAwareSemaphoreSlim => throw new NotSupportedException();
+        public SemaphoreSlim MainSemaphoreSlim => throw new NotSupportedException();
+        public RunnerLifeCycleCollection RunnerLifeCycles => throw new NotSupportedException();
+        public IJobSavePendingOperation CreateJobSavePendingOperation(string bucketId) => throw new NotSupportedException();
+        public IRecurringScheduleSavePendingOperation CreateRecurringScheduleSavePendingOperation() => throw new NotSupportedException();
+        public void RegisterRuntimeBucket(BucketRecord bucket) => throw new NotSupportedException();
 
         public Task StartRunnerAsync<TRunner>(TimeSpan? succeedInterval = null) where TRunner : class, IJobMasterRunner
         {
@@ -462,7 +475,7 @@ public class RunnerRegistrationTests
         ISavePendingJobsRunner, ISaveRecurringSchedulerRunner, IDrainSavePendingJobsRunner,
         IDrainSavePendingRecurringScheduleRunner, IJobsExecutionRunner, IDrainProcessingJobsRunner
     {
-        public FakeBucketRunner(IEngineAgentWorker worker) { }
+        public FakeBucketRunner(IJobMasterBackgroundAgentWorker worker) : base(worker) { }
 
         protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(1);
         public override Task<OnTickResult> OnTickAsync(CancellationToken ct) => Task.FromResult(OnTickResult.Success(this));
@@ -470,12 +483,12 @@ public class RunnerRegistrationTests
 
     internal sealed class OtherFakeBucketRunner : FakeBucketRunner
     {
-        public OtherFakeBucketRunner(IEngineAgentWorker worker) : base(worker) { }
+        public OtherFakeBucketRunner(IJobMasterBackgroundAgentWorker worker) : base(worker) { }
     }
 
     internal class FakeClusterRunner : JobMasterRunner, IKeepAliveWorkerRunner
     {
-        public FakeClusterRunner(IEngineAgentWorker worker) { }
+        public FakeClusterRunner(IJobMasterBackgroundAgentWorker worker) { }
 
         protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(1);
         public override Task<OnTickResult> OnTickAsync(CancellationToken ct) => Task.FromResult(OnTickResult.Success(this));
@@ -483,7 +496,7 @@ public class RunnerRegistrationTests
 
     internal sealed class OtherFakeClusterRunner : FakeClusterRunner
     {
-        public OtherFakeClusterRunner(IEngineAgentWorker worker) : base(worker) { }
+        public OtherFakeClusterRunner(IJobMasterBackgroundAgentWorker worker) : base(worker) { }
     }
 
     internal class FakeRunnersLoader : IRunnersLoader

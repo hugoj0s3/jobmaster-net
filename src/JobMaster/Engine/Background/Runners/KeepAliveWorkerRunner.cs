@@ -20,7 +20,7 @@ internal class KeepAliveWorkerRunner : EngineRunner, IKeepAliveWorkerRunner
 
     public override bool IsKeepAlive => true;
     
-    public KeepAliveWorkerRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, useSemaphore: false)
+    public KeepAliveWorkerRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();
     }

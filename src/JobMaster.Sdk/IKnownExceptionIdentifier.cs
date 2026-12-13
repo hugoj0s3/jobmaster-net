@@ -1,8 +1,8 @@
 using JobMaster.Sdk;
 
-namespace JobMaster.Engine.Abstractions.Exceptions;
+namespace JobMaster.Sdk;
 
-internal interface IKnownExceptionIdentifier : IJobMasterClusterAwareComponent
+public interface IKnownExceptionIdentifier : IJobMasterClusterAwareComponent
 {
     StorageErrorKind? Identify(string repoType, Exception ex);
 

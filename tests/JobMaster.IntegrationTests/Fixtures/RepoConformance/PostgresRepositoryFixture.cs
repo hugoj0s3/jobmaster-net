@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using Microsoft.Extensions.DependencyInjection;
 using JobMaster.Postgres;
 using JobMaster.Engine.Abstractions;
@@ -13,7 +14,7 @@ public sealed class PostgresRepositoryFixture : RepositoryFixtureBase
 {
     internal override string ClusterId { get; set; } = RepoConformanceBootstrap.PostgresClusterId;
 
-    internal override AgentConnectionId AgentConnectionId { get; set; } = null!;
+    internal override AgentConnectionIdRecord AgentConnectionId { get; set; } = null!;
 
     internal override IMasterJobsRepository MasterJobs { get; set; } = null!;
     internal override IMasterRecurringSchedulesRepository MasterRecurringSchedules { get; set; } = null!;
@@ -59,6 +60,6 @@ public sealed class PostgresRepositoryFixture : RepositoryFixtureBase
         rawRepo.Initialize(agentConfig.Id, agentConfig.TransportConfig);
         AgentMessages = rawRepo;
 
-        AgentConnectionId = new AgentConnectionId(ClusterId, RepoConformanceBootstrap.PostgresAgentConnectionName);
+        AgentConnectionId = new AgentConnectionIdRecord(ClusterId, RepoConformanceBootstrap.PostgresAgentConnectionName);
     }
 }

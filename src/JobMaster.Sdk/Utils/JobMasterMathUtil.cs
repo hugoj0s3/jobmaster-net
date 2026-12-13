@@ -1,7 +1,7 @@
-namespace JobMaster.Engine.Utils;
+namespace JobMaster.Sdk.Utils;
 
 // Math.Clamp isn't available on netstandard2.0.
-internal static class JobMasterMathUtil
+public static class JobMasterMathUtil
 {
     public static int Clamp(int value, int min, int max) => Math.Min(Math.Max(value, min), max);
 

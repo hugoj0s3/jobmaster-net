@@ -31,7 +31,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
     private IJobMasterInMemoryCache jobMasterInMemoryCache = null!;
     private JobMasterInMemoryKeys cacheKeys = null!;
     private JobMasterSentinelKeys sentinelKeys = null!;
-    private HostId? hostId;
+    private HostIdRecord? hostId;
 
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
     private readonly SentinelCachedReader sentinelCachedReader;

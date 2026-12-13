@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk;
+using JobMaster.Engine.Models;
 
 namespace JobMaster.Engine.Abstractions.Config;
 
@@ -61,6 +62,7 @@ internal class JobMasterClusterConnectionConfig : IClusterConnectionConfig
     private readonly HashSet<JobPriority> _disabledPriorities = new HashSet<JobPriority>();
 
     public bool IsPriorityDisabled(JobPriority priority) => _disabledPriorities.Contains(priority);
+    bool IClusterConnectionConfig.IsPriorityDisabled(JobRecordPriority priority) => IsPriorityDisabled(priority.ToPublic());
 
     public void SetDisabledPriorities(ISet<JobPriority> priorities) => _disabledPriorities.UnionWith(priorities);
 
@@ -221,6 +223,8 @@ internal class JobMasterClusterConnectionConfig : IClusterConnectionConfig
         
         return agentConnectionString;
     }
+
+    IAgentConnectionConfig IClusterConnectionConfig.GetAgentConnectionConfig(string idOrName) => GetAgentConnectionConfig(idOrName);
     
     public IList<JobMasterAgentConnectionConfig> GetAllAgentConnectionConfigs()
     {

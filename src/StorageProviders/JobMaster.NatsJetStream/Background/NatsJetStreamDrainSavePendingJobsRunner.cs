@@ -18,9 +18,9 @@ namespace JobMaster.NatsJetStream.Background;
 internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase<JobRecord>, IDrainSavePendingJobsRunner
 {
     private readonly IMasterJobsService masterJobsService;
-    private JobSavePendingOperation? savePendingOperation;
+    private IJobSavePendingOperation? savePendingOperation;
     
-    public NatsJetStreamDrainSavePendingJobsRunner(IEngineAgentWorker backgroundAgentWorker, IMasterJobsService masterJobsService) : base(backgroundAgentWorker)
+    public NatsJetStreamDrainSavePendingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker, IMasterJobsService masterJobsService) : base(backgroundAgentWorker)
     {
         this.masterJobsService = masterJobsService;
     }
@@ -44,7 +44,7 @@ internal class NatsJetStreamDrainSavePendingJobsRunner : NatsJetStreamRunnerBase
     {
         if (savePendingOperation is null)
         {
-            savePendingOperation = new JobSavePendingOperation(this.BackgroundAgentWorker, BucketId!);
+            savePendingOperation = this.BackgroundAgentWorker.CreateJobSavePendingOperation(BucketId!);
         }
         
         // A draining bucket takes no new work: held on master, nothing to dispatch. Not on master: nak.

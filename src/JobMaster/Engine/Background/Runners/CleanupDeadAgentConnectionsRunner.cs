@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Runners;
+﻿using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Sdk.Services;
@@ -27,7 +28,7 @@ internal class CleanupDeadAgentConnectionsRunner : EngineRunner, ICleanupDeadAge
 
     private readonly IMasterAgentConnectionService masterAgentConnectionService;
 
-    public CleanupDeadAgentConnectionsRunner(IEngineAgentWorker backgroundAgentWorker)
+    public CleanupDeadAgentConnectionsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterAgentConnectionService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentConnectionService>();

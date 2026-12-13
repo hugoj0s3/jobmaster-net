@@ -29,7 +29,7 @@ internal sealed class MigrateRecurringSchedulesRunner : EngineRunner, IMigrateRe
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IMasterRecurringSchedulesRepository schedulesRepo;
 
-    public MigrateRecurringSchedulesRunner(IEngineAgentWorker backgroundAgentWorker)
+    public MigrateRecurringSchedulesRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();

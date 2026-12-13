@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Runners;
+﻿using JobMaster.Sdk;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
@@ -27,7 +28,7 @@ namespace JobMaster.Engine.Background.Runners.SavePendingJobs;
 /// the worker stopped) is leased again once its lease (<see cref="JobSavePendingOperation.LeaseFor"/>) ends.
 /// Runs every <see cref="SucceedInterval"/> while the bucket is healthy.
 /// </summary>
-internal class PollingSavePendingJobsRunner : EngineBucketRunner, ISavePendingJobsRunner
+internal class PollingSavePendingJobsRunner : BucketRunner, ISavePendingJobsRunner
 {
     protected readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     protected readonly IMasterBucketsService masterBucketsService;
@@ -37,9 +38,9 @@ internal class PollingSavePendingJobsRunner : EngineBucketRunner, ISavePendingJo
 
     protected override TimeSpan DefaultSucceedInterval => interval;
 
-    private JobSavePendingOperation? savePendingOperation;
+    private IJobSavePendingOperation? savePendingOperation;
 
-    public PollingSavePendingJobsRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingSavePendingJobsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
@@ -68,7 +69,7 @@ internal class PollingSavePendingJobsRunner : EngineBucketRunner, ISavePendingJo
             return OnTickResult.Skipped(TimeSpan.FromMilliseconds(interval.TotalMilliseconds * 5));
         }
 
-        savePendingOperation ??= new JobSavePendingOperation(BackgroundAgentWorker, BucketId!);
+        savePendingOperation ??= BackgroundAgentWorker.CreateJobSavePendingOperation(BucketId!);
 
         // The same job can arrive in more than one message; SaveAndAckAsync keeps the first one, as here.
         var jobs = leasedJobs.Select(x => x.Job).DistinctBy(x => x.Id).ToList();

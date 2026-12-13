@@ -45,7 +45,7 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         return await ResolveTransportThrottler(throttler, jobRaw.GetAgentConnectionId()!).ExecAsync(() => repository.PushSavePendingJobAsync(jobRaw));
     }
 
-    public async Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
+    public async Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
     {
         if (jobRawModels.Count == 0)
         {
@@ -88,7 +88,7 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         return await ResolveExecutionThrottler(throttler, jobRaw.GetAgentConnectionId()!).ExecAsync(() => repository.PushForProcessingAsync(jobRaw));
     }
 
-    public async Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
+    public async Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
     {
         if (jobRawModels.Count == 0)
         {
@@ -107,21 +107,21 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         return await ResolveExecutionThrottler(throttler, agentConnectionId).ExecAsync(() => repository.BulkPushForProcessingAsync(bucketId, jobRawModels));
     }
 
-    public async Task<IList<JobRecord>> PullForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId,
+    public async Task<IList<JobRecord>> PullForProcessingAsync(AgentConnectionIdRecord agentConnectionId, string bucketId,
         int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         return await ResolveExecutionThrottler(throttler, agentConnectionId).ExecAsync(() => repository.PullForProcessingAsync(bucketId, numberOfJobs, scheduleTo));
     }
 
-    public async Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionId agentConnectionId,
+    public async Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(AgentConnectionIdRecord agentConnectionId,
         string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         return await ResolveTransportThrottler(throttler, agentConnectionId).ExecAsync(() => repository.LeaseSavePendingJobsAsync(bucketId, numberOfJobs, lease));
     }
 
-    public async Task AckSavePendingJobsAsync(AgentConnectionId agentConnectionId,
+    public async Task AckSavePendingJobsAsync(AgentConnectionIdRecord agentConnectionId,
         string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
@@ -129,38 +129,38 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
     }
 
     public async Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(
-        AgentConnectionId agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null)
+        AgentConnectionIdRecord agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         return await ResolveTransportThrottler(throttler, agentConnectionId).ExecAsync(() => repository.LeaseSavePendingRecurAsync(bucketId, numberOfSchedules, lease));
     }
 
     public async Task AckSavePendingRecurAsync(
-        AgentConnectionId agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null)
+        AgentConnectionIdRecord agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         await ResolveTransportThrottler(throttler, agentConnectionId).ExecAsync(() => repository.AckSavePendingRecurAsync(bucketId, ackKeys));
     }
 
-    public async Task<bool> HasJobsAsync(AgentConnectionId agentConnectionId, string bucketId)
+    public async Task<bool> HasJobsAsync(AgentConnectionIdRecord agentConnectionId, string bucketId)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         return await ExecBucketLifecycleAsync(agentConnectionId, () => repository.HasJobsAsync(bucketId));
     }
 
-    public async Task CreateBucketAsync(AgentConnectionId agentConnectionId, string bucketId)
+    public async Task CreateBucketAsync(AgentConnectionIdRecord agentConnectionId, string bucketId)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         await ExecBucketLifecycleAsync(agentConnectionId, () => repository.CreateBucketAsync(bucketId));
     }
 
-    public async Task DestroyBucketAsync(AgentConnectionId agentConnectionId, string bucketId)
+    public async Task DestroyBucketAsync(AgentConnectionIdRecord agentConnectionId, string bucketId)
     {
         var repository = GetJobDispatcherRepository(agentConnectionId);
         await ExecBucketLifecycleAsync(agentConnectionId, () => repository.DestroyBucketAsync(bucketId));
     }
 
-    private static async Task<T> ExecBucketLifecycleAsync<T>(AgentConnectionId agentConnectionId, Func<Task<T>> func)
+    private static async Task<T> ExecBucketLifecycleAsync<T>(AgentConnectionIdRecord agentConnectionId, Func<Task<T>> func)
     {
         var id = agentConnectionId.IdValue;
         var bucketLifecycleThrottler = OperationThrottlerSettingsFactory.GetBucketLifecycleThrottler(id);
@@ -175,7 +175,7 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         });
     }
 
-    private static async Task ExecBucketLifecycleAsync(AgentConnectionId agentConnectionId, Func<Task> func)
+    private static async Task ExecBucketLifecycleAsync(AgentConnectionIdRecord agentConnectionId, Func<Task> func)
     {
         await ExecBucketLifecycleAsync(agentConnectionId, async () =>
         {
@@ -201,7 +201,7 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
         });
     }
 
-    private IAgentJobsDispatcherRepository GetJobDispatcherRepository(AgentConnectionId agentConnectionId)
+    private IAgentJobsDispatcherRepository GetJobDispatcherRepository(AgentConnectionIdRecord agentConnectionId)
     {
         return agentComponentFactory.GetRepository(agentConnectionId);
     }
@@ -211,12 +211,12 @@ internal class AgentJobsDispatcherService : JobMasterClusterAwareComponent, IAge
     // JobMasterSchedulerClusterAware passes an unbounded throttler explicitly, since it's always
     // external-facing and shouldn't be artificially gated by app-level throttling.
     // For hybrid connections, transport and execution calls resolve their own role-specific throttlers.
-    private OperationThrottler ResolveTransportThrottler(OperationThrottler? throttler, AgentConnectionId agentConnectionId)
+    private OperationThrottler ResolveTransportThrottler(OperationThrottler? throttler, AgentConnectionIdRecord agentConnectionId)
     {
         return throttler ?? OperationThrottlerSettingsFactory.GetInternalAgentTransportThrottler(agentConnectionId.IdValue);
     }
 
-    private OperationThrottler ResolveExecutionThrottler(OperationThrottler? throttler, AgentConnectionId agentConnectionId)
+    private OperationThrottler ResolveExecutionThrottler(OperationThrottler? throttler, AgentConnectionIdRecord agentConnectionId)
     {
         return throttler ?? OperationThrottlerSettingsFactory.GetInternalAgentExecutionThrottler(agentConnectionId.IdValue);
     }

@@ -660,7 +660,7 @@ public class HybridAgentConnectionTests
         var agentComponentFactory = JobMasterClusterAwareComponentFactories.GetFactory(clusterId)
             .GetComponent<IAgentComponentFactory>();
 
-        var dispatcher = agentComponentFactory.GetRepository(new AgentConnectionId(clusterId, "single-agent"));
+        var dispatcher = agentComponentFactory.GetRepository(new AgentConnectionIdRecord(clusterId, "single-agent"));
         dispatcher.Should().BeOfType<SingleAgentJobsDispatcherRepository>();
         dispatcher.AgentRepoTypeId.Should().Be("Postgres");
         dispatcher.IsPollingBasedForSaving.Should().BeTrue();
@@ -714,7 +714,7 @@ public class HybridAgentConnectionTests
         var agentComponentFactory = JobMasterClusterAwareComponentFactories.GetFactory(clusterId)
             .GetComponent<IAgentComponentFactory>();
 
-        var resolver = agentComponentFactory.GetFingerprintResolver(new AgentConnectionId(clusterId, "single-agent"));
+        var resolver = agentComponentFactory.GetFingerprintResolver(new AgentConnectionIdRecord(clusterId, "single-agent"));
         resolver.Should().BeOfType<SingleAgentFingerprintResolver>();
         resolver.AgentRepoTypeId.Should().Be("Postgres");
 
@@ -786,7 +786,7 @@ public class HybridAgentConnectionTests
 
         var componentFactory = JobMasterClusterAwareComponentFactories.GetFactory(clusterId);
         var agentComponentFactory = componentFactory.GetComponent<IAgentComponentFactory>();
-        var agentConnId = new AgentConnectionId(clusterId, "hyb-agent");
+        var agentConnId = new AgentConnectionIdRecord(clusterId, "hyb-agent");
 
         var dispatcher = agentComponentFactory.GetRepository(agentConnId);
         dispatcher.Should().BeOfType<HybridJobsDispatcherRepository>();
@@ -805,7 +805,7 @@ public class HybridAgentConnectionTests
             .Should().BeGreaterThan(0);
 
         // NATS runners for the transport side, polling runners for the execution side for Transport and Polling runners for Execution
-        var mockWorker = new Mock<IEngineAgentWorker>();
+        var mockWorker = new Mock<IJobMasterBackgroundAgentWorker>();
         mockWorker.Setup(w => w.ClusterConnConfig).Returns(clusterCfg);
         mockWorker.Setup(w => w.GetClusterAwareService<IMasterJobsService>())
             .Returns(componentFactory.GetService<IMasterJobsService>());

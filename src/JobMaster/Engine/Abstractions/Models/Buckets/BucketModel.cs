@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 
@@ -19,8 +20,8 @@ internal class BucketModel : JobMasterBaseModel
 
     public string Id { get; internal set; } = string.Empty;
     public string Name { get; internal set; } = string.Empty;
-    public AgentConnectionId AgentConnectionId { get; internal set; } = null!;
-    public HostId HostId { get; internal set; } = null!;
+    public AgentConnectionIdRecord AgentConnectionId { get; internal set; } = null!;
+    public HostIdRecord HostIdRecord { get; internal set; } = null!;
     
     public string? AgentWorkerId { get; internal set; }
     public string RepositoryTypeId { get; internal set; } = string.Empty;

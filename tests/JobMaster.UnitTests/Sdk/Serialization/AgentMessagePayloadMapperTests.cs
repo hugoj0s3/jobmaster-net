@@ -1,10 +1,10 @@
 using System.Text.Json.Nodes;
 using FluentAssertions;
-using JobMaster.Engine.Repositories;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 using Xunit;
 
-namespace JobMaster.UnitTests.Repositories;
+namespace JobMaster.UnitTests.Sdk.Serialization;
 
 /// <summary>
 /// Jobs and recurring schedules sit in the agent queues as JSON, so that JSON must not change between versions:

@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 using FluentAssertions;
@@ -23,7 +24,7 @@ public class StandaloneDrainerSynthesisConditionTests
     { ClusterId = ClusterId,
         Id = $"{ClusterId}.w1-2e9e125:{priority}:bucket-0",
         Name = $"w1-2e9e125:{priority}:bucket-0",
-        AgentConnectionId = new AgentConnectionId($"{ClusterId}:{JobMasterConstants.StandaloneAgentConnName}").IdValue,
+        AgentConnectionId = new AgentConnectionIdRecord($"{ClusterId}:{JobMasterConstants.StandaloneAgentConnName}").IdValue,
         AgentWorkerId = "w1-2e9e125",
         Priority = priority.ToRecord(),
         Status = BucketRecordStatus.Lost,
@@ -70,7 +71,7 @@ public class StandaloneDrainerSynthesisConditionTests
         {
             new()
             { ClusterId = ClusterId,
-                AgentConnectionId = new AgentConnectionId(ClusterId, "pg-agent-dist").IdValue,
+                AgentConnectionId = new AgentConnectionIdRecord(ClusterId, "pg-agent-dist").IdValue,
                 WorkerLane = null,
             },
         };

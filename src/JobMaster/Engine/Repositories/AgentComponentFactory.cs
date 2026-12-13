@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Ioc;
@@ -19,7 +20,7 @@ internal class AgentComponentFactory : JobMasterClusterAwareComponent, IAgentCom
     {
     }
     
-    public IAgentJobsDispatcherRepository GetRepository(AgentConnectionId agentConnectionId)
+    public IAgentJobsDispatcherRepository GetRepository(AgentConnectionIdRecord agentConnectionId)
     {
         if (!agentConnectionId.IsValid())
         {
@@ -29,7 +30,7 @@ internal class AgentComponentFactory : JobMasterClusterAwareComponent, IAgentCom
         return GetRepository(agentConnectionId.IdValue);
     }
 
-    public IAgentFingerprintResolver GetFingerprintResolver(AgentConnectionId agentConnectionId)
+    public IAgentFingerprintResolver GetFingerprintResolver(AgentConnectionIdRecord agentConnectionId)
     {
         var connectionId = agentConnectionId.IdValue;
         return GetFingerprintResolver(connectionId);

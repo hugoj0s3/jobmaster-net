@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using FluentAssertions;
 using JobMaster.Sdk.Runners;
 using JobMaster.Engine.Abstractions;
@@ -18,13 +19,13 @@ namespace JobMaster.UnitTests.Background.Runners;
 /// </summary>
 public class AssignedLostBucketsRunnerTests
 {
-    private static AgentWorkerRecord AliveFullWorker(string clusterId, string workerId, AgentConnectionId connectionId)
+    private static AgentWorkerRecord AliveFullWorker(string clusterId, string workerId, AgentConnectionIdRecord connectionIdRecord)
         => new()
         {
             ClusterId = clusterId,
             Id = workerId,
             LastHeartbeat = DateTime.UtcNow,
-            AgentConnectionId = connectionId.IdValue,
+            AgentConnectionId = connectionIdRecord.IdValue,
             Mode = AgentWorkerRecordMode.Full,
         };
 
@@ -82,7 +83,7 @@ public class AssignedLostBucketsRunnerTests
     public async Task OnTickAsync_WhenNoAliveWorkersForConnection_ShouldNotReassignBucket()
     {
         var f = RunnerFixture.Create();
-        var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
+        var connectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent");
 
         var lostBucket = new BucketRecord
         {
@@ -110,7 +111,7 @@ public class AssignedLostBucketsRunnerTests
     {
         var expected = expectCritical ? JobMasterLogLevel.Critical : JobMasterLogLevel.Warning;
         var f = RunnerFixture.Create();
-        var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
+        var connectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent");
 
         foreach (var id in new[] { "lost-1", "lost-2" })
         {
@@ -141,7 +142,7 @@ public class AssignedLostBucketsRunnerTests
     public async Task OnTickAsync_WhenAliveWorkerExistsForConnection_ShouldReassignBucket()
     {
         var f = RunnerFixture.Create();
-        var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
+        var connectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent");
 
         var lostBucket = new BucketRecord
         {
@@ -170,7 +171,7 @@ public class AssignedLostBucketsRunnerTests
     public async Task OnTickAsync_WhenAliveWorkersIncludeCoordinatorWithNoConnection_ShouldSkipItAndStillReassignToFullWorker()
     {
         var f = RunnerFixture.Create();
-        var connectionId = new AgentConnectionId(f.ClusterId, "fake-agent");
+        var connectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent");
 
         var lostBucket = new BucketRecord
         {
@@ -201,8 +202,8 @@ public class AssignedLostBucketsRunnerTests
     public async Task OnTickAsync_WhenWorkerBelongsToDifferentConnection_ShouldNotReassignBucket()
     {
         var f = RunnerFixture.Create();
-        var bucketConnection = new AgentConnectionId(f.ClusterId, "connection-A");
-        var workerConnection = new AgentConnectionId(f.ClusterId, "connection-B");
+        var bucketConnection = new AgentConnectionIdRecord(f.ClusterId, "connection-A");
+        var workerConnection = new AgentConnectionIdRecord(f.ClusterId, "connection-B");
 
         var lostBucket = new BucketRecord
         {
@@ -228,7 +229,7 @@ public class AssignedLostBucketsRunnerTests
     public async Task OnTickAsync_WhenLostBucketIsFallback_ShouldMarkReadyToDeleteWithoutSearchingForWorker()
     {
         var f = RunnerFixture.Create();
-        var fallbackConnectionId = new AgentConnectionId(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName);
+        var fallbackConnectionId = new AgentConnectionIdRecord(f.ClusterId, JobMasterConstants.MasterFallbackAgentConnName);
 
         var lostFallbackBucket = new BucketRecord
         {

@@ -47,7 +47,7 @@ public class RecurringScheduleMapperTests
     [Fact]
     public void ToRecurringSchedule_ThenToRecord_ShouldRoundTripAllRecordProperties()
     {
-        var host = new HostId("c", "host1");
+        var host = new HostIdRecord("c", "host1");
         var raw = new RecurringScheduleRecord("c")
         {
             Id = Guid.Parse("b10c8e9a-0b2f-4c9f-88ea-3d7f7ac6f4d0"),
@@ -65,7 +65,7 @@ public class RecurringScheduleMapperTests
             MaxNumberOfRetries = 3,
             Timeout = TimeSpan.FromSeconds(7),
             BucketId = "bucket",
-            AgentConnectionId = new AgentConnectionId("c", "a").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord("c", "a").IdValue,
             AgentWorkerId = "w",
             PartitionLockId = Guid.Parse("12000000-0000-0000-0000-000000000000"),
             HostId = host.IdValue,

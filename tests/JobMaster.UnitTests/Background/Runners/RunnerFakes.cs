@@ -357,7 +357,7 @@ internal static class RunnerFakes
         {
             var bucket = new BucketRecord
             {
-                ClusterId = new AgentConnectionId(agentConnectionId).ClusterId,
+                ClusterId = new AgentConnectionIdRecord(agentConnectionId).ClusterId,
                 Id = $"{workerId}:{type}:{Guid.NewGuid():N}",
                 AgentConnectionId = agentConnectionId,
                 AgentWorkerId = workerId,
@@ -684,7 +684,7 @@ internal static class RunnerFakes
         public List<JobRecord> PublishedForProcessing { get; } = new();
 
         public Task<IList<(JobRecord Job, string AckKey)>> LeaseSavePendingJobsAsync(
-            AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null)
+            AgentConnectionIdRecord agentConnectionId, string bucketId, int numberOfJobs, TimeSpan lease, OperationThrottler? throttler = null)
         {
             var leased = PendingQueue
                 .Where(j => j.BucketId == bucketId)
@@ -704,7 +704,7 @@ internal static class RunnerFakes
         }
 
         public Task AckSavePendingJobsAsync(
-            AgentConnectionId agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null)
+            AgentConnectionIdRecord agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null)
         {
             foreach (var key in ackKeys)
             {
@@ -723,7 +723,7 @@ internal static class RunnerFakes
             return Task.FromResult("ok");
         }
 
-        public Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
+        public Task<IList<string>> BulkPushSavePendingJobAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
             => throw new NotImplementedException();
 
         public string PushSavePendingRecur(RecurringScheduleRecord recurringScheduleRaw, OperationThrottler? throttler = null)
@@ -738,14 +738,14 @@ internal static class RunnerFakes
         public Task<string> PushForProcessingAsync(JobRecord jobRaw, OperationThrottler? throttler = null)
             => throw new NotImplementedException();
 
-        public Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionId agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
+        public Task<IList<string>> BulkPushForProcessingAsync(AgentConnectionIdRecord agentConnectionId, string bucketId, List<JobRecord> jobRawModels, OperationThrottler? throttler = null)
         {
             PublishedForProcessing.AddRange(jobRawModels);
             return Task.FromResult<IList<string>>(jobRawModels.Select(j => j.Id.ToString("N")).ToList());
         }
 
         public Task<IList<JobRecord>> PullForProcessingAsync(
-            AgentConnectionId agentConnectionId, string bucketId, int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null)
+            AgentConnectionIdRecord agentConnectionId, string bucketId, int numberOfJobs, DateTime? scheduleTo, OperationThrottler? throttler = null)
             => throw new NotImplementedException();
 
 
@@ -756,7 +756,7 @@ internal static class RunnerFakes
         public List<string> AckedRecurKeys { get; } = new();
 
         public Task<IList<(RecurringScheduleRecord Schedule, string AckKey)>> LeaseSavePendingRecurAsync(
-            AgentConnectionId agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null)
+            AgentConnectionIdRecord agentConnectionId, string bucketId, int numberOfSchedules, TimeSpan lease, OperationThrottler? throttler = null)
         {
             var leased = PendingRecurQueue.Take(numberOfSchedules).ToList();
             var result = new List<(RecurringScheduleRecord Schedule, string AckKey)>();
@@ -772,7 +772,7 @@ internal static class RunnerFakes
         }
 
         public Task AckSavePendingRecurAsync(
-            AgentConnectionId agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null)
+            AgentConnectionIdRecord agentConnectionId, string bucketId, IList<string> ackKeys, OperationThrottler? throttler = null)
         {
             foreach (var key in ackKeys)
             {
@@ -783,13 +783,13 @@ internal static class RunnerFakes
             return Task.CompletedTask;
         }
 
-        public Task<bool> HasJobsAsync(AgentConnectionId agentConnectionId, string bucketId)
+        public Task<bool> HasJobsAsync(AgentConnectionIdRecord agentConnectionId, string bucketId)
             => Task.FromResult(HasJobsResult);
 
-        public Task CreateBucketAsync(AgentConnectionId agentConnectionId, string bucketId)
+        public Task CreateBucketAsync(AgentConnectionIdRecord agentConnectionId, string bucketId)
             => throw new NotImplementedException();
 
-        public Task DestroyBucketAsync(AgentConnectionId agentConnectionId, string bucketId)
+        public Task DestroyBucketAsync(AgentConnectionIdRecord agentConnectionId, string bucketId)
             => throw new NotImplementedException();
     }
 

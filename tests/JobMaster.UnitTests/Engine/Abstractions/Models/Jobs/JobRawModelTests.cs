@@ -16,7 +16,7 @@ public class JobRawModelTests
 {
     // A fresh random ClusterId per bucket avoids collisions in JobMasterClusterConnectionConfig's
     // static registry across tests -- same pattern JobsExecutionEngineFixture uses -- since
-    // BucketRecord.CanAssign() requires AgentConnectionId.IsValid(), which looks up a real
+    // BucketRecord.CanAssign() requires AgentConnectionIdRecord.IsValid(), which looks up a real
     // registered, ready cluster connection config for the bucket's ClusterId.
     private static BucketRecord NewAssignableBucket()
     {
@@ -28,9 +28,9 @@ public class JobRawModelTests
         {
             ClusterId = clusterId,
             Id = "bucket-1",
-            AgentConnectionId = new AgentConnectionId(clusterId, "agent-1").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "agent-1").IdValue,
             AgentWorkerId = "worker-1",
-            HostId = new HostId(clusterId, "host-1").IdValue
+            HostId = new HostIdRecord(clusterId, "host-1").IdValue
         };
     }
 

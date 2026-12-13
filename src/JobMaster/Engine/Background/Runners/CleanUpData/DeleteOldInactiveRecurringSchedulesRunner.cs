@@ -34,7 +34,7 @@ internal sealed class DeleteOldInactiveRecurringSchedulesRunner : EngineRunner, 
     private readonly JobMasterLockKeys lockKeys;
     private readonly ConsecutiveBurstLimiter burstLimiter;
 
-    public DeleteOldInactiveRecurringSchedulesRunner(IEngineAgentWorker backgroundAgentWorker)
+    public DeleteOldInactiveRecurringSchedulesRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
         clusterConfigService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();

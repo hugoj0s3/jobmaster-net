@@ -1,3 +1,5 @@
+using JobMaster.Engine.Abstractions.Background.SavePendingRecurringSchedules;
+using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
@@ -22,7 +24,7 @@ using JobMaster.Sdk.Repositories;
 namespace JobMaster.UnitTests.Background.Runners;
 
 internal sealed record RunnerFixture(
-    Mock<IEngineAgentWorker> Worker,
+    Mock<IJobMasterBackgroundAgentWorker> Worker,
     RunnerFakes.FakeDistributedLocker Locker,
     RunnerFakes.FakeAgentWorkersService AgentWorkers,
     RunnerFakes.FakeJobsService JobsService,
@@ -43,14 +45,14 @@ internal sealed record RunnerFixture(
     Mock<IJobMasterLogger> Logger,
     string WorkerId,
     string ClusterId,
-    AgentConnectionId AgentConnectionId)
+    AgentConnectionIdRecord AgentConnectionId)
 {
     public static RunnerFixture Create()
     {
         var clusterId = $"c{JobMasterRandomUtil.NewGuid4():N}";
         var workerId = $"w{JobMasterRandomUtil.NewGuid4():N}";
-        var agentConnectionId = new AgentConnectionId(clusterId, "fake-agent");
-        var hostId = new HostId(clusterId, "fake-host");
+        var agentConnectionId = new AgentConnectionIdRecord(clusterId, "fake-agent");
+        var hostId = new HostIdRecord(clusterId, "fake-host");
         var clusterConnConfig = JobMasterClusterConnectionConfig.Create(clusterId, "repo", "conn", isDefault: true);
         clusterConnConfig.AddAgentConnectionString("fake-agent", "conn", "repo");
         clusterConnConfig.MarkAsReady();
@@ -98,7 +100,7 @@ internal sealed record RunnerFixture(
                 (func, _, _) => func(workerClusterOps.Object));
 
         // â”€â”€ background worker â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-        var worker = new Mock<IEngineAgentWorker>(MockBehavior.Loose);
+        var worker = new Mock<IJobMasterBackgroundAgentWorker>(MockBehavior.Loose);
         worker.SetupGet(x => x.ClusterConnConfig).Returns(clusterConnConfig);
         worker.SetupGet(x => x.AgentWorkerId).Returns(workerId);
         worker.SetupGet(x => x.ClusterId).Returns(clusterId);
@@ -117,7 +119,7 @@ internal sealed record RunnerFixture(
         worker.SetupGet(x => x.BucketAwareSemaphoreSlim).Returns(new SemaphoreSlim(1, 1));
         worker.SetupGet(x => x.MainSemaphoreSlim).Returns(new SemaphoreSlim(1, 1));
         // Runners started through the worker really run, each in its life cycle, like on a real worker.
-        var runnerLifeCycles = new RunnerRegistry();
+        var runnerLifeCycles = new RunnerLifeCycleCollection();
         worker.SetupGet(x => x.RunnerLifeCycles).Returns(runnerLifeCycles);
         worker.SetupGet(x => x.Runners).Returns(() => runnerLifeCycles.Runners());
         worker.Setup(x => x.StartRunnerAsync(It.IsAny<IJobMasterRunner>()))
@@ -136,6 +138,12 @@ internal sealed record RunnerFixture(
         worker.Setup(x => x.GetClusterAwareService<IAgentJobsDispatcherService>()).Returns(jobsDispatcher);
         worker.Setup(x => x.GetClusterAwareService<IWorkerClusterOperations>()).Returns(workerClusterOps.Object);
         worker.Setup(x => x.GetClusterAwareService<IJobMasterLogger>()).Returns(logger.Object);
+        worker.SetupGet(x => x.Logger).Returns(logger.Object);
+        // Runners get their save operations from the worker: the real ones, over the mocked services.
+        worker.Setup(x => x.CreateJobSavePendingOperation(It.IsAny<string>()))
+            .Returns<string>(bucketId => new JobSavePendingOperation(worker.Object, bucketId));
+        worker.Setup(x => x.CreateRecurringScheduleSavePendingOperation())
+            .Returns(() => new RecurringScheduleSavePendingOperation(worker.Object));
         worker.Setup(x => x.GetClusterAwareService<IMasterHeartbeatService>()).Returns(heartbeatService);
         worker.Setup(x => x.GetClusterAwareService<IMasterHostService>()).Returns(hostService);
         worker.Setup(x => x.GetClusterAwareService<IMasterAgentConnectionService>()).Returns(agentConnectionService);
@@ -184,7 +192,7 @@ internal sealed record RunnerFixture(
         { ClusterId = clusterId,
             Id = bucketId,
             Status = BucketRecordStatus.Active,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
@@ -194,7 +202,7 @@ internal sealed record RunnerFixture(
         { ClusterId = clusterId,
             Id = bucketId,
             Status = BucketRecordStatus.Completing,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
@@ -204,7 +212,7 @@ internal sealed record RunnerFixture(
         { ClusterId = clusterId,
             Id = bucketId,
             Status = BucketRecordStatus.Lost,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
@@ -214,7 +222,7 @@ internal sealed record RunnerFixture(
         { ClusterId = clusterId,
             Id = bucketId,
             Status = BucketRecordStatus.Draining,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
@@ -224,7 +232,7 @@ internal sealed record RunnerFixture(
         { ClusterId = clusterId,
             Id = bucketId,
             Status = BucketRecordStatus.ReadyToDelete,
-            AgentConnectionId = new AgentConnectionId(clusterId, "fake-agent").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(clusterId, "fake-agent").IdValue,
             AgentWorkerId = workerId,
             LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
         };
@@ -245,7 +253,7 @@ internal sealed record RunnerFixture(
         => new()
         {
             ClusterId = clusterId,
-            Id = new AgentConnectionId(clusterId, name).IdValue,
+            Id = new AgentConnectionIdRecord(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow,
             FingerprintCreatedAt = DateTime.UtcNow,
         };
@@ -257,7 +265,7 @@ internal sealed record RunnerFixture(
         => new()
         {
             ClusterId = clusterId,
-            Id = new AgentConnectionId(clusterId, name).IdValue,
+            Id = new AgentConnectionIdRecord(clusterId, name).IdValue,
             LastHeartbeatAt = DateTime.UtcNow.AddMinutes(-10),
             FingerprintCreatedAt = DateTime.UtcNow.AddHours(-1),
             ProtectConnectionChanges = protectChanges,
@@ -267,7 +275,7 @@ internal sealed record RunnerFixture(
 
     public static HostRecord AliveHost(string clusterId, string hostName = "fake-host")
     {
-        var hostId = new HostId(clusterId, hostName);
+        var hostId = new HostIdRecord(clusterId, hostName);
         return new HostRecord
         {
             ClusterId = clusterId,
@@ -279,7 +287,7 @@ internal sealed record RunnerFixture(
 
     public static HostRecord DeadHost(string clusterId, string hostName = "dead-host")
     {
-        var hostId = new HostId(clusterId, hostName);
+        var hostId = new HostIdRecord(clusterId, hostName);
         return new HostRecord
         {
             ClusterId = clusterId,

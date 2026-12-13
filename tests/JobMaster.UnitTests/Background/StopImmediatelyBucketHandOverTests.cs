@@ -19,7 +19,7 @@ public class StopImmediatelyBucketHandOverTests
         Id = id,
         Status = status,
         AgentWorkerId = workerId,
-        AgentConnectionId = new AgentConnectionId(ClusterId, "agent-1").IdValue,
+        AgentConnectionId = new AgentConnectionIdRecord(ClusterId, "agent-1").IdValue,
     };
 
     [Fact]

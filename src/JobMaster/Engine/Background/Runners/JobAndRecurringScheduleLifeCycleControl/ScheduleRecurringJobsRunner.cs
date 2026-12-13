@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Keys;
@@ -32,7 +33,7 @@ internal class ScheduleRecurringJobsRunner : EngineRunner, IScheduleRecurringJob
     private IMasterDistributedLockerService distributedLockerService;
     
     public ScheduleRecurringJobsRunner(
-        IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+        IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();

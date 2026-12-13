@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;
@@ -17,7 +18,7 @@ public class BucketRecordsTests
         var bucket = new BucketRecord
         {
             ClusterId = ClusterId,
-            AgentConnectionId = new AgentConnectionId(ClusterId, JobMasterConstants.StandaloneAgentConnName).IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(ClusterId, JobMasterConstants.StandaloneAgentConnName).IdValue,
         };
 
         bucket.IsStandaloneBucket(ClusterId).Should().BeTrue();
@@ -29,7 +30,7 @@ public class BucketRecordsTests
         var bucket = new BucketRecord
         {
             ClusterId = ClusterId,
-            AgentConnectionId = new AgentConnectionId($"{ClusterId}:{JobMasterConstants.StandaloneAgentConnName}").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord($"{ClusterId}:{JobMasterConstants.StandaloneAgentConnName}").IdValue,
         };
 
         bucket.IsStandaloneBucket(ClusterId).Should().BeTrue();
@@ -41,7 +42,7 @@ public class BucketRecordsTests
         var bucket = new BucketRecord
         {
             ClusterId = ClusterId,
-            AgentConnectionId = new AgentConnectionId(ClusterId, "pg-agent-dist").IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(ClusterId, "pg-agent-dist").IdValue,
         };
 
         bucket.IsStandaloneBucket(ClusterId).Should().BeFalse();
@@ -53,7 +54,7 @@ public class BucketRecordsTests
         var bucket = new BucketRecord
         {
             ClusterId = ClusterId,
-            AgentConnectionId = new AgentConnectionId(ClusterId, JobMasterConstants.StandaloneAgentConnName).IdValue,
+            AgentConnectionId = new AgentConnectionIdRecord(ClusterId, JobMasterConstants.StandaloneAgentConnName).IdValue,
         };
 
         bucket.IsStandaloneBucket("a-different-cluster").Should().BeFalse();

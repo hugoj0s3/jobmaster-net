@@ -1,4 +1,4 @@
-namespace JobMaster.Engine.Abstractions.Background;
+namespace JobMaster.Sdk.Runners;
 
 /// <summary>
 /// Tells whether the running code is part of one piece of work: the work calls <see cref="Enter"/> when it starts,

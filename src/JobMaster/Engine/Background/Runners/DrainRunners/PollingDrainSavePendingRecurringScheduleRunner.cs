@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Services;
 using JobMaster.Sdk.Models;
@@ -12,19 +13,19 @@ using JobMaster.Engine.Abstractions.Background.SavePendingJobs;
 
 namespace JobMaster.Engine.Background.Runners.DrainRunners;
 
-internal class PollingDrainSavePendingRecurringScheduleRunner : EngineBucketRunner, IDrainSavePendingRecurringScheduleRunner
+internal class PollingDrainSavePendingRecurringScheduleRunner : BucketRunner, IDrainSavePendingRecurringScheduleRunner
 {
     private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     private readonly IMasterBucketsService masterBucketsService;
-    private readonly RecurringScheduleSavePendingOperation savePendingOperation;
+    private readonly IRecurringScheduleSavePendingOperation savePendingOperation;
 
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(3);
 
-    public PollingDrainSavePendingRecurringScheduleRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingDrainSavePendingRecurringScheduleRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
-        savePendingOperation = new RecurringScheduleSavePendingOperation(backgroundAgentWorker);
+        savePendingOperation = backgroundAgentWorker.CreateRecurringScheduleSavePendingOperation();
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

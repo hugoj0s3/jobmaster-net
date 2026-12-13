@@ -34,7 +34,7 @@ internal class AssignedLostBucketsRunner : EngineRunner, IAssignedLostBucketsRun
     
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(1);
         
-    public AssignedLostBucketsRunner(IEngineAgentWorker backgroundAgentWorker) : 
+    public AssignedLostBucketsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : 
         base(backgroundAgentWorker)
     {
         lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);

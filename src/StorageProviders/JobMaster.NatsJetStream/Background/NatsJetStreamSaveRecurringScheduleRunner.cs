@@ -20,18 +20,16 @@ namespace JobMaster.NatsJetStream.Background;
 internal class NatsJetStreamSaveRecurringScheduleRunner : NatsJetStreamRunnerBase<RecurringScheduleRecord>, ISaveRecurringSchedulerRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
-    private readonly IRecurringSchedulePlanner recurringSchedulePlanner;
     private readonly IMasterDistributedLockerService distributedLockerService;
     private readonly JobMasterLockKeys lockKeys;
-    private readonly RecurringScheduleSavePendingOperation savePendingOperation;
+    private readonly IRecurringScheduleSavePendingOperation savePendingOperation;
     
-    public NatsJetStreamSaveRecurringScheduleRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamSaveRecurringScheduleRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = BackgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
-        recurringSchedulePlanner = backgroundAgentWorker.GetClusterAwareService<IRecurringSchedulePlanner>();
         distributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
-        savePendingOperation = new RecurringScheduleSavePendingOperation(backgroundAgentWorker);
+        savePendingOperation = backgroundAgentWorker.CreateRecurringScheduleSavePendingOperation();
     }
 
     protected override string GetFullBucketAddressId(string bucketId) => FullBucketAddressIdsUtil.GetRecurringScheduleSavePendingBucketAddress(bucketId);

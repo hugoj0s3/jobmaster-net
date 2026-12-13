@@ -17,7 +17,7 @@ internal class KeepAliveHostRunner : EngineRunner, IKeepAliveHostRunner
     private readonly IMasterHeartbeatService masterHeartbeatService;
     private readonly IMasterHostService masterHostService;
 
-    public KeepAliveHostRunner(IEngineAgentWorker backgroundAgentWorker)
+    public KeepAliveHostRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();

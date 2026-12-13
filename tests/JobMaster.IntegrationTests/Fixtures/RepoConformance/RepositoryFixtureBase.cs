@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Sdk.Repositories;
@@ -7,7 +8,7 @@ namespace JobMaster.IntegrationTests.Fixtures.RepoConformance;
 public abstract class RepositoryFixtureBase : IAsyncLifetime
 {
     internal abstract string ClusterId { get; set; }
-    internal abstract AgentConnectionId AgentConnectionId { get; set; }
+    internal abstract AgentConnectionIdRecord AgentConnectionId { get; set; }
 
     internal abstract IMasterJobsRepository MasterJobs { get; set; }
     internal abstract IMasterRecurringSchedulesRepository MasterRecurringSchedules { get; set; }

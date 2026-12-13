@@ -1,4 +1,5 @@
-﻿using JobMaster.Sdk.Runners;
+﻿using JobMaster.Sdk;
+using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Services;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Utils;
@@ -22,19 +23,19 @@ namespace JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
 /// a message not acked is leased again once its lease ends.
 /// Runs every <see cref="SucceedInterval"/> while the bucket is healthy.
 /// </summary>
-internal class PollingSaveRecurringScheduleRunner : EngineBucketRunner, ISaveRecurringSchedulerRunner
+internal class PollingSaveRecurringScheduleRunner : BucketRunner, ISaveRecurringSchedulerRunner
 {
     private readonly TimeSpan interval = TimeSpan.FromSeconds(2.5);
 
     private readonly IAgentJobsDispatcherService agentJobsDispatcherService;
     private readonly IMasterBucketsService masterBucketsService;
-    private readonly RecurringScheduleSavePendingOperation savePendingOperation;
+    private readonly IRecurringScheduleSavePendingOperation savePendingOperation;
     
-    public PollingSaveRecurringScheduleRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public PollingSaveRecurringScheduleRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
-        savePendingOperation = new RecurringScheduleSavePendingOperation(backgroundAgentWorker);
+        savePendingOperation = backgroundAgentWorker.CreateRecurringScheduleSavePendingOperation();
     }
     
     protected override TimeSpan DefaultSucceedInterval => interval;

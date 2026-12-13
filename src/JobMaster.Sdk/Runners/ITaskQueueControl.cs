@@ -68,7 +68,7 @@ public interface ITaskQueueControl<T>
 
     /// <summary>
     /// Stops the queue: drains the waiting queue (returning the values of all drained items, and
-    /// disposing the items), then waits up to the engine's immediate stop timeout for any
+    /// disposing the items), then waits up to <see cref="JobMasterConstants.ImmediateStopTimeout"/> for any
     /// currently running tasks to finish, aborting the ones still running after it. All subsequent
     /// operations return empty/false results.
     /// </summary>

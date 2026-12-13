@@ -36,7 +36,7 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : EngineRunne
     private readonly IMasterJobsService masterJobsService;
 
     public CancelJobsFromRecurScheduleInactiveOrCanceledRunner(
-        IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+        IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         distributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();

@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.RavenDB;
 using JobMaster.RavenDB.Agents;
 using JobMaster.RavenDB.Connections;
@@ -41,7 +42,7 @@ public sealed class RavenDbRepositoryFixture : RepositoryFixtureBase
 
     internal override string ClusterId { get; set; } = ClusterIdValue;
 
-    internal override AgentConnectionId AgentConnectionId { get; set; } = null!;
+    internal override AgentConnectionIdRecord AgentConnectionId { get; set; } = null!;
 
     internal override IMasterJobsRepository MasterJobs { get; set; } = null!;
 
@@ -150,7 +151,7 @@ public sealed class RavenDbRepositoryFixture : RepositoryFixtureBase
         var jobCollectionName = clusterConfig.GetCollectionPrefix() + RavenDbCollectionNames.Job;
         await RavenDbJobIndexes.DeployAsync(DocumentStoreManager.GetOrCreateStore(connectionString), jobCollectionName);
 
-        AgentConnectionId = new AgentConnectionId(ClusterId, AgentConnectionName);
+        AgentConnectionId = new AgentConnectionIdRecord(ClusterId, AgentConnectionName);
     }
 
     public override async Task DisposeAsync()

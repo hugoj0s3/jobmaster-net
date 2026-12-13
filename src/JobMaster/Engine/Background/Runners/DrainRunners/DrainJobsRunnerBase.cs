@@ -7,11 +7,11 @@ using JobMaster.Engine.Abstractions.Services.Master;
 
 namespace JobMaster.Engine.Background.Runners.DrainRunners;
 
-internal abstract class DrainJobsRunnerBase : EngineBucketRunner
+internal abstract class DrainJobsRunnerBase : BucketRunner
 {
     protected IMasterBucketsService masterBucketsService;
     protected IAgentJobsDispatcherService agentJobsDispatcherService;
-    protected DrainJobsRunnerBase(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    protected DrainJobsRunnerBase(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();

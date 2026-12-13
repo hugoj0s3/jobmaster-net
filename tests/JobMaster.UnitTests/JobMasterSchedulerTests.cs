@@ -1,3 +1,4 @@
+using JobMaster.Sdk;
 using JobMaster.Sdk.Services;
 using System.Reflection;
 using FluentAssertions;
@@ -1073,7 +1074,7 @@ public class JobMasterSchedulerTests
     { ClusterId = clusterId,
         Id = $"{clusterId}.bucket",
         Name = $"{clusterId}.bucket",
-        AgentConnectionId = new AgentConnectionId(clusterId, "a").IdValue,
+        AgentConnectionId = new AgentConnectionIdRecord(clusterId, "a").IdValue,
         AgentWorkerId = "w",
         Status = BucketRecordStatus.Active,
         Priority = JobRecordPriority.Medium,

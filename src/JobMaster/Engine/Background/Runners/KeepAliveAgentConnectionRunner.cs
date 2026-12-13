@@ -16,7 +16,7 @@ internal class KeepAliveAgentConnectionRunner : AgentConnectionAwareRunner, IKee
 {
     private readonly IMasterHeartbeatService masterHeartbeatService;
 
-    public KeepAliveAgentConnectionRunner(IEngineAgentWorker backgroundAgentWorker)
+    public KeepAliveAgentConnectionRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker, useSemaphore: false)
     {
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();

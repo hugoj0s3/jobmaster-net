@@ -21,9 +21,9 @@ internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobR
     private IMasterDistributedLockerService masterDistributedLockerService;
     private JobMasterLockKeys jobmasterBaseLockKeys = null!;
     private readonly IMasterJobsService masterJobsService;
-    private JobSavePendingOperation? savePendingOperation;
+    private IJobSavePendingOperation? savePendingOperation;
 
-    public NatsJetStreamDrainProcessingRunner(IEngineAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
+    public NatsJetStreamDrainProcessingRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         jobmasterBaseLockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
@@ -45,7 +45,7 @@ internal class NatsJetStreamDrainProcessingRunner : NatsJetStreamRunnerBase<JobR
     {
         if (savePendingOperation is null)
         {
-            savePendingOperation = new JobSavePendingOperation(this.BackgroundAgentWorker, this.BucketId!);
+            savePendingOperation = this.BackgroundAgentWorker.CreateJobSavePendingOperation(this.BucketId!);
         }
         
         // Acked even when not held: the job is on master, and the deadline check brings it back.

@@ -112,7 +112,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         JobRecordPriority priority,
         BucketRecordType type = BucketRecordType.Standard)
     {
-        var agentConnectionId = new AgentConnectionId(agentConnectionIdValue);
+        var agentConnectionId = new AgentConnectionIdRecord(agentConnectionIdValue);
         var worker = await this.masterAgentWorkersService.GetWorkerAsync(workerId);
         var agentConfiguration = clusterConnectionConfig.GetAgentConnectionConfig(agentConnectionId.IdValue);
 
@@ -329,8 +329,8 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
     }
 
     private BucketModel CreateAndValidateBucketRecord(
-        AgentConnectionId agentConnectionId,
-        HostId hostId,
+        AgentConnectionIdRecord agentConnectionId,
+        HostIdRecord hostId,
         string workerId,
         JobPriority priority,
         string workerName,
@@ -342,7 +342,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         {
             AgentConnectionId = agentConnectionId,
             AgentWorkerId = workerId,
-            HostId = hostId,
+            HostIdRecord = hostId,
             Priority = priority,
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
@@ -377,7 +377,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         return model is null ? null : BucketMapper.ToRecord(model);
     }
 
-    private void ValidateAgentAndWorker(AgentConnectionId agentConnectionId, string workerId, object? worker, object? agentConfiguration)
+    private void ValidateAgentAndWorker(AgentConnectionIdRecord agentConnectionId, string workerId, object? worker, object? agentConfiguration)
     {
         if (worker is null)
             throw new ArgumentException($"Worker with id {workerId} not found.", nameof(workerId));
