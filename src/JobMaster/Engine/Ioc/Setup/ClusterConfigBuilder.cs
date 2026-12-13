@@ -72,8 +72,11 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
 
     void IProviderConfigTarget.SetRepoType(string repoType) => ClusterRepoType(repoType);
     void IProviderConfigTarget.SetConnectionString(string connectionString) => ClusterConnString(connectionString);
-    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
-        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
+    {
+        clusterDefinition.AdditionalConnConfig ??= new JobMasterConfigDictionary();
+        clusterDefinition.AdditionalConnConfig.SetValue(namespaceKey, key, value);
+    }
 
     internal readonly ClusterDefinition clusterDefinition = new();
     
@@ -433,17 +436,6 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         return this;
     }
     
-    public IClusterConfigSelector AppendAdditionalConnConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
-    {
-        if (this.clusterDefinition.AdditionalConnConfig is null)
-        {
-            this.clusterDefinition.AdditionalConnConfig = new JobMasterConfigDictionary();
-        }
-        
-        this.clusterDefinition.AdditionalConnConfig!.SetValue(namespaceKey, key, value);
-        return this;
-    }
-    
     public IClusterConfigSelector AppendAdditionalConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
     {
         if (this.clusterDefinition.AdditionalConnConfig is null)
@@ -743,8 +735,11 @@ internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
 {
     void IProviderConfigTarget.SetRepoType(string repoType) => ClusterRepoType(repoType);
     void IProviderConfigTarget.SetConnectionString(string connectionString) => ClusterConnString(connectionString);
-    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
-        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
+    {
+        clusterDefinition.AdditionalConnConfig ??= new JobMasterConfigDictionary();
+        clusterDefinition.AdditionalConnConfig.SetValue(namespaceKey, key, value);
+    }
 
     private readonly ClusterDefinition clusterDefinition;
 
@@ -900,14 +895,6 @@ internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
     public IClusterStandaloneConfigSelector ClusterAdditionalConfig(JobMasterConfigDictionary additionalConfig)
     {
         clusterDefinition.AdditionalConfig = additionalConfig;
-        return this;
-    }
-
-    public IClusterStandaloneConfigSelector AppendAdditionalConnConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
-    {
-        if (this.clusterDefinition.AdditionalConnConfig is null)
-            this.clusterDefinition.AdditionalConnConfig = new JobMasterConfigDictionary();
-        this.clusterDefinition.AdditionalConnConfig!.SetValue(namespaceKey, key, value);
         return this;
     }
 }

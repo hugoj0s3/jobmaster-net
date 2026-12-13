@@ -178,11 +178,4 @@ public interface IClusterStandaloneConfigSelector
     internal IClusterStandaloneConfigSelector ClusterRepoType(string repoType);
 
     internal IClusterStandaloneConfigSelector ClusterAdditionalConfig(JobMasterConfigDictionary additionalConfig);
-
-    /// <summary>
-    /// Stores a provider-specific configuration value (e.g. a SQL table prefix), namespaced so different
-    /// providers can't collide with each other. Mirrors <see cref="IBaseClusterConfigSelector{TSelector}.AppendAdditionalConnConfigValue"/>
-    /// for standalone clusters, which don't go through that interface.
-    /// </summary>
-    internal IClusterStandaloneConfigSelector AppendAdditionalConnConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value);
 }

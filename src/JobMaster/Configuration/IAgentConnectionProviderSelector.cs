@@ -12,8 +12,6 @@ public interface IAgentConnectionProviderSelector
 {
     internal IAgentConnectionProviderSelector AgentAdditionalConnConfig(JobMasterConfigDictionary additionalConnConfig);
 
-    internal IAgentConnectionProviderSelector AppendAdditionalConnConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value);
-
     internal IAgentConnectionProviderSelector AgentRepoType(string repoType);
 
     internal IAgentConnectionProviderSelector AgentConnString(string connString);

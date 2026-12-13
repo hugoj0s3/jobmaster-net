@@ -8,6 +8,5 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]
 
 // Projects
-[assembly: InternalsVisibleTo("JobMaster.NatsJetStream")]
 [assembly: InternalsVisibleTo("JobMaster.Api")]
 

@@ -1,5 +1,5 @@
 using JobMaster.Configuration;
-using JobMaster.Engine.Abstractions.Ioc.Selectors;
+using JobMaster.Sdk;
 using NATS.Client.Core;
 
 namespace JobMaster.NatsJetStream;
@@ -29,29 +29,21 @@ public static class ConfigExtensions
         int? streamNumReplicas = null)
         where T : IAgentConnectionProviderSelector
     {
-        agentConfigSelector.AgentConnString(connectionString);
-        agentConfigSelector.AgentRepoType(NatsJetStreamConstants.RepoType);
+        var target = ProviderConfiguration.From(agentConfigSelector);
+        target.SetConnectionString(connectionString);
+        target.SetRepoType(NatsJetStreamConstants.RepoType);
 
-        var advancedSelector = agentConfigSelector;
         if (authOpts is not null)
-        {
-            advancedSelector.AppendAdditionalConnConfigValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.NatsAuthOptsKey, authOpts);
-        }
+            target.SetConnectionValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.NatsAuthOptsKey, authOpts);
 
         if (tlsOpts is not null)
-        {
-            advancedSelector.AppendAdditionalConnConfigValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.NatsTlsOptsKey, tlsOpts);
-        }
+            target.SetConnectionValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.NatsTlsOptsKey, tlsOpts);
 
         if (streamMaxAge is not null)
-        {
-            advancedSelector.AppendAdditionalConnConfigValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.StreamMaxAgeKey, streamMaxAge.Value);
-        }
+            target.SetConnectionValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.StreamMaxAgeKey, streamMaxAge.Value);
 
         if (streamNumReplicas is not null)
-        {
-            advancedSelector.AppendAdditionalConnConfigValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.StreamNumReplicasKey, streamNumReplicas.Value);
-        }
+            target.SetConnectionValue(NatsJetStreamConfigKey.NamespaceUniqueKey, NatsJetStreamConfigKey.StreamNumReplicasKey, streamNumReplicas.Value);
 
         return agentConfigSelector;
     }

@@ -11,8 +11,11 @@ internal sealed class AgentConnectionProviderSelector : IAgentConnectionProvider
 {
     void IProviderConfigTarget.SetRepoType(string repoType) => AgentRepoType(repoType);
     void IProviderConfigTarget.SetConnectionString(string connectionString) => AgentConnString(connectionString);
-    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
-        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
+    {
+        provider.AgentAdditionalConnConfig ??= new JobMasterConfigDictionary();
+        provider.AgentAdditionalConnConfig.SetValue(namespaceKey, key, value);
+    }
 
     private readonly AgentProviderDefinition provider;
 
@@ -36,13 +39,6 @@ internal sealed class AgentConnectionProviderSelector : IAgentConnectionProvider
     public IAgentConnectionProviderSelector AgentAdditionalConnConfig(JobMasterConfigDictionary additionalConnConfig)
     {
         provider.AgentAdditionalConnConfig = additionalConnConfig;
-        return this;
-    }
-
-    public IAgentConnectionProviderSelector AppendAdditionalConnConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
-    {
-        provider.AgentAdditionalConnConfig ??= new JobMasterConfigDictionary();
-        provider.AgentAdditionalConnConfig.SetValue(namespaceKey, key, value);
         return this;
     }
 }
@@ -85,8 +81,12 @@ internal sealed class AgentConnectionConfigSelector : IAgentConnectionConfigSele
 {
     void IProviderConfigTarget.SetRepoType(string repoType) => AgentRepoType(repoType);
     void IProviderConfigTarget.SetConnectionString(string connectionString) => AgentConnString(connectionString);
-    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value) =>
-        AppendAdditionalConnConfigValue(namespaceKey, key, value);
+    void IProviderConfigTarget.SetConnectionValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
+    {
+        var provider = SingleProvider();
+        provider.AgentAdditionalConnConfig ??= new JobMasterConfigDictionary();
+        provider.AgentAdditionalConnConfig.SetValue(namespaceKey, key, value);
+    }
 
     private readonly AgentConnectionDefinition def;
 
@@ -129,14 +129,6 @@ internal sealed class AgentConnectionConfigSelector : IAgentConnectionConfigSele
     public IAgentConnectionProviderSelector AgentAdditionalConnConfig(JobMasterConfigDictionary additionalConnConfig)
     {
         SingleProvider().AgentAdditionalConnConfig = additionalConnConfig;
-        return this;
-    }
-
-    public IAgentConnectionProviderSelector AppendAdditionalConnConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value)
-    {
-        var provider = SingleProvider();
-        provider.AgentAdditionalConnConfig ??= new JobMasterConfigDictionary();
-        provider.AgentAdditionalConnConfig.SetValue(namespaceKey, key, value);
         return this;
     }
 
