@@ -1,6 +1,5 @@
 using JobMaster.Sdk.Utils;
 using System;
-using JobMaster.Engine.Abstractions;
 
 namespace JobMaster.NatsJetStream;
 
