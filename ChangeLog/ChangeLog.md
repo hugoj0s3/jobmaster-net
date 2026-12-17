@@ -45,6 +45,23 @@
 
   Nothing changes if you only use the built-in expressions, Cronos or NCrontab.
 - **No longer public, as they were never meant to be used directly:** `NeverRecursCompiledExpr` and `NeverRecursExprCompiler` (the default value behind `RecurringScheduleContext.RecurExpression`), `JobExecutionOutcomeStatus`, and `JobMaster.SqlBase.SqlJobMasterRuntimeSetup`.
+- **JSON config: agent connections use `"RepoType"` instead of `"RepositoryType"`**, the same key the cluster already uses. This applies to the connection itself and to its `"Transport"` / `"Execution"` sections in a hybrid connection. A config that still uses `"RepositoryType"` fails at startup with a message that names the new key:
+
+  ```json
+  // Before
+  { "Name": "agent-1", "RepositoryType": "Postgres", "ConnectionString": "..." }
+  // Now
+  { "Name": "agent-1", "RepoType": "Postgres", "ConnectionString": "..." }
+  ```
+
+  Configuration in code (`UsePostgresForAgent(...)`, `UseNatsJetStream(...)`, ...) is unchanged, and so is stored data.
+- **API: `repositoryTypeId` is now `repoType`** on clusters, agent connections and buckets. Buckets also lose `color`, which no longer exists. Update any client that reads these fields; the dashboard is updated.
+
+### Added
+
+- **New package `JobMaster.Sdk`: the contracts a storage provider implements.** It holds the storage records (`JobRecord`, `RecurringScheduleRecord`, ...), the repository interfaces, the provider registration (`IMasterStorageProvider` / `IAgentStorageProvider`) and the background runner contracts. Until now a provider could only be written inside this repository; now anyone can write one against this package. All the first-party providers (Postgres, MySql, SqlServer, RavenDB, NATS JetStream) are built on it.
+  - **Apps need no change.** `JobMaster` and the providers depend on it and install it for you, but its types stay out of your code: you can't reference them unless you add the package yourself.
+  - **Only for provider authors, and still open to change.** Its version follows 0.x rules: a breaking change bumps the minor version (0.1 → 0.2), so pin it exactly. In this release it ships as `0.0.14-alpha`, together with JobMaster.
 
 ### Fixed
 
@@ -62,6 +79,7 @@
   |---|---|
   | `JobMaster.Dashboard.Ioc`, `JobMaster.Dashboard.Ioc.Selectors.*`, `JobMaster.Dashboard.AuthRetention`, `JobMaster.Dashboard.OAuthFlow` | `JobMaster.Dashboard` |
   | `JobMaster.Dashboard.Configurations.*` | `JobMaster.Dashboard.Configuration` |
+- **Use it with JobMaster.Api 0.0.14.** The dashboard reads the renamed `repoType` field, so with an older API the agent connections pages show "—" as the repository type.
 
 ### Fixed
 

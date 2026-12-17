@@ -6,6 +6,164 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### `JobMaster.Sdk`: the provider SDK, and every storage provider off `InternalsVisibleTo` (2026-12-11 – 2026-12-14)
+Branch `0.0.14/sdk`. Before, the six storage providers built against `JobMaster`'s internals through
+`InternalsVisibleTo` (about 140 engine types), so nobody outside the repo could write one, and any engine refactor
+could break them. The new `src/JobMaster.Sdk` project holds the public contracts a provider implements. SqlBase,
+Postgres, MySql, SqlServer, RavenDB and NatsJetStream now compile against the SDK plus `JobMaster`'s public API only.
+
+- **Project layout:**
+  - `JobMaster.Sdk` sits below the engine: `JobMaster.Sdk` ← `JobMaster` ← providers. The SDK has no reference to
+    `JobMaster`.
+  - Targets `net10.0;net8.0;netstandard2.0`, LangVersion 12. Its only package references are
+    `Microsoft.Extensions.DependencyInjection.Abstractions`, `System.Text.Json`, `CryptoRandom` and Mapperly
+    (build-time only).
+  - `JobMaster` and every provider reference it with `PrivateAssets="compile"` (the usual `UseProjectRefs` pair of
+    ItemGroups). The DLL ships at runtime, but app code can't see SDK types. So no public `JobMaster` type may
+    expose an SDK type, and the public enums stay in `JobMaster`.
+  - The engine uses the SDK types directly. There is no adapter layer, no copy per repository call and no
+    exception translation.
+- **`InternalsVisibleTo` on `JobMaster`** now lists only the unit and integration tests, `DynamicProxyGenAssembly2`
+  and `JobMaster.Api`. Removed: SqlBase, Postgres, MySql, SqlServer, RavenDB, NatsJetStream and `Riok.Mapperly`.
+  `JobMaster.Api` stays on IVT for now.
+- **Records** (`JobMaster.Sdk.Models`): storage models are plain data with public setters, named `…Record`.
+  - Renamed from the engine: `JobRawModel` → `JobRecord`, `JobExecution` → `JobExecutionRecord`
+    (`JobExecutionOutcomeStatus` → `JobExecutionOutcome`), `RecurringScheduleRawModel` → `RecurringScheduleRecord`,
+    `JobMasterRawMessage` → `RawMessageRecord`, `LogItem` → `LogRecord`.
+  - New records for what the engine stored as models: `BucketRecord`, `HostRecord`, `AgentConnectionRecord`,
+    `AgentWorkerRecord`, `ClusterConfigurationRecord`, `StaticRecurringScheduleDefinitionRecord`. Typed ids are
+    `AgentConnectionIdRecord` / `HostIdRecord`.
+  - Moved with their names: `JobQueryCriteria`, `BulkJobUpdateRequest` (columns named by the `JobRecordField` enum
+    instead of expressions), `JobProbeResult`, `RecurringScheduleQueryCriteria`, `GenericRecord*`,
+    `MasterBucketQueryCriteria`, `SortByCriteria`, `BulkInsertStatus` (typo fixed: `Unknow` → `Unknown`).
+  - Mirror enums keep the public enums' values: `JobRecordStatus`, `JobRecordPriority`,
+    `JobRecordTriggerSourceType`, `RecurringScheduleRecordStatus` / `Type`, `BucketRecordStatus` / `Type`,
+    `AgentWorkerRecordMode`, `ClusterConfigurationRecordMode`. The engine converts with internal `ToRecord()` /
+    `ToPublic()` and uses the record enums internally. Mapperly maps by name, with RMG037/RMG038 as errors, so the
+    two sides can't drift.
+  - Behaviour is split in two. Transitions a provider or replacement runner needs live in the SDK, as
+    `SdkJobRecordTransitions`, `SdkRecurringScheduleRecordTransitions`, `SdkBucketRecords`, `SdkJobExecutionRecords`,
+    `SdkAgentWorkerRecords`, `SdkAgentConnectionRecords`, `SdkHostRecords` and `SdkRecordEnumExtensions`.
+    Transitions that need engine state (config lookups, typed ids, `ToJob`, bucket assignment) stay in the engine
+    classes with the old names (`JobRecordTransitions`, `BucketRecords`, ...). `JobStatusUtil` delegates to the SDK.
+  - Mapperly (`ExcludeAssets="runtime" PrivateAssets="all"`, strict mapping) replaces the hand-written
+    `JobConvertUtil` / `RecurringScheduleConvertUtil` with `JobMapper` and `RecurringScheduleMapper`. Also added:
+    `ClusterConfigurationMapper`, `StaticRecurringScheduleDefinitionMapper` and `BucketMapper`. The engine still
+    stores `BucketModel` and `ClusterConfigurationModel`, so stored data doesn't change (`BucketModel` and the stored
+    agent connection keep `RepositoryTypeId`).
+  - `BucketColor` is removed (nothing used it). `ApiBucketModel.Color` goes with it.
+- **Repositories and services:**
+  - The 5 master repository interfaces and the 2 agent ones moved to `JobMaster.Sdk.Repositories`, and the engine
+    copies are deleted. `IJobMasterClusterAwareMasterRepository` is deleted; repositories register through
+    `AddMasterRepository<TService, TImpl>()`.
+  - The service interfaces moved to `JobMaster.Sdk.Services` (public), and their implementations stay in the
+    engine. These are jobs, intake (jobs and recurring schedules), recurring schedules, buckets, hosts, agent
+    connections, agent workers, cluster configuration, heartbeat, changes sentinel, distributed locker, the
+    recently-inserted queue and `IWorkerClusterOperations`.
+  - The markers `IJobMasterClusterAwareComponent` (`IClusterConnectionConfig ClusterConnConfig`) and
+    `IJobMasterClusterAwareService` are in the SDK, as are the base classes `JobMasterClusterAwareComponent` /
+    `JobMasterClusterAwareRepository`.
+  - `IClusterConnectionConfig` gained `GetAgentConnectionConfig(idOrName)` and
+    `IsPriorityDisabled(JobRecordPriority)`. Where the engine needs its own config type it calls
+    `CastToEngineConfig()`.
+- **Provider plumbing (`JobMaster.Sdk`):**
+  - `IMasterStorageProvider` / `IAgentStorageProvider` (both extend `IJobMasterStorageProvider { RepoType }`) are
+    found by `TypeDiscovery`. Their builders cover the master repositories, the fingerprint resolver, the raw
+    message dispatchers, throttling, cluster runners, bucket runners (`AddBucketRunner`,
+    `UsePollingBucketRunners()`) and runner loaders.
+  - They replace `[JobMasterIocRegistration]` and its static-method reflection, which are deleted.
+    `<X>IocRegistration` became `<X>StorageProvider` in each provider.
+  - Other provider contracts: `IProviderRuntimeSetup`, `IProviderOptionsBinder` (was `IConnectionOptionsBinder`),
+    and `IProviderConfigTarget` + `ProviderConfiguration.From(selector)`. Provider `ConfigExtensions` call the last
+    one instead of the internal `ClusterRepoType` / `AgentConnString` / `AppendAdditionalConnConfigValue`.
+  - Errors: `StorageDuplicateException`, `StorageVersionConflictException` and `PublishOutcomeUnknownException`
+    replace the engine's `JobMasterDuplicationException` / `JobMasterVersionConflictException`. Providers classify
+    their own exceptions with `IStorageExceptionClassifier` → `StorageErrorKind` (Deadlock, VersionConflict,
+    DuplicateKey, SchemaNotProvisioned). This replaces `IKnownExceptionIdentifierStrategy` /
+    `JobMasterKnownExceptionId`. `RetryDeadlockPolicy` takes a `Func<Exception, StorageErrorKind?>`.
+  - Logging: providers inject `IJobMasterLogWriter`, which is write-only. The engine's `IJobMasterLogger` extends
+    it with queries.
+  - Batch sizes are provider constants (`SqlRepositoryConstants.MaxBatchSize`, `RavenDbRepositoryConstants.MaxBatchSize`),
+    and SQL table names are `SqlTableNames` constants.
+  - `RepositoryTypeId` is renamed `RepoType` throughout: the provider contracts, `AgentConnectionRecord`,
+    `<X>RepositoryConstants.RepoType` and `IProviderConfigTarget.SetRepoType`. The agent-connection JSON key
+    follows: `"RepositoryType"` → `"RepoType"`. The old key is still read, only to fail with a clear message.
+    The Api models follow too: `RepositoryTypeId` → `RepoType`, with the dashboard updated.
+- **Shared pieces moved to the SDK** instead of being copied into providers:
+  - `JobMaster.Sdk`: `JobMasterConstants` (the whole class), `JobMasterConfigDictionary`,
+    `JobMasterNamespaceUniqueKey`, `OperationThrottler` + `OperationThrottlerSettingsTemplate` and
+    `IJobMasterRuntime`;
+  - `JobMaster.Sdk.Cancellation`: `StopControl`, `HandlerStopControl` and `JobMasterStopControlFactory`;
+  - `JobMaster.Sdk.Connections`: `AcquirableKeepAlive*`;
+  - `JobMaster.Sdk.Keys`: the key managers;
+  - `JobMaster.Sdk.Reflection`: `TypeDiscovery`;
+  - `JobMaster.Sdk.Serialization`: `StorageJson` (was `InternalJobMasterSerializer`) and
+    `AgentMessagePayloadMapper`. The queue JSON is unchanged, and `AgentMessagePayloadMapperTests` pins it;
+  - `JobMaster.Sdk.Utils`: the clock, random, string, GUID, id, math, parallel, collection, date and
+    `RunnerDelayUtil` helpers, `FullBucketAddressIdsUtil` and `RepoTypeAndFingerprintUtil`.
+- **Runners: every runner is replaceable.**
+  - The SDK has the runner contract. `IJobMasterRunner` has the hooks `OnStartAsync`, `OnTickAsync`,
+    `OnTickFailureAsync` and `OnStopAsync`, plus intervals, `IsKeepAlive` and `UsesSemaphore`.
+    `OnTickResult` / `TickResultStatus` (was `TicketResultStatus`) and the base classes `JobMasterRunner` /
+    `BucketRunner` complete it. `BucketRunner` takes the worker and exposes `BackgroundAgentWorker` and `Logger`.
+  - The loop also moved to the SDK: `RunnerLifeCycle` and `RunnerLifeCycleCollection` (was `RunnerRegistry`).
+  - Deleted from the engine: `IBucketAwareRunner`, `BucketAwareRunner`, `EngineBucketRunner` and
+    `IEngineAgentWorker`. Cluster runners still derive from the engine's `EngineRunner`.
+  - Roles: there is one interface per runner, for 23 cluster roles and 7 bucket roles. Bucket roles are marked
+    `ITransportBucketRunner` or `IExecutionBucketRunner`, so a hybrid connection resolves each one by its own
+    side's repo type. `IMarkBucketReadyToDeleteRunner` is one per cluster.
+  - Registration:
+    - `AddClusterRunner<TRole, TImpl>()`;
+    - `AddBucketRunner<TRole, TImpl>(repoType)`, where the repo type is always required;
+    - `AddRunnersLoader<TImpl>()`;
+    - `UsePollingBucketRunners()`, which the SQL providers and RavenDB call.
+    The last registration wins. Startup validation fails, naming the role and the repo type, when an agent
+    connection's repo type is missing a bucket role.
+  - Deleted: `BucketRunnersFactory` / `IBucketRunnersFactory`, `IDrainJobsRunner` and the `IsPollingBasedFor…`
+    branching (the flags are still used for acks).
+  - Loaders: `IRunnersLoader` can be registered any number of times and runs in registration order. The engine's
+    `DefaultRunnersLoader` is first and holds the old cluster-mode × worker-mode orchestration, with the same
+    runners, order and intervals. The worker's `StartAsync` does the following, in order:
+    1. resolves the cluster mode;
+    2. starts the heartbeats, before creating buckets, so a slow bucket creation can't make the worker look dead;
+    3. creates its buckets;
+    4. runs the loaders;
+    5. marks itself initialized.
+  - The worker loaders see is the SDK `IRunnerContainer`.
+  - `IJobMasterBackgroundAgentWorker` (SDK) gives a replacement runner what it needs:
+    - the cluster config;
+    - engines (`GetEngine` / `GetOrCreateEngine`, which return `IJobsExecutionEngine` with
+      `IOnBoardingControl<T>` / `ITaskQueueControl<T>` / `ITaskQueueItem<T>` / `OnBoardingResult`);
+    - the save operations (`CreateJobSavePendingOperation(bucketId)` → `IJobSavePendingOperation`,
+      `CreateRecurringScheduleSavePendingOperation()` → `IRecurringScheduleSavePendingOperation`);
+    - the semaphores, `RunnerLifeCycles`, `Logger`, `Runtime` and `RegisterRuntimeBucket`;
+    - stop control (`StartAsync` / `StopImmediatelyAsync` / `RequestGracefulStop`).
+  - Extension libraries that aren't providers (e.g. pro) add or replace runners through
+    `ClusterExtensions.From(selector)` → `IClusterExtensionBuilder` (`AddClusterRunner`, `AddBucketRunner`,
+    `AddRunnersLoader`, `ConfigureServices`). `ClusterConfigBuilder` queues those calls and applies them after the
+    engine defaults and the providers, so they win.
+  - `PollingJobsExecutionRunner` builds its onboarding source in `DefineBucket`. `AgentConnectionAwareRunner` reads
+    the connection from the worker.
+- **NatsJetStream:** its six bucket runners derive from the SDK `BucketRunner` and register through
+  `AddBucketRunner<…>(NatsJetStreamConstants.RepoType)`. `NatsJetStreamRunnerBase` resolves its leg config through
+  `ClusterConnConfig.GetAgentConnectionConfig`. No NATS file references a `JobMaster.Engine` namespace.
+- **Runtime lookup:** `JobMasterRuntimeSingleton.Instance` is now `_instance ??= new JobMasterRuntime()`, instead of
+  taking the first `IJobMasterRuntime` found in loaded assemblies. That scan picked whichever runtime loaded first; in
+  unit tests that was the test fake. The unit tests set the fake explicitly in a `[ModuleInitializer]`
+  (`TestRuntimeSetup`).
+- **Verified:**
+  - The solution builds with 0 errors.
+  - Unit tests: 1090/1090 on `net10.0` and `net8.0`, 1053/1053 on the `netstandard2.0` build.
+  - RepoConformance, one process per provider as in CI: Postgres, MySql and SqlServer 163/166, RavenDB 169/172 (the 3
+    skipped per provider are the `Measure_*_Latency` benchmarks), Hybrid 3/3, Nats 2/2.
+  - Scenario units run locally: BasicMatrix (PostgresNats, PostgresPure, HybridNatsRavenDb), DrainModeTest
+    (PostgresNats Crash, PostgresPure SigTerm). The full matrix runs on GitHub.
+  - Not caused by this branch: in a single process the SQL conformance classes fail (492 tests) against RavenDB's
+    disposed container. `master` (`aa84fd97`) fails identically. See `reminders.md`.
+- **Still to do for the release:** step 10, packaging. That covers the packed-NuGet smoke test (`UseProjectRefs=false`,
+  a consumer app with only `JobMaster` + `JobMaster.Postgres`), adding `JobMaster.Sdk` to the pack/publish scripts,
+  its NuGet README, and the benchmark against the pre-SDK base. Also the fake no-IVT provider test.
+
 #### Job enums renamed without the `JobMaster` prefix (2026-12-10)
 - `JobMasterJobStatus` → `JobStatus`, `JobMasterPriority` → `JobPriority`, `JobMasterTriggerSourceType` →
   `JobTriggerSourceType` (files renamed too). Internal helpers follow: `JobMasterJobStatusUtil` → `JobStatusUtil`,
