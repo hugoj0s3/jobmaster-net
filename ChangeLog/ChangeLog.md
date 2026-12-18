@@ -55,6 +55,14 @@
   ```
 
   Configuration in code (`UsePostgresForAgent(...)`, `UseNatsJetStream(...)`, ...) is unchanged, and so is stored data.
+- **`Archive(targetActiveClusterId)` is now `SetAsArchived(targetActiveClusterId)`**, on both the cluster and the standalone cluster builder. `Archive("b")` read as "archive into `b`", but `b` is the active cluster that takes over the archived cluster's unfinished jobs and recurring schedules. The target is still optional, and it no longer carries over from an earlier `MigrateTo`: `SetAsArchived()` with no target means the archived cluster has no target. JSON config is unchanged (`"Mode": "Archived"` with `"TargetActiveClusterId"`).
+
+  ```csharp
+  // Before
+  cluster.Archive(targetActiveClusterId: "billing-v2");
+  // Now
+  cluster.SetAsArchived(targetActiveClusterId: "billing-v2");
+  ```
 - **API: `repositoryTypeId` is now `repoType`** on clusters, agent connections and buckets. Buckets also lose `color`, which no longer exists. Update any client that reads these fields; the dashboard is updated.
 
 ### Added

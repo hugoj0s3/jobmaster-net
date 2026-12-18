@@ -192,24 +192,20 @@ public interface IClusterConfigSelector : IBaseClusterConfigSelector<IClusterCon
     public IClusterConfigSelector MigrateTo(string targetActiveClusterId);
 
     /// <summary>
-    /// Puts this cluster into <see cref="ClusterMode.Archived"/> mode: it no longer accepts new jobs or recurring
-    /// schedules, and scheduling or rescheduling on it throws an <see cref="System.InvalidOperationException"/>.
+    /// Sets this cluster to <see cref="ClusterMode.Archived"/>: it keeps history only and accepts no new jobs or
+    /// recurring schedules. Scheduling or rescheduling on it throws an <see cref="System.InvalidOperationException"/>.
     /// <para>
-    /// Unfinished jobs and active recurring schedules on it, including ones that reach it later, are moved to
-    /// <paramref name="targetActiveClusterId"/> and run there. When omitted, the target kept from an earlier
-    /// <see cref="MigrateTo"/> or <c>Archive</c> still applies.
+    /// <paramref name="targetActiveClusterId"/> is a fallback for work still on this cluster: its unfinished jobs and
+    /// active recurring schedules, including any that arrive later, are moved there and run there. That needs one
+    /// worker of this cluster, running in an app that also configures the target.
     /// </para>
-    /// <para>
-    /// Requires one worker of this cluster, running in an app that also configures the target.
-    /// </para>
-    /// <para>Without a target, startup fails while the cluster still holds unfinished jobs or schedules.</para>
-    /// Validated at startup only (target must resolve to a configured <see cref="ClusterMode.Active"/> cluster).
+    /// <para>Without a target, your app fails at startup if this cluster still has unfinished jobs or recurring schedules.</para>
     /// </summary>
     /// <param name="targetActiveClusterId">
-    /// Id of the <see cref="ClusterMode.Active"/> cluster, configured elsewhere in this app, that takes over
-    /// jobs and recurring schedules reaching this cluster.
+    /// Optional id of an <see cref="ClusterMode.Active"/> cluster, configured in this app, that takes over the
+    /// unfinished jobs and active recurring schedules. Checked at startup.
     /// </param>
-    public IClusterConfigSelector Archive(string? targetActiveClusterId = null);
+    public IClusterConfigSelector SetAsArchived(string? targetActiveClusterId = null);
 
     /// <summary>
     /// Switches this cluster to standalone mode, where the master and worker run in the same process.

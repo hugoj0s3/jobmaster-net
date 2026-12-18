@@ -9,29 +9,28 @@ public enum ClusterMode
     Active = 1,
 
     /// <summary>
-    /// The cluster never locally dispatches or executes new work — <c>OnMaster</c> jobs and recurring
-    /// schedules are held on master and continuously moved (bulk-inserted, then deleted from here) to
-    /// a mandatory <c>TargetActiveClusterId</c> cluster, which does the actual acquire/dispatch/execute
-    /// cycle instead. Used for online migration: point traffic at a new Active cluster, flip this one
-    /// into Migrating mode, and let it drain out (buckets already dispatched before the flip still
-    /// finish locally via Drain workers; everything still <c>OnMaster</c> is moved) without stopping
-    /// traffic or losing work.
+    /// The cluster is moving its work to another cluster (<c>MigrateTo(targetActiveClusterId)</c>).
+    /// It starts no new jobs: its waiting jobs and recurring schedules are moved to the target, and run there.
+    /// Jobs already handed to its workers finish here.
+    /// <para>
+    /// Use it to switch clusters without downtime: point your app at the new cluster, set the old one to
+    /// Migrating, and no job is lost.
+    /// </para>
     /// </summary>
     Migrating = 2,
 
     /// <summary>
-    /// The cluster is retained for historical data only and no longer accepts new jobs or recurring schedules:
+    /// The cluster is kept for its history only. It accepts no new jobs or recurring schedules:
     /// scheduling or rescheduling on it throws an <see cref="System.InvalidOperationException"/>.
     /// <para>
-    /// With a target (<c>Archive(targetActiveClusterId)</c>, or kept from <c>MigrateTo</c>), unfinished jobs and
-    /// active recurring schedules on the cluster, including ones that reach it later, are moved to the target and
-    /// run there.
+    /// With a target (<c>SetAsArchived(targetActiveClusterId)</c>), its unfinished jobs and active recurring
+    /// schedules are moved to the target and run there, including any that arrive later.
     /// </para>
     /// <para>
-    /// Requires one worker of the archived cluster, running in an app that also configures the target.
+    /// For that, run one worker of the archived cluster in an app that also configures the target.
     /// Until one runs, the jobs wait on the archived cluster.
     /// </para>
-    /// <para>Without a target, startup fails while the cluster still holds unfinished jobs or schedules.</para>
+    /// <para>Without a target, your app fails at startup if the cluster still has unfinished jobs or recurring schedules.</para>
     /// </summary>
     Archived = 3,
 }

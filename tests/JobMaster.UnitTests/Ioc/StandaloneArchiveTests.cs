@@ -12,7 +12,7 @@ namespace JobMaster.UnitTests.Ioc;
 public class StandaloneArchiveTests
 {
     // An archived cluster's workers act as its Coordinator, which must have no agent connection; the standalone
-    // AddWorker binds every worker to the standalone connection, so Archive() on a standalone cluster never started.
+    // AddWorker binds every worker to the standalone connection, so SetAsArchived() on a standalone cluster never started.
     [Theory]
     [InlineData(null)]
     [InlineData("target-cluster")]
@@ -22,7 +22,7 @@ public class StandaloneArchiveTests
         var builder = new ClusterConfigBuilder(clusterId, new ServiceCollection());
         builder.UseStandaloneCluster()
                .UsePostgres("Host=localhost;Database=master;Username=u;Password=p")
-               .Archive(target)
+               .SetAsArchived(target)
                .AddWorker();
         builder.Finish();
 

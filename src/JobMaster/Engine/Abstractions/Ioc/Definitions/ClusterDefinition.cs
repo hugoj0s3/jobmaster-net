@@ -109,13 +109,12 @@ internal sealed class ClusterDefinition
         TargetActiveClusterId = targetActiveClusterId;
     }
 
-    // Shared by IClusterConfigSelector.Archive and IClusterStandaloneConfigSelector.Archive.
-    // A null target replaces nothing: the target is never cleared, only replaced.
-    public void Archive(string? targetActiveClusterId)
+    // Shared by IClusterConfigSelector.SetAsArchived and IClusterStandaloneConfigSelector.SetAsArchived.
+    // Unrelated to MigrateTo: the target is always replaced, so a null target leaves no fallback.
+    public void SetAsArchived(string? targetActiveClusterId)
     {
         this.ClusterMode = JobMaster.ClusterMode.Archived;
-        if (targetActiveClusterId != null)
-            TargetActiveClusterId = targetActiveClusterId;
+        TargetActiveClusterId = targetActiveClusterId;
     }
 
     // Shared by IClusterConfigSelector.DisablePriority and IClusterStandaloneConfigSelector.DisablePriority.

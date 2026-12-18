@@ -478,9 +478,9 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         return this;
     }
 
-    public IClusterConfigSelector Archive(string? targetActiveClusterId = null)
+    public IClusterConfigSelector SetAsArchived(string? targetActiveClusterId = null)
     {
-        clusterDefinition.Archive(targetActiveClusterId);
+        clusterDefinition.SetAsArchived(targetActiveClusterId);
         return this;
     }
 
@@ -874,9 +874,9 @@ internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
 
     public IClusterStandaloneConfigSelector ClusterMigrateTo(string targetActiveClusterId) => MigrateTo(targetActiveClusterId);
 
-    public IClusterStandaloneConfigSelector Archive(string? targetActiveClusterId = null)
+    public IClusterStandaloneConfigSelector SetAsArchived(string? targetActiveClusterId = null)
     {
-        clusterDefinition.Archive(targetActiveClusterId);
+        clusterDefinition.SetAsArchived(targetActiveClusterId);
         return this;
     }
 

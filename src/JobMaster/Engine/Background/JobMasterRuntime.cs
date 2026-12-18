@@ -458,7 +458,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         if (hasNonFinalJobs)
         {
             return $"Archived cluster '{clusterId}' contains jobs in a non-final status. " +
-                   "Archive clusters without a target may only hold finalized data; use Archive(targetActiveClusterId) to move them.";
+                   "Archive clusters without a target may only hold finalized data; use SetAsArchived(targetActiveClusterId) to move them.";
         }
 
         var nonFinalRecurringStatuses = Enum.GetValues(typeof(RecurringScheduleStatus))
@@ -473,7 +473,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             if (hasNonFinalSchedules)
             {
                 return $"Archived cluster '{clusterId}' contains recurring schedules in a non-final status. " +
-                       "Archive clusters without a target may only hold finalized data; use Archive(targetActiveClusterId) to move them.";
+                       "Archive clusters without a target may only hold finalized data; use SetAsArchived(targetActiveClusterId) to move them.";
             }
         }
 
@@ -680,7 +680,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             {
                 errors.Add(
                     $"Cluster '{clusterDefinition.ClusterId}' has a TargetActiveClusterId configured but is not in ClusterMode.Migrating or ClusterMode.Archived. " +
-                    "TargetActiveClusterId only applies to Migrating and Archived clusters (use MigrateTo(...) or Archive(...) instead of setting it directly).");
+                    "TargetActiveClusterId only applies to Migrating and Archived clusters (use MigrateTo(...) or SetAsArchived(...) instead of setting it directly).");
             }
 
             if (!string.IsNullOrEmpty(clusterDefinition.TargetActiveClusterId))

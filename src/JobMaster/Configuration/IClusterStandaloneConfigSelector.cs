@@ -171,8 +171,8 @@ public interface IClusterStandaloneConfigSelector
     [Obsolete("Use MigrateTo instead.")]
     public IClusterStandaloneConfigSelector ClusterMigrateTo(string targetActiveClusterId);
 
-    /// <inheritdoc cref="IClusterConfigSelector.Archive"/>
-    public IClusterStandaloneConfigSelector Archive(string? targetActiveClusterId = null);
+    /// <inheritdoc cref="IClusterConfigSelector.SetAsArchived"/>
+    public IClusterStandaloneConfigSelector SetAsArchived(string? targetActiveClusterId = null);
 
     internal IClusterStandaloneConfigSelector ClusterConnString(string connString);
     internal IClusterStandaloneConfigSelector ClusterRepoType(string repoType);

@@ -6,23 +6,24 @@ namespace JobMaster.UnitTests.Engine.Background;
 public class ClusterDefinitionArchiveTests
 {
     [Fact]
-    public void Archive_WithTarget_SetsArchivedAndTarget()
+    public void SetAsArchived_WithTarget_SetsArchivedAndTarget()
     {
         var definition = new ClusterDefinition();
-        definition.Archive("c2");
+        definition.SetAsArchived("c2");
 
         definition.ClusterMode.Should().Be(ClusterMode.Archived);
         definition.TargetActiveClusterId.Should().Be("c2");
     }
 
     [Fact]
-    public void Archive_WithoutTarget_SetsArchived_KeepsConfiguredTarget()
+    public void SetAsArchived_WithoutTarget_ClearsEarlierMigrateToTarget()
     {
-        var definition = new ClusterDefinition { TargetActiveClusterId = "c2" };
-        definition.Archive(null);
+        var definition = new ClusterDefinition();
+        definition.MigrateTo("c2");
+        definition.SetAsArchived(null);
 
         definition.ClusterMode.Should().Be(ClusterMode.Archived);
-        definition.TargetActiveClusterId.Should().Be("c2");
+        definition.TargetActiveClusterId.Should().BeNull();
     }
 
     [Theory]
