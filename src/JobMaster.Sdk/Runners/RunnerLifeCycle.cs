@@ -17,7 +17,7 @@ public sealed class RunnerLifeCycle
 
     private readonly IJobMasterBackgroundAgentWorker worker;
     private readonly IJobMasterLogWriter logger;
-    private readonly IKnownExceptionIdentifier knownExceptionIdentifier;
+    private readonly IClusterStorageExceptionClassifier exceptionClassifier;
     private readonly bool isBucketRunner;
     private Task? taskRunner;
 
@@ -30,7 +30,7 @@ public sealed class RunnerLifeCycle
         Runner = runner ?? throw new ArgumentNullException(nameof(runner));
         isBucketRunner = runner is IBucketRunner;
         logger = worker.Logger;
-        knownExceptionIdentifier = worker.GetClusterAwareComponent<IKnownExceptionIdentifier>();
+        exceptionClassifier = worker.GetClusterAwareComponent<IClusterStorageExceptionClassifier>();
     }
 
     public IJobMasterRunner Runner { get; }
@@ -258,8 +258,8 @@ public sealed class RunnerLifeCycle
     
     private double CalcFailureWeight(Exception ex)
     {
-        var knownId = knownExceptionIdentifier.Identify(ex);
-        return knownId switch
+        var errorKind = exceptionClassifier.Classify(ex);
+        return errorKind switch
         {
             StorageErrorKind.Deadlock => 0.25,
             StorageErrorKind.VersionConflict => 0.5,

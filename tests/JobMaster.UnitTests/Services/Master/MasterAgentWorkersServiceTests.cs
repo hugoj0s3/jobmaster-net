@@ -30,7 +30,7 @@ public class MasterAgentWorkersServiceTests
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
-        var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Loose);
 
         var sut = new MasterAgentWorkersService(
@@ -40,7 +40,7 @@ public class MasterAgentWorkersServiceTests
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
-            knownEx.Object,
+            exceptionClassifier.Object,
             hostService.Object);
 
         var act = async () =>
@@ -61,7 +61,7 @@ public class MasterAgentWorkersServiceTests
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
-        var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Strict);
 
         var expectedSentinelKey = new JobMasterSentinelKeys(clusterId).AgentsAndWorkers();
@@ -93,7 +93,7 @@ public class MasterAgentWorkersServiceTests
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
-            knownEx.Object,
+            exceptionClassifier.Object,
             hostService.Object);
 
         var agentWorker = await sut.RegisterWorkerAsync(
@@ -126,7 +126,7 @@ public class MasterAgentWorkersServiceTests
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
-        var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Loose);
 
         hostService
@@ -149,7 +149,7 @@ public class MasterAgentWorkersServiceTests
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
-            knownEx.Object,
+            exceptionClassifier.Object,
             hostService.Object);
 
         // Coordinators register without an AgentConnectionId.
@@ -176,7 +176,7 @@ public class MasterAgentWorkersServiceTests
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
-        var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Loose);
 
         var workerId = "coordinator-1";
@@ -211,7 +211,7 @@ public class MasterAgentWorkersServiceTests
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
-            knownEx.Object,
+            exceptionClassifier.Object,
             hostService.Object);
 
         var model = sut.GetWorker(workerId);
@@ -232,7 +232,7 @@ public class MasterAgentWorkersServiceTests
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
-        var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Loose);
 
         repo.Setup(x => x.Query(MasterGenericRecordGroupIds.AgentWorker, null))
@@ -245,7 +245,7 @@ public class MasterAgentWorkersServiceTests
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
-            knownEx.Object,
+            exceptionClassifier.Object,
             hostService.Object);
 
         sut.DeleteWorker("missing");
@@ -264,7 +264,7 @@ public class MasterAgentWorkersServiceTests
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
-        var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Loose);
 
         var createdAt = DateTime.UtcNow.AddHours(-1);
@@ -301,7 +301,7 @@ public class MasterAgentWorkersServiceTests
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
-            knownEx.Object,
+            exceptionClassifier.Object,
             hostService.Object);
         var act = () => sut.DeleteWorker(workerId);
         act.Should().Throw<InvalidOperationException>();

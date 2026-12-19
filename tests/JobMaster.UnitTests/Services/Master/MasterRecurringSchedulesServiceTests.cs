@@ -37,7 +37,7 @@ public class MasterRecurringSchedulesServiceTests
 
         repo.Setup(x => x.AddAsync(raw)).Returns(Task.CompletedTask);
 
-        var sut = new MasterRecurringSchedulesService(locker.Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IKnownExceptionIdentifier>().Object);
+        var sut = new MasterRecurringSchedulesService(locker.Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IClusterStorageExceptionClassifier>().Object);
 
         await sut.AddAsync(raw);
 
@@ -66,7 +66,7 @@ public class MasterRecurringSchedulesServiceTests
 
         repo.Setup(x => x.Add(raw));
 
-        var sut = new MasterRecurringSchedulesService(locker.Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IKnownExceptionIdentifier>().Object);
+        var sut = new MasterRecurringSchedulesService(locker.Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IClusterStorageExceptionClassifier>().Object);
 
         sut.Add(raw);
 
@@ -83,7 +83,7 @@ public class MasterRecurringSchedulesServiceTests
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Loose);
         var repo = new Mock<IMasterRecurringSchedulesRepository>(MockBehavior.Strict);
 
-        var sut = new MasterRecurringSchedulesService(locker.Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IKnownExceptionIdentifier>().Object);
+        var sut = new MasterRecurringSchedulesService(locker.Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IClusterStorageExceptionClassifier>().Object);
 
         sut.BulkUpdateStaticDefinitionLastEnsured(new List<string>(), DateTime.UtcNow);
 
@@ -109,7 +109,7 @@ public class MasterRecurringSchedulesServiceTests
             .Callback<IList<RecurringScheduleRecord>>(schedules => sent = schedules)
             .ReturnsAsync(new List<Guid> { raw.Id });
 
-        var sut = new MasterRecurringSchedulesService(new Mock<IMasterDistributedLockerService>().Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IKnownExceptionIdentifier>().Object);
+        var sut = new MasterRecurringSchedulesService(new Mock<IMasterDistributedLockerService>().Object, clusterConfig, repo.Object, new Mock<IJobMasterLogger>().Object, new Mock<IClusterStorageExceptionClassifier>().Object);
 
         await sut.BulkInsertIfNotExistsAsync(new List<RecurringScheduleRecord> { raw, raw });
 

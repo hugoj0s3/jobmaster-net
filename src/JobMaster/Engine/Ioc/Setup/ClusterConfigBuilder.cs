@@ -234,7 +234,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         var clusterServiceRegistration = new ClusterIocRegistration(finalClusterId!, services);
         clusterServiceRegistration.ClusterServices.AddSingleton<IBucketSelectorAlgorithm, RandomBucketSelectorAlgorithm>();
         clusterServiceRegistration.ClusterServices.AddSingleton<IJobMasterInMemoryCache, JobMasterInMemoryCache>();
-        clusterServiceRegistration.AddJobMasterComponent<IKnownExceptionIdentifier, KnownExceptionIdentifier>();
+        clusterServiceRegistration.AddJobMasterComponent<IClusterStorageExceptionClassifier, ClusterStorageExceptionClassifier>();
         
         clusterServiceRegistration.AddJobMasterComponent<IMasterAgentWorkersService, MasterAgentWorkersService>();
         clusterServiceRegistration.AddJobMasterComponent<IMasterJobsService, MasterJobsService>();

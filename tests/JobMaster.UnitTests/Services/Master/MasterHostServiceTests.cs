@@ -61,12 +61,12 @@ public class MasterHostServiceTests
         heartbeat.Setup(x => x.GetLastHeartbeats(ResourceHeartbeatType.Host, It.IsAny<IList<string>>()))
             .Returns(new Dictionary<string, DateTime?>());
 
-        var knownEx = new Mock<IKnownExceptionIdentifier>(MockBehavior.Loose);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var statsProvider = new Mock<IHostStatsProvider>(MockBehavior.Loose);
         statsProvider.Setup(x => x.GetStatsAsync()).ReturnsAsync(new HostStatsInfo());
 
         var sut = new MasterHostService(
-            clusterConfig, repo.Object, heartbeat.Object, cache, sentinel, knownEx.Object, statsProvider.Object);
+            clusterConfig, repo.Object, heartbeat.Object, cache, sentinel, exceptionClassifier.Object, statsProvider.Object);
 
         var host = await sut.RegisterNewHostAsync();
 

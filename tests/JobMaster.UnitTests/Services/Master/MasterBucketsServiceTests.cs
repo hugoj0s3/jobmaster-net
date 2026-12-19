@@ -53,7 +53,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         var act = async () => await sut.CreateAsync(new AgentConnectionIdRecord(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
@@ -98,7 +98,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         var act =  async () => await sut.CreateAsync(new AgentConnectionIdRecord(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
@@ -155,7 +155,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         var created = await sut.CreateAsync(new AgentConnectionIdRecord(clusterId, "agent").IdValue, "w", JobRecordPriority.High);
@@ -206,7 +206,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         await sut.DestroyAsync("missing");
@@ -259,7 +259,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         await sut.DestroyAsync(bucket.Id);
@@ -316,7 +316,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         await sut.DestroyAsync(bucket.Id);
@@ -370,7 +370,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         await sut.DestroyAsync(bucket.Id);
@@ -427,7 +427,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         var got = sut.Get("b1", JobMasterConstants.BucketDefaultAllowDiscrepancy);
@@ -527,7 +527,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         var selected = sut.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");
@@ -631,7 +631,7 @@ public class MasterBucketsServiceTests
             workers.Object,
             dispatcher.Object,
             masterConfig.Object,
-            new Mock<IKnownExceptionIdentifier>().Object,
+            new Mock<IClusterStorageExceptionClassifier>().Object,
             logger.Object);
 
         var selected = await sut.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");

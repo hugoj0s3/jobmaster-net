@@ -21,6 +21,7 @@ public enum StorageErrorKind
 /// (e.g. <c>PostgresException</c>) and return <c>null</c> for anything else.
 /// <see cref="StorageDuplicateException"/> and <see cref="StorageVersionConflictException"/> are recognized
 /// without a classifier.
+/// <para>To classify an exception, use <see cref="IClusterStorageExceptionClassifier"/>, which asks these.</para>
 /// </summary>
 public interface IStorageExceptionClassifier
 {

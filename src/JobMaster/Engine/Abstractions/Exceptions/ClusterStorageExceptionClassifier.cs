@@ -4,7 +4,7 @@ using JobMaster.Sdk;
 
 namespace JobMaster.Engine.Abstractions.Exceptions;
 
-internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
+internal class ClusterStorageExceptionClassifier : IClusterStorageExceptionClassifier
 {
     private readonly IReadOnlyDictionary<string, IStorageExceptionClassifier> byRepoType;
 
@@ -12,21 +12,21 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
 
     IClusterConnectionConfig IJobMasterClusterAwareComponent.ClusterConnConfig => ClusterConnConfig;
 
-    public KnownExceptionIdentifier(
+    public ClusterStorageExceptionClassifier(
         JobMasterClusterConnectionConfig clusterConnConfig,
-        IEnumerable<IStorageExceptionClassifier> strategies)
+        IEnumerable<IStorageExceptionClassifier> classifiers)
     {
         this.ClusterConnConfig = clusterConnConfig;
         // The same repo type can be registered more than once (e.g. it's used for both the
         // cluster's master connection and one of its agent connections) — keep the first
         // registration per repo type instead of throwing, since every registration for a given
-        // repo type is the same stateless strategy implementation anyway.
-        this.byRepoType = strategies
+        // repo type is the same stateless classifier anyway.
+        this.byRepoType = classifiers
             .GroupBy(s => s.RepoType, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
     }
 
-    public StorageErrorKind? Identify(string repoType, Exception ex)
+    public StorageErrorKind? Classify(string repoType, Exception ex)
     {
         switch (ex)
         {
@@ -36,15 +36,15 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
                 return StorageErrorKind.VersionConflict;
         }
 
-        if (byRepoType.TryGetValue(repoType, out var strategy))
+        if (byRepoType.TryGetValue(repoType, out var classifier))
         {
-            return strategy.Classify(ex);
+            return classifier.Classify(ex);
         }
 
         return null;
     }
 
-    public StorageErrorKind? Identify(Exception ex)
+    public StorageErrorKind? Classify(Exception ex)
     {
         switch (ex)
         {
@@ -54,9 +54,9 @@ internal class KnownExceptionIdentifier : IKnownExceptionIdentifier
                 return StorageErrorKind.VersionConflict;
         }
         
-        foreach (var strategy in byRepoType.Values)
+        foreach (var classifier in byRepoType.Values)
         {
-            var result = strategy.Classify(ex);
+            var result = classifier.Classify(ex);
             if (result is not null) return result;
         }
 

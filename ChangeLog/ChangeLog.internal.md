@@ -80,7 +80,8 @@ Postgres, MySql, SqlServer, RavenDB and NatsJetStream now compile against the SD
     replace the engine's `JobMasterDuplicationException` / `JobMasterVersionConflictException`. Providers classify
     their own exceptions with `IStorageExceptionClassifier` → `StorageErrorKind` (Deadlock, VersionConflict,
     DuplicateKey, SchemaNotProvisioned). This replaces `IKnownExceptionIdentifierStrategy` /
-    `JobMasterKnownExceptionId`. `RetryDeadlockPolicy` takes a `Func<Exception, StorageErrorKind?>`.
+    `JobMasterKnownExceptionId`. `IKnownExceptionIdentifier.Identify` is now
+    `IClusterStorageExceptionClassifier.Classify`. `RetryDeadlockPolicy` takes a `Func<Exception, StorageErrorKind?>`.
   - Logging: providers inject `IJobMasterLogWriter`, which is write-only. The engine's `IJobMasterLogger` extends
     it with queries.
   - Batch sizes are provider constants (`SqlRepositoryConstants.MaxBatchSize`, `RavenDbRepositoryConstants.MaxBatchSize`),

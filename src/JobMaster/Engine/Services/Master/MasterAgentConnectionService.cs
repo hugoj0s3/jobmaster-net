@@ -38,7 +38,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         IMasterGenericRecordRepository masterGenericRecordRepository,
         IJobMasterInMemoryCache jobMasterInMemoryCache,
         IMasterChangesSentinelService masterChangesSentinelService,
-        IKnownExceptionIdentifier knownExceptionIdentifier,
+        IClusterStorageExceptionClassifier exceptionClassifier,
         IMasterHeartbeatService masterHeartbeatService,
         IMasterBucketsService masterBucketsService,
         IMasterDistributedLockerService masterDistributedLockerService) : base(clusterConnConfig)
@@ -54,7 +54,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         this.masterDistributedLockerService = masterDistributedLockerService;
 
         this.retryDeadlockPolicy =
-            new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
+            new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
         this.sentinelCachedReader =
             new SentinelCachedReader(jobMasterInMemoryCache, masterChangesSentinelService);

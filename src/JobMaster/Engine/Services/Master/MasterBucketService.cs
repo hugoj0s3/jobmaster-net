@@ -57,7 +57,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         IMasterAgentWorkersService masterAgentWorkersService,
         IAgentJobsDispatcherService masterAgentsDispatcherService,
         IMasterClusterConfigurationService masterClusterConfigurationService,
-        IKnownExceptionIdentifier knownExceptionIdentifier,
+        IClusterStorageExceptionClassifier exceptionClassifier,
         IJobMasterLogger logger) : base(clusterConnConfig)
     {
         this.bucketSelectorAlgorithm = bucketSelectorAlgorithm;
@@ -75,7 +75,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
         lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
 
-        this.retryDeadlockPolicy = new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
+        this.retryDeadlockPolicy = new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
         this.sentinelCachedReader = new SentinelCachedReader(jobMasterMemoryCache, masterChangesSentinelService);
     }
 

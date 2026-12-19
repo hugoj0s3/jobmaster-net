@@ -33,7 +33,7 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
         IJobMasterInMemoryCache cache,
         IMasterGenericRecordRepository repository,
         IMasterChangesSentinelService masterChangesSentinelService,
-        IKnownExceptionIdentifier knownExceptionIdentifier,
+        IClusterStorageExceptionClassifier exceptionClassifier,
         IJobMasterLogger logger) : base(clusterConnConfig)
     {
         this.cache = cache;
@@ -45,7 +45,7 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
         cacheKeys = new JobMasterInMemoryKeys(ClusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
-            new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
+            new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
         this.sentinelCachedReader =
             new SentinelCachedReader(cache, masterChangesSentinelService);

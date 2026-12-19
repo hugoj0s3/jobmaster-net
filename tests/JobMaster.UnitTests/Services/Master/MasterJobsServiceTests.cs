@@ -104,10 +104,10 @@ public class MasterJobsServiceTests
         repo.Setup(x => x.AcquireAndFetchAsync(It.IsAny<JobQueryCriteria>(), It.IsAny<Guid>(), It.IsAny<DateTime>()))
             .ThrowsAsync(deadlockException);
 
-        var exceptionIdentifier = new Mock<IKnownExceptionIdentifier>(MockBehavior.Strict);
-        exceptionIdentifier.Setup(x => x.Identify(deadlockException)).Returns(StorageErrorKind.Deadlock);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Strict);
+        exceptionClassifier.Setup(x => x.Classify(deadlockException)).Returns(StorageErrorKind.Deadlock);
 
-        var sut = CreateSut(clusterId, repo.Object, exceptionIdentifier.Object);
+        var sut = CreateSut(clusterId, repo.Object, exceptionClassifier.Object);
 
         var result = await sut.AcquireAndFetchAsync(new JobQueryCriteria(), DateTime.UtcNow);
 
@@ -124,10 +124,10 @@ public class MasterJobsServiceTests
         repo.Setup(x => x.AcquireAndFetchAsync(It.IsAny<JobQueryCriteria>(), It.IsAny<Guid>(), It.IsAny<DateTime>()))
             .ThrowsAsync(otherException);
 
-        var exceptionIdentifier = new Mock<IKnownExceptionIdentifier>(MockBehavior.Strict);
-        exceptionIdentifier.Setup(x => x.Identify(otherException)).Returns((StorageErrorKind?)null);
+        var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Strict);
+        exceptionClassifier.Setup(x => x.Classify(otherException)).Returns((StorageErrorKind?)null);
 
-        var sut = CreateSut(clusterId, repo.Object, exceptionIdentifier.Object);
+        var sut = CreateSut(clusterId, repo.Object, exceptionClassifier.Object);
 
         var act = () => sut.AcquireAndFetchAsync(new JobQueryCriteria(), DateTime.UtcNow);
 
@@ -157,8 +157,8 @@ public class MasterJobsServiceTests
     private static JobMasterClusterConnectionConfig CreateClusterConfig(string clusterId)
         => JobMasterClusterConnectionConfig.Create(clusterId, "repo", "conn", isDefault: true);
 
-    private static MasterJobsService CreateSut(string clusterId, IMasterJobsRepository repo, IKnownExceptionIdentifier? exceptionIdentifier = null)
-        => new(CreateClusterConfig(clusterId), repo, new Mock<IJobMasterLogger>().Object, exceptionIdentifier ?? new Mock<IKnownExceptionIdentifier>().Object);
+    private static MasterJobsService CreateSut(string clusterId, IMasterJobsRepository repo, IClusterStorageExceptionClassifier? exceptionClassifier = null)
+        => new(CreateClusterConfig(clusterId), repo, new Mock<IJobMasterLogger>().Object, exceptionClassifier ?? new Mock<IClusterStorageExceptionClassifier>().Object);
 
     private static JobRecord NewJob(string clusterId, JobStatus status) => new(clusterId)
     {

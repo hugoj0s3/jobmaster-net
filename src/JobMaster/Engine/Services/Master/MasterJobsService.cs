@@ -21,7 +21,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
 {
     private IMasterJobsRepository masterJobsRepository = null!;
     private IJobMasterLogger logger = null!;
-    private readonly IKnownExceptionIdentifier exceptionIdentifier;
+    private readonly IClusterStorageExceptionClassifier exceptionClassifier;
     private OperationThrottler operationThrottler;
     
     // Serializes AcquireAndFetchAsync/BulkUpdateAsync (when useAcquireThrottler is set) to 1-at-a-time --
@@ -35,11 +35,11 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         JobMasterClusterConnectionConfig clusterConnectionConfig,
         IMasterJobsRepository masterJobsRepository,
         IJobMasterLogger logger,
-        IKnownExceptionIdentifier exceptionIdentifier) : base(clusterConnectionConfig)
+        IClusterStorageExceptionClassifier exceptionClassifier) : base(clusterConnectionConfig)
     {
         this.masterJobsRepository = masterJobsRepository;
         this.logger = logger;
-        this.exceptionIdentifier = exceptionIdentifier;
+        this.exceptionClassifier = exceptionClassifier;
         this.operationThrottler = OperationThrottlerSettingsFactory.GetMasterThrottler(clusterConnectionConfig.ClusterId);
     }
 
@@ -156,7 +156,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         {
             return await acquireOperationThrottler.ExecAsync(() => masterJobsRepository.AcquireAndFetchAsync(queryCriteria, partitionLockId, expiresAtUtc));
         }
-        catch (Exception ex) when (exceptionIdentifier.Identify(ex) == StorageErrorKind.Deadlock)
+        catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.Deadlock)
         {
             // A deadlock here means the claim transaction was rolled back before it committed any
             // row locks, so no job was actually acquired under partitionLockId -- functionally

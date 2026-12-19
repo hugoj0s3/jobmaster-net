@@ -28,7 +28,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
     private JobMasterLockKeys jobMasterLockKeys = null!;
     private readonly OperationThrottler operationThrottler;
     private readonly IJobMasterLogger logger;
-    private readonly IKnownExceptionIdentifier exceptionIdentifier;
+    private readonly IClusterStorageExceptionClassifier exceptionClassifier;
     
     private readonly OperationThrottler acquireOperationThrottler = new(1, 5000);
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
@@ -38,17 +38,17 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         JobMasterClusterConnectionConfig clusterConnConfig,
         IMasterRecurringSchedulesRepository masterRecurringSchedulesRepository,
         IJobMasterLogger logger,
-        IKnownExceptionIdentifier exceptionIdentifier)
+        IClusterStorageExceptionClassifier exceptionClassifier)
         : base(clusterConnConfig)
     {
         this.masterDistributedLockerService = masterDistributedLockerService;
         this.masterRecurringSchedulesRepository = masterRecurringSchedulesRepository;
         this.logger = logger;
-        this.exceptionIdentifier = exceptionIdentifier;
+        this.exceptionClassifier = exceptionClassifier;
 
         jobMasterLockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
         operationThrottler = OperationThrottlerSettingsFactory.GetMasterThrottler(clusterConnConfig.ClusterId);
-        retryDeadlockPolicy = new RetryDeadlockPolicy(this.exceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
+        retryDeadlockPolicy = new RetryDeadlockPolicy(this.exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
     }
 
     public async Task AddAsync(RecurringScheduleRecord scheduleRaw)

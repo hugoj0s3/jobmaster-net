@@ -1,3 +1,4 @@
+using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Runners;
 
@@ -9,12 +10,21 @@ namespace JobMaster.Engine.Background.Loaders;
 /// </summary>
 internal sealed class DefaultRunnersLoader : IRunnersLoader
 {
-    public Task LoadAsync(IJobMasterBackgroundAgentWorker worker) => worker.ClusterMode switch
+    public async Task LoadAsync(IJobMasterBackgroundAgentWorker worker)
     {
-        ClusterConfigurationRecordMode.Migrating => LoadMigratingAsync(worker),
-        ClusterConfigurationRecordMode.Archived => LoadArchivedAsync(worker),
-        _ => LoadActiveAsync(worker),
-    };
+        switch (worker.ClusterMode)
+        {
+            case ClusterConfigurationRecordMode.Migrating:
+                await LoadMigratingAsync(worker);
+                break;
+            case ClusterConfigurationRecordMode.Archived:
+                await LoadArchivedAsync(worker);
+                break;
+            default:
+                await LoadActiveAsync(worker);
+                break;
+        }
+    }
 
     // Active is the only cluster mode where worker mode drives what loads.
     private static async Task LoadActiveAsync(IJobMasterBackgroundAgentWorker worker)
@@ -27,7 +37,7 @@ internal sealed class DefaultRunnersLoader : IRunnersLoader
 
         await StartAgentConnectionRunnersAsync(worker);
 
-        if (worker.Mode is AgentWorkerRecordMode.Full or AgentWorkerRecordMode.Execution)
+        if (worker.Mode.IsFullOr(AgentWorkerMode.Execution))
         {
             await StartExecutionRunnersAsync(worker);
         }

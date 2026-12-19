@@ -39,7 +39,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         IMasterHeartbeatService masterHeartbeatService,
         IJobMasterInMemoryCache jobMasterInMemoryCache,
         IMasterChangesSentinelService masterChangesSentinelService,
-        IKnownExceptionIdentifier knownExceptionIdentifier,
+        IClusterStorageExceptionClassifier exceptionClassifier,
         IHostStatsProvider hostStatsProvider) : base(clusterConnConfig)
     {
         this.masterGenericRecordRepository = masterGenericRecordRepository;
@@ -52,7 +52,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
-            new RetryDeadlockPolicy(knownExceptionIdentifier.Identify, TimeSpan.FromMilliseconds(250), 3);
+            new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
         this.sentinelCachedReader =
             new SentinelCachedReader(jobMasterInMemoryCache, masterChangesSentinelService);

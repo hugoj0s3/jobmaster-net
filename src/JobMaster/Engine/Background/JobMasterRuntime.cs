@@ -431,7 +431,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
                     clusterCnnCfg.ClusterId,
                     componentFactory.GetMasterRepository<IMasterJobsRepository>(),
                     componentFactory.GetMasterRepository<IMasterRecurringSchedulesRepository>(),
-                    componentFactory.GetComponent<IKnownExceptionIdentifier>());
+                    componentFactory.GetComponent<IClusterStorageExceptionClassifier>());
                 if (archivedError != null)
                 {
                     State.ValidationMessages.Add(archivedError);
@@ -445,14 +445,14 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         string clusterId,
         IMasterJobsRepository jobsRepo,
         IMasterRecurringSchedulesRepository recurringRepo,
-        IKnownExceptionIdentifier knownExceptionIdentifier)
+        IClusterStorageExceptionClassifier exceptionClassifier)
     {
         var nonFinalJobStatuses = Enum.GetValues(typeof(JobStatus))
             .Cast<JobStatus>()
             .Where(s => !s.IsFinalStatus())
             .ToList();
 
-        var hasNonFinalJobs = await AnyUnlessSchemaNotProvisionedAsync(knownExceptionIdentifier, async () =>
+        var hasNonFinalJobs = await AnyUnlessSchemaNotProvisionedAsync(exceptionClassifier, async () =>
             (await jobsRepo.QueryAsync(new JobQueryCriteria { Statuses = nonFinalJobStatuses.ToRecord(), CountLimit = 1 })).Any());
 
         if (hasNonFinalJobs)
@@ -467,7 +467,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
         foreach (var status in nonFinalRecurringStatuses)
         {
-            var hasNonFinalSchedules = await AnyUnlessSchemaNotProvisionedAsync(knownExceptionIdentifier, async () =>
+            var hasNonFinalSchedules = await AnyUnlessSchemaNotProvisionedAsync(exceptionClassifier, async () =>
                 (await recurringRepo.QueryAsync(new RecurringScheduleQueryCriteria { Status = status.ToRecord(), CountLimit = 1 })).Any());
 
             if (hasNonFinalSchedules)
@@ -482,14 +482,14 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
     // Like GetFreshClusterConfig: on a first start the table doesn't exist yet, which means nothing is stored.
     private static async Task<bool> AnyUnlessSchemaNotProvisionedAsync(
-        IKnownExceptionIdentifier knownExceptionIdentifier,
+        IClusterStorageExceptionClassifier exceptionClassifier,
         Func<Task<bool>> query)
     {
         try
         {
             return await query();
         }
-        catch (Exception ex) when (knownExceptionIdentifier.Identify(ex) == StorageErrorKind.SchemaNotProvisioned)
+        catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.SchemaNotProvisioned)
         {
             return false;
         }
@@ -829,12 +829,12 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         IJobMasterClusterAwareComponentFactory componentFactory,
         IMasterClusterConfigurationService masterConfigService)
     {
-        var knownExceptionIdentifier = componentFactory.GetComponent<IKnownExceptionIdentifier>();
+        var exceptionClassifier = componentFactory.GetComponent<IClusterStorageExceptionClassifier>();
         try
         {
             return masterConfigService.GetFresh();
         }
-        catch (Exception ex) when (knownExceptionIdentifier.Identify(ex) == StorageErrorKind.SchemaNotProvisioned)
+        catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.SchemaNotProvisioned)
         {
             return null;
         }
