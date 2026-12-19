@@ -23,7 +23,7 @@ namespace JobMaster.Engine.Background.Runners.Migration;
 /// so every <c>Active</c> schedule on a Migrating cluster is a migration candidate. If the target
 /// cluster isn't reachable, nothing is deleted here — schedules simply stay until the next tick.
 /// </summary>
-internal sealed class MigrateRecurringSchedulesRunner : EngineRunner, IMigrateRecurringSchedulesRunner
+internal sealed class MigrateRecurringSchedulesRunner : JobMasterRunner, IMigrateRecurringSchedulesRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
@@ -62,7 +62,7 @@ internal sealed class MigrateRecurringSchedulesRunner : EngineRunner, IMigrateRe
         {
             if (isArchived)
             {
-                logger.Critical(
+                Logger.Critical(
                     $"Archived cluster '{BackgroundAgentWorker.ClusterConnConfig.ClusterId}' holds {count} active recurring schedule(s) but has no cluster to move them to " +
                     "(it wasn't switched to Archived from Migrating). They will not run.",
                     JobMasterLogCategory.Cluster,
@@ -79,9 +79,9 @@ internal sealed class MigrateRecurringSchedulesRunner : EngineRunner, IMigrateRe
                 $"Target active cluster '{cfg.TargetActiveClusterId}' is not reachable from this process. " +
                 "Recurring schedules remain on this cluster until this is resolved — nothing is lost.";
             if (isArchived)
-                logger.Critical(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+                Logger.Critical(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
             else
-                logger.Error(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+                Logger.Error(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
             return OnTickResult.Skipped(this);
         }
 
@@ -107,7 +107,7 @@ internal sealed class MigrateRecurringSchedulesRunner : EngineRunner, IMigrateRe
         var notConfirmed = schedules.Count(s => !confirmedSet.Contains(s.Id));
         if (notConfirmed > 0)
         {
-            logger.Error(
+            Logger.Error(
                 $"{notConfirmed} recurring schedule(s) could not be confirmed on target cluster '{targetClusterId}'. " +
                 "They were kept here and will be retried.",
                 JobMasterLogCategory.Cluster,

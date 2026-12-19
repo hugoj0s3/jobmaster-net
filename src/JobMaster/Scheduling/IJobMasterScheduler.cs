@@ -105,8 +105,13 @@ public interface IJobMasterScheduler
         IWritableMetadata? metadata = null) where T : IJobMasterHandler;
 
     /// <summary>
-    /// Creates or updates a recurring schedule that fires <typeparamref name="T"/> according to <paramref name="expression"/>.
-    /// If a schedule for this handler already exists on the cluster it is updated in place.
+    /// Creates a recurring schedule that fires <typeparamref name="T"/> according to <paramref name="expression"/>.
+    /// <para>
+    /// Every call creates a new schedule, even for the same handler. Keep the receipt's
+    /// <see cref="RecurringScheduleReceipt.RecurringScheduleId"/> if you need to cancel it later. For a schedule that
+    /// must exist only once, declare it in code with a <see cref="RecurringScheduleAttribute"/> or an
+    /// <see cref="IStaticRecurringSchedulesProfile"/>.
+    /// </para>
     /// </summary>
     /// <param name="expression">Compiled recurrence expression controlling the firing cadence.</param>
     /// <param name="data">Optional payload passed to the handler on each firing.</param>
@@ -144,9 +149,14 @@ public interface IJobMasterScheduler
         DateTime? endBefore = null) where T : IJobMasterHandler;
 
     /// <summary>
-    /// Creates or updates a recurring schedule using a raw expression type ID and expression string.
+    /// Creates a recurring schedule using a raw expression type ID and expression string.
     /// Use this overload when the expression type is resolved dynamically at runtime.
-    /// If a schedule for this handler already exists on the cluster it is updated in place.
+    /// <para>
+    /// Every call creates a new schedule, even for the same handler. Keep the receipt's
+    /// <see cref="RecurringScheduleReceipt.RecurringScheduleId"/> if you need to cancel it later. For a schedule that
+    /// must exist only once, declare it in code with a <see cref="RecurringScheduleAttribute"/> or an
+    /// <see cref="IStaticRecurringSchedulesProfile"/>.
+    /// </para>
     /// </summary>
     /// <param name="expressionTypeId">The ID of the recurrence expression compiler to use.</param>
     /// <param name="expression">The raw recurrence expression string interpreted by the compiler.</param>

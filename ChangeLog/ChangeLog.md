@@ -67,6 +67,7 @@
 
 ### Added
 
+- **`[TimeSpanIntervalSchedule(hours, minutes, seconds)]`**, alongside the string form, like `new TimeSpan(hours, minutes, seconds)`: `[TimeSpanIntervalSchedule(0, 6, 0)]` is the same as `[TimeSpanIntervalSchedule("00:06:00")]`. An attribute can't take a `TimeSpan` itself, since attribute arguments must be constants.
 - **New package `JobMaster.Sdk`: the contracts a storage provider implements.** It holds the storage records (`JobRecord`, `RecurringScheduleRecord`, ...), the repository interfaces, the provider registration (`IMasterStorageProvider` / `IAgentStorageProvider`) and the background runner contracts. Until now a provider could only be written inside this repository; now anyone can write one against this package. All the first-party providers (Postgres, MySql, SqlServer, RavenDB, NATS JetStream) are built on it.
   - **Apps need no change.** `JobMaster` and the providers depend on it and install it for you, but its types stay out of your code: you can't reference them unless you add the package yourself.
   - **Only for provider authors, and still open to change.** Its version follows 0.x rules: a breaking change bumps the minor version (0.1 → 0.2), so pin it exactly. In this release it ships as `0.0.14-alpha`, together with JobMaster.

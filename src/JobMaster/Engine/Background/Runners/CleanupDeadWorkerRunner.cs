@@ -20,7 +20,7 @@ namespace JobMaster.Engine.Background.Runners;
 /// The current worker is always skipped.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CleanupDeadWorkerRunner : EngineRunner, ICleanupDeadWorkerRunner
+internal class CleanupDeadWorkerRunner : JobMasterRunner, ICleanupDeadWorkerRunner
 {
     private readonly IMasterAgentWorkersService masterAgentWorkersService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -86,7 +86,7 @@ internal class CleanupDeadWorkerRunner : EngineRunner, ICleanupDeadWorkerRunner
         catch (Exception ex)
         {
             // Return failed status with exception details
-            logger.Error($"Failed to clean up dead workers", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId, ex);
+            Logger.Error($"Failed to clean up dead workers", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId, ex);
             return OnTickResult.Failed(this, ex, "Dead worker cleanup failed");
         }
         

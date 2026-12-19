@@ -9,7 +9,7 @@ namespace JobMaster.RecurrenceExpressions.NaturalCron;
 public static class NaturalCronExprExtensions
 {
     /// <summary>
-    /// Creates or updates a recurring schedule that fires <typeparamref name="T"/> according to <paramref name="naturalCronExpr"/>.
+    /// Creates a new recurring schedule, on every call, that fires <typeparamref name="T"/> according to <paramref name="naturalCronExpr"/>.
     /// </summary>
     public static async Task<RecurringScheduleReceipt> RecurringAsync<T>(
         this IJobMasterScheduler scheduler,
@@ -65,7 +65,7 @@ public static class NaturalCronExprExtensions
     }
 
     /// <summary>
-    /// Creates or updates a recurring schedule that fires <typeparamref name="T"/> according to the raw NaturalCron
+    /// Creates a new recurring schedule, on every call, that fires <typeparamref name="T"/> according to the raw NaturalCron
     /// expression <paramref name="naturalCronExpression"/>. Throws if the expression can't be parsed.
     /// </summary>
     public static async Task<RecurringScheduleReceipt> NaturalCronRecurringAsync<T>(

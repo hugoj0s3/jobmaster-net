@@ -152,9 +152,14 @@ public interface IJobMasterSchedulerAdvanced
         string? clusterId = null);
 
     /// <summary>
-    /// Creates or updates a recurring schedule for the definition carried by <typeparamref name="TDefinition"/>,
-    /// firing according to <paramref name="expression"/>. If a schedule for this definition already exists on
-    /// the cluster it is updated in place.
+    /// Creates a recurring schedule for the definition carried by <typeparamref name="TDefinition"/>,
+    /// firing according to <paramref name="expression"/>.
+    /// <para>
+    /// Every call creates a new schedule, even for the same definition. Keep the receipt's
+    /// <see cref="RecurringScheduleReceipt.RecurringScheduleId"/> if you need to cancel it later. For a schedule that
+    /// must exist only once, declare it in code with a <see cref="RecurringScheduleAttribute"/> or an
+    /// <see cref="IStaticRecurringSchedulesProfile"/>.
+    /// </para>
     /// </summary>
     /// <typeparam name="TDefinition">
     /// A type implementing <see cref="IStaticJobDefinitionConfig"/> that identifies the job definition —
@@ -184,9 +189,14 @@ public interface IJobMasterSchedulerAdvanced
         DateTime? endBefore = null) where TDefinition : IStaticJobDefinitionConfig;
 
     /// <summary>
-    /// Creates or updates a recurring schedule for <paramref name="config"/>, firing according to
-    /// <paramref name="expression"/>. If a schedule for this definition already exists on the cluster it
-    /// is updated in place.
+    /// Creates a recurring schedule for <paramref name="config"/>, firing according to
+    /// <paramref name="expression"/>.
+    /// <para>
+    /// Every call creates a new schedule, even for the same definition. Keep the receipt's
+    /// <see cref="RecurringScheduleReceipt.RecurringScheduleId"/> if you need to cancel it later. For a schedule that
+    /// must exist only once, declare it in code with a <see cref="RecurringScheduleAttribute"/> or an
+    /// <see cref="IStaticRecurringSchedulesProfile"/>.
+    /// </para>
     /// </summary>
     /// <param name="config">The job definition's identity and scheduling configuration.</param>
     /// <param name="expression">Compiled recurrence expression controlling the firing cadence.</param>
@@ -225,10 +235,15 @@ public interface IJobMasterSchedulerAdvanced
         DateTime? endBefore = null);
 
     /// <summary>
-    /// Creates or updates a recurring schedule for the definition carried by <typeparamref name="TDefinition"/>,
+    /// Creates a recurring schedule for the definition carried by <typeparamref name="TDefinition"/>,
     /// using a raw expression type ID and expression string. Use this overload when the expression type is
-    /// resolved dynamically at runtime. If a schedule for this definition already exists on the cluster it is
-    /// updated in place.
+    /// resolved dynamically at runtime.
+    /// <para>
+    /// Every call creates a new schedule, even for the same definition. Keep the receipt's
+    /// <see cref="RecurringScheduleReceipt.RecurringScheduleId"/> if you need to cancel it later. For a schedule that
+    /// must exist only once, declare it in code with a <see cref="RecurringScheduleAttribute"/> or an
+    /// <see cref="IStaticRecurringSchedulesProfile"/>.
+    /// </para>
     /// </summary>
     /// <param name="expressionTypeId">The ID of the recurrence expression compiler to use.</param>
     /// <param name="expression">The raw recurrence expression string interpreted by the compiler.</param>
@@ -247,9 +262,14 @@ public interface IJobMasterSchedulerAdvanced
         DateTime? endBefore = null) where TDefinition : IStaticJobDefinitionConfig;
 
     /// <summary>
-    /// Creates or updates a recurring schedule for <paramref name="config"/>, using a raw expression type ID
+    /// Creates a recurring schedule for <paramref name="config"/>, using a raw expression type ID
     /// and expression string. Use this overload when the expression type is resolved dynamically at runtime.
-    /// If a schedule for this definition already exists on the cluster it is updated in place.
+    /// <para>
+    /// Every call creates a new schedule, even for the same definition. Keep the receipt's
+    /// <see cref="RecurringScheduleReceipt.RecurringScheduleId"/> if you need to cancel it later. For a schedule that
+    /// must exist only once, declare it in code with a <see cref="RecurringScheduleAttribute"/> or an
+    /// <see cref="IStaticRecurringSchedulesProfile"/>.
+    /// </para>
     /// </summary>
     /// <param name="expressionTypeId">The ID of the recurrence expression compiler to use.</param>
     /// <param name="expression">The raw recurrence expression string interpreted by the compiler.</param>

@@ -18,7 +18,7 @@ public static class NCrontabExprExtensions
         "Methods taking a raw expression string are prefixed with their provider name.";
 
     /// <summary>
-    /// Creates or updates a recurring schedule that fires <typeparamref name="T"/> according to the NCrontab cron
+    /// Creates a new recurring schedule, on every call, that fires <typeparamref name="T"/> according to the NCrontab cron
     /// expression <paramref name="ncrontabExpression"/>. Throws if the expression can't be parsed.
     /// </summary>
     public static async Task<RecurringScheduleReceipt> NCrontabRecurringAsync<T>(

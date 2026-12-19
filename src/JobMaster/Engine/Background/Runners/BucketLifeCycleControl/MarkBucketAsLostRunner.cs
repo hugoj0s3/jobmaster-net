@@ -16,7 +16,7 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// A distributed lock prevents concurrent evaluation across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class MarkBucketAsLostRunner : EngineRunner, IMarkBucketAsLostRunner
+internal class MarkBucketAsLostRunner : JobMasterRunner, IMarkBucketAsLostRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;

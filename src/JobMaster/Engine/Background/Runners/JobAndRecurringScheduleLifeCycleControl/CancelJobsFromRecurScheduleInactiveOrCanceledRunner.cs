@@ -28,7 +28,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// to cancel and multiple workers can run in parallel when the backlog is large.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : EngineRunner, ICancelJobsFromRecurScheduleInactiveOrCanceledRunner
+internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRunner, ICancelJobsFromRecurScheduleInactiveOrCanceledRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly JobMasterLockKeys lockKeys;
@@ -89,7 +89,7 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : EngineRunne
             {
                 if (cutOffTime <= DateTime.UtcNow)
                 {
-                    logger.Warn($"Runner timeout {durationToLock}", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
+                    Logger.Warn($"Runner timeout {durationToLock}", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
                     break;
                 }
 

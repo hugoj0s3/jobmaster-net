@@ -28,7 +28,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// multiple coordinator workers. Active-bucket jobs are always excluded from the update.
 /// Runs approximately every <see cref="SucceedInterval"/>, adjusted by the scan plan.
 /// </summary>
-internal class HeldOnMasterDeadlineTimeoutJobsRunner : EngineRunner, IHeldOnMasterDeadlineTimeoutJobsRunner
+internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner, IHeldOnMasterDeadlineTimeoutJobsRunner
 {
     private readonly IMasterJobsService masterJobsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -126,10 +126,10 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : EngineRunner, IHeldOnMast
 
             if (eligibleJobs.Count < jobs.Count)
             {
-                logger.Warn($"Skipping {jobs.Count - eligibleJobs.Count} final-status jobs.", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
+                Logger.Warn($"Skipping {jobs.Count - eligibleJobs.Count} final-status jobs.", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
             }
 
-            logger.Info($"HeldOnMasterDeadlineTimeoutJobsRunner: Marking {eligibleJobs.Count} jobs as HeldOnMaster. JobIds: {string.Join(", ", eligibleJobs.Select(x => x.Id.ToBase64()).Take(10))}", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
+            Logger.Info($"HeldOnMasterDeadlineTimeoutJobsRunner: Marking {eligibleJobs.Count} jobs as HeldOnMaster. JobIds: {string.Join(", ", eligibleJobs.Select(x => x.Id.ToBase64()).Take(10))}", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
 
             var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(BackgroundAgentWorker.ClusterConnConfig.ClusterId);
             var partitions = eligibleJobs.Select(j => j.Id).ToList().Partition(maxBatchSize);
@@ -137,7 +137,7 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : EngineRunner, IHeldOnMast
             {
                 if (ct.IsCancellationRequested || cutOffTime <= DateTime.UtcNow)
                 {
-                    logger.Warn($"Runner timeout or cancellation — stopping bulk update early.", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
+                    Logger.Warn($"Runner timeout or cancellation — stopping bulk update early.", JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
                     break;
                 }
 

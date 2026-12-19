@@ -25,7 +25,7 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// lock prevents concurrent reassignment across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class AssignedLostBucketsRunner : EngineRunner, IAssignedLostBucketsRunner
+internal class AssignedLostBucketsRunner : JobMasterRunner, IAssignedLostBucketsRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -91,7 +91,7 @@ internal class AssignedLostBucketsRunner : EngineRunner, IAssignedLostBucketsRun
                         // runner instead — send it straight to ReadyToDelete.
                         if (bucket.ReadyToDelete())
                         {
-                            logger.Info($"Lost fallback bucket {bucket.Id} has no assignable worker — marking ready to delete", JobMasterLogCategory.Bucket, bucket.Id);
+                            Logger.Info($"Lost fallback bucket {bucket.Id} has no assignable worker — marking ready to delete", JobMasterLogCategory.Bucket, bucket.Id);
                             await masterBucketsService.UpdateAsync(bucket);
                         }
 
@@ -118,7 +118,7 @@ internal class AssignedLostBucketsRunner : EngineRunner, IAssignedLostBucketsRun
 
                     if (bucket.ReadyToDrain(worker.Id))
                     {
-                        logger.Info($"Bucket {bucket.Id} is ready to drain", JobMasterLogCategory.Bucket, bucket.Id);
+                        Logger.Info($"Bucket {bucket.Id} is ready to drain", JobMasterLogCategory.Bucket, bucket.Id);
                         await masterBucketsService.UpdateAsync(bucket);
                     }
                 }
@@ -138,11 +138,11 @@ internal class AssignedLostBucketsRunner : EngineRunner, IAssignedLostBucketsRun
 
                 if (DateTime.UtcNow - lostSince < JobMasterConstants.LostBucketNoWorkerGracePeriod)
                 {
-                    logger.Warn(message, JobMasterLogCategory.Bucket);
+                    Logger.Warn(message, JobMasterLogCategory.Bucket);
                 }
                 else
                 {
-                    logger.Critical(message, JobMasterLogCategory.Bucket);
+                    Logger.Critical(message, JobMasterLogCategory.Bucket);
                 }
             }
         }

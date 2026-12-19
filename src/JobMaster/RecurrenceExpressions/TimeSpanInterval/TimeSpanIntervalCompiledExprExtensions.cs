@@ -6,7 +6,7 @@ namespace JobMaster.RecurrenceExpressions.TimeSpanInterval;
 public static class TimeSpanIntervalCompiledExprExtensions
 {
     /// <summary>
-    /// Creates or updates a recurring schedule that fires <typeparamref name="T"/> every <paramref name="timeSpan"/> interval.
+    /// Creates a new recurring schedule, on every call, that fires <typeparamref name="T"/> every <paramref name="timeSpan"/> interval.
     /// </summary>
     public static async Task<RecurringScheduleReceipt> RecurringAsync<T>(
         this IJobMasterScheduler scheduler,

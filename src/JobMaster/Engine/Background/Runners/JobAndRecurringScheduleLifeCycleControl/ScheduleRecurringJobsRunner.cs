@@ -23,7 +23,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// multiple coordinator workers. Delegates to <c>IRecurringSchedulePlanner</c> per schedule.
 /// Runs approximately every <see cref="SucceedInterval"/>, adjusted by the scan plan.
 /// </summary>
-internal class ScheduleRecurringJobsRunner : EngineRunner, IScheduleRecurringJobsRunner
+internal class ScheduleRecurringJobsRunner : JobMasterRunner, IScheduleRecurringJobsRunner
 {
     private IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private IMasterClusterConfigurationService masterClusterConfigurationService;

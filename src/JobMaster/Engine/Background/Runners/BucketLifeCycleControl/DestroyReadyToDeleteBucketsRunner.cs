@@ -21,7 +21,7 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// prevents concurrent destruction across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class DestroyReadyToDeleteBucketsRunner : EngineRunner, IDestroyReadyToDeleteBucketsRunner
+internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner, IDestroyReadyToDeleteBucketsRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -75,7 +75,7 @@ internal class DestroyReadyToDeleteBucketsRunner : EngineRunner, IDestroyReadyTo
 
                     if (freshBucket.DeletesAt is null)
                     {
-                        logger.Error($"Bucket {freshBucket.Id} has been marked as ready to delete but has no delete time", JobMasterLogCategory.Bucket, freshBucket.Id);
+                        Logger.Error($"Bucket {freshBucket.Id} has been marked as ready to delete but has no delete time", JobMasterLogCategory.Bucket, freshBucket.Id);
                         freshBucket.MarkAsLost();
                         await masterBucketsService.UpdateAsync(freshBucket);
                         continue;
@@ -83,7 +83,7 @@ internal class DestroyReadyToDeleteBucketsRunner : EngineRunner, IDestroyReadyTo
                     
                     if (!await BucketDestroyPolicy.CanBeSafelyDestroyedAsync(agentJobsDispatcherService, freshBucket))
                     {
-                        logger.Warn($"Bucket {freshBucket.Id} has been marked as ready to delete but has jobs", JobMasterLogCategory.Bucket, freshBucket.Id);
+                        Logger.Warn($"Bucket {freshBucket.Id} has been marked as ready to delete but has jobs", JobMasterLogCategory.Bucket, freshBucket.Id);
                         freshBucket.MarkAsLost();
                         await masterBucketsService.UpdateAsync(freshBucket);
                         continue;
@@ -94,7 +94,7 @@ internal class DestroyReadyToDeleteBucketsRunner : EngineRunner, IDestroyReadyTo
                         continue;
                     }
 
-                    logger.Info($"Destroying bucket {freshBucket.Id}", JobMasterLogCategory.Bucket, freshBucket.Id);
+                    Logger.Info($"Destroying bucket {freshBucket.Id}", JobMasterLogCategory.Bucket, freshBucket.Id);
                     await masterBucketsService.DestroyAsync(freshBucket.Id);
                 }
                 finally

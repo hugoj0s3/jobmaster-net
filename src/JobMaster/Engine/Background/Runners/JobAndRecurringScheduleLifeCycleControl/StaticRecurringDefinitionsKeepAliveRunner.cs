@@ -16,7 +16,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// execution across coordinator workers.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class StaticRecurringDefinitionsKeepAliveRunner : EngineRunner, IStaticRecurringDefinitionsKeepAliveRunner
+internal class StaticRecurringDefinitionsKeepAliveRunner : JobMasterRunner, IStaticRecurringDefinitionsKeepAliveRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;

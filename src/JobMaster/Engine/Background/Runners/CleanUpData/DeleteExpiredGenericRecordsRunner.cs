@@ -17,7 +17,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// was deleted, allowing the runner to drain large backlogs quickly before returning to
 /// its normal <see cref="SucceedInterval"/>.
 /// </summary>
-internal sealed class DeleteExpiredGenericRecordsRunner : EngineRunner, IDeleteExpiredGenericRecordsRunner
+internal sealed class DeleteExpiredGenericRecordsRunner : JobMasterRunner, IDeleteExpiredGenericRecordsRunner
 {
     private readonly IMasterGenericRecordRepository masterGenericRecordRepository;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;

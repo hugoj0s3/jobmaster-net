@@ -37,7 +37,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// <c>NoBucketFallbackThreshold</c>, a temporary fallback bucket is created locally
 /// to prevent job starvation.
 /// </summary>
-internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRunner
+internal class AssignJobsToBucketsRunner : JobMasterRunner, IAssignJobsToBucketsRunner
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterJobsService masterJobsService;
@@ -163,7 +163,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
             await DispatchJobsToBucketsAsync(updatedJobs, bucketAssignments, ct);
             dispatchSw.Stop();
 
-            logger.Debug(
+            Logger.Debug(
                 $"AssignJobsToBucketsRunner: {updatedJobs.Count} jobs assigned. " +
                 $"acquireMs={acquireSw.ElapsedMilliseconds} assignMs={assignSw.ElapsedMilliseconds} " +
                 $"bulkUpdateMs={bulkUpdateSw.ElapsedMilliseconds} dispatchMs={dispatchSw.ElapsedMilliseconds} " +
@@ -243,7 +243,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
 
         if (jobs.Count > 0)
         {
-            logger.Debug(
+            Logger.Debug(
                 $"AssignJobsToBucketsRunner: {jobs.Count} jobs found. JobIds: {string.Join(", ", jobs.Select(x => x.Id.ToBase64()))}",
                 JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
         }
@@ -274,7 +274,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
                 if (!assignmentTimedOut)
                 {
                     assignmentTimedOut = true;
-                    logger.Warn(
+                    Logger.Warn(
                         $"AssignJobsToBucketsRunner: bucket assignment exceeded the {durationToLock} claim lock duration. " +
                         "Stopping early -- remaining jobs are left untouched (still claimed OnMaster) and will be re-acquired safely once the lock lapses.",
                         JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
@@ -323,7 +323,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
         {
             if (DateTime.UtcNow >= cutOffTime)
             {
-                logger.Warn(
+                Logger.Warn(
                     $"AssignJobsToBucketsRunner: bulk-update phase exceeded the {durationToLock} claim lock duration. " +
                     "Stopping early -- remaining jobs are left untouched (still claimed OnMaster) and will be re-acquired safely once the lock lapses.",
                     JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId);
@@ -408,7 +408,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
                             catch (Exception ex)
                             {
                                 // Only log error here. the operation is responsible for holding the partition on back master
-                                logger.Error(
+                                Logger.Error(
                                     $"Failed to dispatch partition of {partition.Count} jobs to bucket {bucket.Id}. Continuing with remaining partitions.",
                                     JobMasterLogCategory.AgentWorker, BackgroundAgentWorker.AgentWorkerId, exception: ex);
                             }
@@ -441,7 +441,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
     {
         if (job.Status != JobRecordStatus.OnMaster)
         {
-            logger.Error($"Job {job.Id.ToBase64()} is not held on master. This is not allowed.", JobMasterLogCategory.Job,
+            Logger.Error($"Job {job.Id.ToBase64()} is not held on master. This is not allowed.", JobMasterLogCategory.Job,
                 job.Id);
             jobIdsNeedingLockRelease.Add(job.Id);
             return (HandleJobBucketAssignmentResult.Failed, null);
@@ -491,7 +491,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
 
         if (elapsed >= JobMasterConstants.NoBucketFallbackThreshold)
         {
-            logger.Warn(
+            Logger.Warn(
                 $"No available bucket found for job {job.Id.ToBase64()} (Lane={job.WorkerLane}, Priority={job.Priority}). Using fallback bucket.",
                 JobMasterLogCategory.Job, job.Id);
 
@@ -504,7 +504,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
         {
             job.DelayNextExecutionPlan(JobMasterConstants.NoBucketFallbackThreshold.Add(TimeSpan.FromMinutes(1)));
             await masterJobsService.UpdateAsync(job);
-            logger.Warn(
+            Logger.Warn(
                 $"No available bucket found for job {job.Id.ToBase64()} (Lane={job.WorkerLane}, Priority={job.Priority}). Retrying in {JobMasterConstants.NoBucketFallbackThreshold.TotalMinutes:F1} minutes.",
                 JobMasterLogCategory.Job, job.Id);
         }
@@ -528,7 +528,7 @@ internal class AssignJobsToBucketsRunner : EngineRunner, IAssignJobsToBucketsRun
                 return fallbackBucket;
             }
 
-            this.logger.Critical(
+            this.Logger.Critical(
                 $"Fallback bucket activated: no standard bucket could be assigned for over {JobMasterConstants.NoBucketFallbackThreshold.TotalMinutes} minutes. " +
                 "This usually means no bucket matches the required lane/priority, or all agents are offline. " +
                 "A temporary bucket backed by the master database will be used to prevent job starvation. Review your worker lanes, priority configuration, and agent health.",

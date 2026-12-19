@@ -11,14 +11,14 @@ namespace JobMaster.Engine.Background.Runners;
 /// Removes host records that have not sent a heartbeat within the dead-host threshold.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CleanupDeadHostsRunner : EngineRunner, ICleanupDeadHostsRunner
+internal class CleanupDeadHostsRunner : JobMasterRunner, ICleanupDeadHostsRunner
 {
     private static readonly TimeSpan DeleteHostThreshold = TimeSpan.FromMinutes(5);
     
     private readonly IMasterHostService masterHostService;
 
     public CleanupDeadHostsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, useSemaphore: false)
+        : base(backgroundAgentWorker)
     {
         masterHostService = backgroundAgentWorker.GetClusterAwareService<IMasterHostService>();
     }
@@ -35,7 +35,7 @@ internal class CleanupDeadHostsRunner : EngineRunner, ICleanupDeadHostsRunner
                 var deadHostIds = deadHosts.Select(h => h.Id).ToList();
                 await masterHostService.DeleteHostsAsync(deadHostIds);
                 
-                logger.Info($"Deleted {deadHosts.Count} dead hosts: {string.Join(", ", deadHostIds)}");
+                Logger.Info($"Deleted {deadHosts.Count} dead hosts: {string.Join(", ", deadHostIds)}");
             }
             
             return OnTickResult.Success(this);
@@ -47,4 +47,6 @@ internal class CleanupDeadHostsRunner : EngineRunner, ICleanupDeadHostsRunner
     }
     
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(5);
+
+    public override bool UsesSemaphore => false;
 }

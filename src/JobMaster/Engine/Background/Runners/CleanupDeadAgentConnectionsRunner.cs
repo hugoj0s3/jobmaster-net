@@ -22,14 +22,14 @@ namespace JobMaster.Engine.Background.Runners;
 /// more consequential than an unprotected one going down.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class CleanupDeadAgentConnectionsRunner : EngineRunner, ICleanupDeadAgentConnectionsRunner
+internal class CleanupDeadAgentConnectionsRunner : JobMasterRunner, ICleanupDeadAgentConnectionsRunner
 {
     private static readonly TimeSpan DeleteAgentConnectionThreshold = TimeSpan.FromMinutes(30);
 
     private readonly IMasterAgentConnectionService masterAgentConnectionService;
 
     public CleanupDeadAgentConnectionsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, useSemaphore: false)
+        : base(backgroundAgentWorker)
     {
         masterAgentConnectionService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentConnectionService>();
     }
@@ -60,7 +60,7 @@ internal class CleanupDeadAgentConnectionsRunner : EngineRunner, ICleanupDeadAge
                     var hasBuckets = await masterAgentConnectionService.HasBucketsAsync(connection.Id);
                     if (hasBuckets)
                     {
-                        logger.Critical($"Protected agent connection is dead and has buckets - jobs will be lost if connection is not restored: {connection.Id}");
+                        Logger.Critical($"Protected agent connection is dead and has buckets - jobs will be lost if connection is not restored: {connection.Id}");
                     }
                 }
             }
@@ -85,12 +85,12 @@ internal class CleanupDeadAgentConnectionsRunner : EngineRunner, ICleanupDeadAge
                 
                 if (successfulDeletes.Any())
                 {
-                    logger.Info($"Successfully deleted {successfulDeletes.Count} dead agent connections: {string.Join(", ", successfulDeletes)}");
+                    Logger.Info($"Successfully deleted {successfulDeletes.Count} dead agent connections: {string.Join(", ", successfulDeletes)}");
                 }
                 
                 if (failedDeletes.Any())
                 {
-                    logger.Warn($"Failed to delete {failedDeletes.Count} dead agent connections (has buckets): {string.Join(", ", failedDeletes)}");
+                    Logger.Warn($"Failed to delete {failedDeletes.Count} dead agent connections (has buckets): {string.Join(", ", failedDeletes)}");
                 }
             }
             
@@ -103,4 +103,6 @@ internal class CleanupDeadAgentConnectionsRunner : EngineRunner, ICleanupDeadAge
     }
     
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromMinutes(5);
+
+    public override bool UsesSemaphore => false;
 }

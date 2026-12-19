@@ -105,10 +105,10 @@ Postgres, MySql, SqlServer, RavenDB and NatsJetStream now compile against the SD
   - The SDK has the runner contract. `IJobMasterRunner` has the hooks `OnStartAsync`, `OnTickAsync`,
     `OnTickFailureAsync` and `OnStopAsync`, plus intervals, `IsKeepAlive` and `UsesSemaphore`.
     `OnTickResult` / `TickResultStatus` (was `TicketResultStatus`) and the base classes `JobMasterRunner` /
-    `BucketRunner` complete it. `BucketRunner` takes the worker and exposes `BackgroundAgentWorker` and `Logger`.
+    `BucketRunner` complete it. `JobMasterRunner` takes the worker and exposes `BackgroundAgentWorker` and `Logger`.
   - The loop also moved to the SDK: `RunnerLifeCycle` and `RunnerLifeCycleCollection` (was `RunnerRegistry`).
-  - Deleted from the engine: `IBucketAwareRunner`, `BucketAwareRunner`, `EngineBucketRunner` and
-    `IEngineAgentWorker`. Cluster runners still derive from the engine's `EngineRunner`.
+  - Deleted from the engine: `IBucketAwareRunner`, `BucketAwareRunner`, `EngineBucketRunner`, `EngineRunner` and
+    `IEngineAgentWorker`. Cluster runners derive from the SDK's `JobMasterRunner`.
   - Roles: there is one interface per runner, for 23 cluster roles and 7 bucket roles. Bucket roles are marked
     `ITransportBucketRunner` or `IExecutionBucketRunner`, so a hybrid connection resolves each one by its own
     side's repo type. `IMarkBucketReadyToDeleteRunner` is one per cluster.

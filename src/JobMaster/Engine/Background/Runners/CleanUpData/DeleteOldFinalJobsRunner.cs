@@ -25,7 +25,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// when a full batch was deleted, allowing the runner to drain large backlogs quickly before
 /// returning to its normal <see cref="SucceedInterval"/>.
 /// </summary>
-internal sealed class DeleteOldFinalJobsRunner : EngineRunner, IDeleteOldFinalJobsRunner
+internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner, IDeleteOldFinalJobsRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterJobsRepository jobsRepo;
@@ -75,7 +75,7 @@ internal sealed class DeleteOldFinalJobsRunner : EngineRunner, IDeleteOldFinalJo
 
             if (hasArchiveTarget && archiveFactory == null)
             {
-                logger.Critical(
+                Logger.Critical(
                     $"Archive cluster '{cfg.TargetArchivedClusterId}' is not reachable from this process. " +
                     "Finalized jobs are being purged WITHOUT archiving until this is resolved — jobs are being lost.",
                     JobMasterLogCategory.Cluster,
@@ -139,7 +139,7 @@ internal sealed class DeleteOldFinalJobsRunner : EngineRunner, IDeleteOldFinalJo
         var notConfirmed = candidateIds.Count(id => !confirmedSet.Contains(id));
         if (notConfirmed > 0)
         {
-            logger.Error(
+            Logger.Error(
                 $"{notConfirmed} finalized job(s) could not be confirmed on archive cluster '{archiveClusterId}'. " +
                 "They were kept here and will be retried.",
                 JobMasterLogCategory.Cluster,

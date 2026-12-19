@@ -12,13 +12,13 @@ namespace JobMaster.Engine.Background.Runners;
 /// every tick, keeping the host registration alive and its runtime statistics up to date.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class KeepAliveHostRunner : EngineRunner, IKeepAliveHostRunner
+internal class KeepAliveHostRunner : JobMasterRunner, IKeepAliveHostRunner
 {
     private readonly IMasterHeartbeatService masterHeartbeatService;
     private readonly IMasterHostService masterHostService;
 
     public KeepAliveHostRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, useSemaphore: false)
+        : base(backgroundAgentWorker)
     {
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();
         masterHostService = backgroundAgentWorker.GetClusterAwareService<IMasterHostService>();
@@ -42,4 +42,6 @@ internal class KeepAliveHostRunner : EngineRunner, IKeepAliveHostRunner
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(5);
 
     public override bool IsKeepAlive => true;
+
+    public override bool UsesSemaphore => false;
 }

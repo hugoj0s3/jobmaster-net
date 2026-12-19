@@ -24,7 +24,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// the IDs are re-enqueued for the next tick.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class RecentlyInsertedScheduleRecurringJobsRunner : EngineRunner, IRecentlyInsertedScheduleRecurringJobsRunner
+internal class RecentlyInsertedScheduleRecurringJobsRunner : JobMasterRunner, IRecentlyInsertedScheduleRecurringJobsRunner
 {
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService;
     private readonly IRecurringSchedulePlanner recurringSchedulePlanner;
@@ -93,7 +93,7 @@ internal class RecentlyInsertedScheduleRecurringJobsRunner : EngineRunner, IRece
             await recurringSchedulePlanner.ScheduleNextJobsAsync(schedule);
         }
 
-        logger.Debug($"Recently inserted recurring schedules planned: {recurringSchedules.Count}/{ids.Count}", JobMasterLogCategory.RecurringSchedule);
+        Logger.Debug($"Recently inserted recurring schedules planned: {recurringSchedules.Count}/{ids.Count}", JobMasterLogCategory.RecurringSchedule);
 
         return OnTickResult.Success(this);
     }

@@ -3,10 +3,24 @@ using JobMaster.Sdk.Models;
 
 namespace JobMaster.Sdk.Runners;
 
-/// <summary>Base class for runners: no-op hooks and the interval defaults. Implement <see cref="OnTickAsync"/>.</summary>
+/// <summary>
+/// Base class for runners: the worker, its log writer, no-op hooks and the interval defaults.
+/// Implement <see cref="OnTickAsync"/>.
+/// </summary>
 public abstract class JobMasterRunner : IJobMasterRunner
 {
     private TimeSpan? succeedIntervalOverride;
+
+    protected JobMasterRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
+    {
+        BackgroundAgentWorker = backgroundAgentWorker ?? throw new ArgumentNullException(nameof(backgroundAgentWorker));
+    }
+
+    /// <summary>The worker the runner runs on.</summary>
+    protected IJobMasterBackgroundAgentWorker BackgroundAgentWorker { get; }
+
+    /// <summary>The cluster's log writer (the worker's).</summary>
+    protected IJobMasterLogWriter Logger => BackgroundAgentWorker.Logger;
 
     public StopControl StopControl { get; private set; } = StopControl.None;
 
@@ -45,16 +59,9 @@ public abstract class JobMasterRunner : IJobMasterRunner
 /// <summary>Base class for bucket runners: keeps the bucket given by <see cref="DefineBucket"/>.</summary>
 public abstract class BucketRunner : JobMasterRunner, IBucketRunner
 {
-    protected BucketRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
+    protected BucketRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : base(backgroundAgentWorker)
     {
-        BackgroundAgentWorker = backgroundAgentWorker ?? throw new ArgumentNullException(nameof(backgroundAgentWorker));
     }
-
-    /// <summary>The worker the runner runs on.</summary>
-    protected IJobMasterBackgroundAgentWorker BackgroundAgentWorker { get; }
-
-    /// <summary>The cluster's log writer (the worker's).</summary>
-    protected IJobMasterLogWriter Logger => BackgroundAgentWorker.Logger;
 
     public string? BucketId { get; private set; }
 

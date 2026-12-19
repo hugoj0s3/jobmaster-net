@@ -26,7 +26,7 @@ namespace JobMaster.Engine.Background.Runners.Migration;
 /// deleted here — jobs simply stay held until the next tick, since (unlike purging) there's no TTL
 /// forcing a decision.
 /// </summary>
-internal sealed class MigrateJobsRunner : EngineRunner, IMigrateJobsRunner
+internal sealed class MigrateJobsRunner : JobMasterRunner, IMigrateJobsRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterJobsService masterJobsService;
@@ -68,7 +68,7 @@ internal sealed class MigrateJobsRunner : EngineRunner, IMigrateJobsRunner
         {
             if (isArchived)
             {
-                logger.Critical(
+                Logger.Critical(
                     $"Archived cluster '{BackgroundAgentWorker.ClusterConnConfig.ClusterId}' holds {probe.Count} job(s) but has no cluster to move them to " +
                     "(it wasn't switched to Archived from Migrating). They will not run.",
                     JobMasterLogCategory.Cluster,
@@ -85,9 +85,9 @@ internal sealed class MigrateJobsRunner : EngineRunner, IMigrateJobsRunner
                 $"Target active cluster '{cfg.TargetActiveClusterId}' is not reachable from this process. " +
                 "Held jobs remain on master until this is resolved — nothing is lost.";
             if (isArchived)
-                logger.Critical(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+                Logger.Critical(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
             else
-                logger.Error(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+                Logger.Error(message, JobMasterLogCategory.Cluster, BackgroundAgentWorker.ClusterConnConfig.ClusterId);
             return OnTickResult.Skipped(this);
         }
 
@@ -120,7 +120,7 @@ internal sealed class MigrateJobsRunner : EngineRunner, IMigrateJobsRunner
         var notConfirmed = jobIds.Count(id => !confirmedSet.Contains(id));
         if (notConfirmed > 0)
         {
-            logger.Error(
+            Logger.Error(
                 $"{notConfirmed} job(s) could not be confirmed on target cluster '{targetClusterId}'. " +
                 "They were kept here and will be retried.",
                 JobMasterLogCategory.Cluster,

@@ -17,7 +17,7 @@ internal class KeepAliveAgentConnectionRunner : AgentConnectionAwareRunner, IKee
     private readonly IMasterHeartbeatService masterHeartbeatService;
 
     public KeepAliveAgentConnectionRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
-        : base(backgroundAgentWorker, useSemaphore: false)
+        : base(backgroundAgentWorker)
     {
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();
     }
@@ -40,4 +40,6 @@ internal class KeepAliveAgentConnectionRunner : AgentConnectionAwareRunner, IKee
     protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(5);
 
     public override bool IsKeepAlive => true;
+
+    public override bool UsesSemaphore => false;
 }

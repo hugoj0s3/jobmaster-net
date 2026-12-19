@@ -14,7 +14,7 @@ namespace JobMaster.Engine.Background.Runners;
 /// or a graceful-stop lock and calls <c>RequestGracefulStop</c>. Once a graceful stop's period has elapsed, forces an
 /// immediate stop. Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class WorkerStopCoordinatorRunner : EngineRunner, IWorkerStopCoordinatorRunner
+internal class WorkerStopCoordinatorRunner : JobMasterRunner, IWorkerStopCoordinatorRunner
 {
     private readonly JobMasterLockKeys lockKeys;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;

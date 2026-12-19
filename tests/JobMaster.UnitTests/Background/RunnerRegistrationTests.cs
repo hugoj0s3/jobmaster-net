@@ -488,7 +488,7 @@ public class RunnerRegistrationTests
 
     internal class FakeClusterRunner : JobMasterRunner, IKeepAliveWorkerRunner
     {
-        public FakeClusterRunner(IJobMasterBackgroundAgentWorker worker) { }
+        public FakeClusterRunner(IJobMasterBackgroundAgentWorker worker) : base(worker) { }
 
         protected override TimeSpan DefaultSucceedInterval => TimeSpan.FromSeconds(1);
         public override Task<OnTickResult> OnTickAsync(CancellationToken ct) => Task.FromResult(OnTickResult.Success(this));

@@ -26,7 +26,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// when a full batch was deleted, allowing the runner to drain large backlogs quickly before
 /// returning to its normal <see cref="SucceedInterval"/>
 /// </summary>
-internal sealed class DeleteOldInactiveRecurringSchedulesRunner : EngineRunner, IDeleteOldInactiveRecurringSchedulesRunner
+internal sealed class DeleteOldInactiveRecurringSchedulesRunner : JobMasterRunner, IDeleteOldInactiveRecurringSchedulesRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterRecurringSchedulesRepository schedulesRepo;
@@ -75,7 +75,7 @@ internal sealed class DeleteOldInactiveRecurringSchedulesRunner : EngineRunner, 
 
             if (hasArchiveTarget && archiveFactory == null)
             {
-                logger.Critical(
+                Logger.Critical(
                     $"Archive cluster '{cfg.TargetArchivedClusterId}' is not reachable from this process. " +
                     "Terminated recurring schedules are being purged WITHOUT archiving until this is resolved — data is being lost.",
                     JobMasterLogCategory.Cluster,
@@ -114,7 +114,7 @@ internal sealed class DeleteOldInactiveRecurringSchedulesRunner : EngineRunner, 
         var notConfirmed = candidates.Count(s => !confirmedSet.Contains(s.Id));
         if (notConfirmed > 0)
         {
-            logger.Error(
+            Logger.Error(
                 $"{notConfirmed} terminated recurring schedule(s) could not be confirmed on archive cluster '{archiveClusterId}'. " +
                 "They were kept here and will be retried.",
                 JobMasterLogCategory.Cluster,

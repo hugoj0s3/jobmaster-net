@@ -9,14 +9,12 @@ namespace JobMaster.Engine.Abstractions.Background;
 /// single bucket (unlike <see cref="BucketRunner"/>, which resolves its connection from the bucket
 /// it's assigned to). Only for workers that have an agent connection: every mode but Coordinator.
 /// </summary>
-internal abstract class AgentConnectionAwareRunner : EngineRunner
+internal abstract class AgentConnectionAwareRunner : JobMasterRunner
 {
     public AgentConnectionIdRecord AgentConnectionId { get; }
 
-    protected AgentConnectionAwareRunner(
-        IJobMasterBackgroundAgentWorker backgroundAgentWorker,
-        bool useSemaphore = true)
-        : base(backgroundAgentWorker, useSemaphore)
+    protected AgentConnectionAwareRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
+        : base(backgroundAgentWorker)
     {
         var agentConnectionId = backgroundAgentWorker.AgentConnectionId
             ?? throw new InvalidOperationException($"{GetType().Name} needs an agent connection, but worker {backgroundAgentWorker.AgentWorkerId} has none.");

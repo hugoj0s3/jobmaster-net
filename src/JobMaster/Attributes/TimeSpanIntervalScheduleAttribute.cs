@@ -8,7 +8,18 @@ namespace JobMaster;
 /// </summary>
 public sealed class TimeSpanIntervalScheduleAttribute : RecurringScheduleAttribute
 {
+    /// <param name="expression">The interval as a <see cref="TimeSpan"/> string, e.g. <c>"00:06:00"</c>.</param>
     public TimeSpanIntervalScheduleAttribute(string expression) : base(expression)
+    {
+    }
+
+    /// <summary>
+    /// Declares the interval in parts, like <c>new TimeSpan(hours, minutes, seconds)</c>:
+    /// <c>[TimeSpanIntervalSchedule(0, 6, 0)]</c> runs every 6 minutes. An attribute can't take a
+    /// <see cref="TimeSpan"/> directly, since attribute arguments must be constants.
+    /// </summary>
+    public TimeSpanIntervalScheduleAttribute(int hours, int minutes, int seconds)
+        : base(new TimeSpan(hours, minutes, seconds).ToString())
     {
     }
 

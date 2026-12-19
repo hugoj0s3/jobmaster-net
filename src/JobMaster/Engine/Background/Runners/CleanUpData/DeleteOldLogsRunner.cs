@@ -18,7 +18,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// when a full batch was deleted, allowing the runner to drain large backlogs quickly before
 /// returning to its normal <see cref="SucceedInterval"/>
 /// </summary>
-internal sealed class DeleteOldLogsRunner : EngineRunner, IDeleteOldLogsRunner
+internal sealed class DeleteOldLogsRunner : JobMasterRunner, IDeleteOldLogsRunner
 {
     private readonly IMasterClusterConfigurationService clusterConfigService;
     private readonly IMasterLogsRepository logsRepo;

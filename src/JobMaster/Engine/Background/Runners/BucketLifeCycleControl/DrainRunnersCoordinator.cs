@@ -24,7 +24,7 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// to <c>Draining</c> and starts all runners atomically under a per-bucket distributed lock.
 /// Runs every <see cref="SucceedInterval"/>.
 /// </summary>
-internal class DrainRunnersCoordinator : EngineRunner, IDrainRunnersCoordinator
+internal class DrainRunnersCoordinator : JobMasterRunner, IDrainRunnersCoordinator
 {
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
@@ -115,7 +115,7 @@ internal class DrainRunnersCoordinator : EngineRunner, IDrainRunnersCoordinator
                 await StartMissingRunnersAsync(running, bucket);
 
                 await masterBucketsService.UpdateAsync(bucket);
-                logger.Info($"Bucket {bucket.Id} is draining", JobMasterLogCategory.Bucket, bucket.Id);
+                Logger.Info($"Bucket {bucket.Id} is draining", JobMasterLogCategory.Bucket, bucket.Id);
             }
             finally
             {
@@ -150,7 +150,7 @@ internal class DrainRunnersCoordinator : EngineRunner, IDrainRunnersCoordinator
                 continue;
             }
 
-            logger.Warn($"Draining bucket {bucket.Id} has missing runners: {string.Join(", ", missing.Select(t => t.Name))}. Recovering.", JobMasterLogCategory.Bucket, bucket.Id);
+            Logger.Warn($"Draining bucket {bucket.Id} has missing runners: {string.Join(", ", missing.Select(t => t.Name))}. Recovering.", JobMasterLogCategory.Bucket, bucket.Id);
 
             await StartMissingRunnersAsync(running, bucket);
         }
