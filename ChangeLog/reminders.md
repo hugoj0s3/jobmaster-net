@@ -37,6 +37,39 @@ Sandbox demo is unaffected (`UseApiUrl("/jm-api")` explicitly, never calls `From
 Fix direction (not implemented): require `ApiUrl` explicitly; drop the Host-based self-fetch branch in
 `SeedAsync`; `FromOpenApiJson(...)` keeps working only via an explicit absolute URL or file path.
 
+## Dashboard: sign-in doesn't work with the default `NoRetention`
+
+Added 2026-12-20, found by reading the code while reviewing the dashboard docs (not reproduced in a browser).
+`AuthRetentionUtil.storeCredentials` (`src/dashboard/src/lib/api/auth-retention-util.ts`) returns `false` when the mode is
+`none` and never sets the in-memory `credentials`. So API key, JWT and OAuth logins fail with "Signed in, but couldn't save
+your session", and username / password (which ignores the result, `Login.svelte`) looks signed in but its API calls carry no
+credentials. Affects anyone who adds a login without calling `ConfigureAuthRetention()`.
+
+Fix direction: in `none` mode, keep the credentials in memory and return `true` (lost on refresh, as the option promises).
+OAuth needs more: `oauth-callback/+page.svelte` does a full page load after storing, which drops the in-memory value.
+Then remove "The dashboard can't currently complete a sign-in with this option" from `DashboardAuthRetentionType.NoRetention`
+and the matching line in `IJobMasterDashboardBuilder.ConfigureAuthRetention`.
+
+## Dashboard: the JWT login form only sends the fields the user edits
+
+Added 2026-12-20, found by reading the code. `Login.svelte` shows `field.defaultValue` but builds the request from
+`jwtFieldValues`, which is only filled on input. So default values are never sent, including hidden and disabled fields.
+Also: a checkbox sends its `value`, not whether it's ticked, and `TextArea` renders as `<input type="textarea">`, a single
+line.
+
+Fix direction: start `jwtFieldValues` from the defaults, read `checked` for checkboxes, use a real `<textarea>`. Then remove
+the notes in `IJobMasterDashboardJwtFormAuthSelector.AddField` (remarks) and `DashboardJwtFormFieldType` (`TextArea`,
+`Checkbox`).
+
+## Dashboard: `DefaultForClusterId` silently ignores clusters not added with `ConfigCluster`
+
+Added 2026-12-20, found by reading the code. `DashboardThemeBuilder.DefaultForClusterId` only sets the theme on a cluster
+already in `options.Clusters`, so it depends on call order and does nothing for clusters that only come from
+`FromOpenApiJson()` (they're added later, by `OpenApiJsonConfigSeeder.ApplyClusters`).
+
+Fix direction: keep the cluster id → theme id pairs apart and apply them when the public config is built. Then remove the
+note on the `clusterId` parameter and the `ConfigCluster` comment in the theme sample of `JobMaster.Dashboard.NuGet.README.md`.
+
 ## Missing handler fallout (`RecurringSchedulePlanner.ScheduleNextJobsAsync`)
 
 Current guard just logs (Critical) and skips when a handler is gone; add logic to automatically terminate the
@@ -620,6 +653,13 @@ Since 2026-11-14 the API's cluster endpoint returns `RetryDelays` and `RetryInte
 interceptor type's full name), stored at startup by the last process running jobs (Full / Execution worker) that started. Show
 them in the dashboard's cluster view, with a note that each worker retries by its own configuration and the failed
 execution's message records what was actually applied.
+
+## Dashboard: config classes that could be internal
+
+Added 2026-12-20, proposal (not decided). The `Public*` / `DashboardPublic*` config classes, `DashboardClusterConfig`,
+`DashboardPublicColorOverrides` and `DashboardStyleAttributeOverrides` are public, but no setup method uses them; they only
+shape `jobmaster-config.json`. They hold 71 of the 103 dashboard members still without docs (the rest are DaisyUI theme
+names).
 
 ## `DashboardOAuthEndpoints`'s `redirect_uri` derives from `ctx.Request.Host` — fine, but undocumented
 

@@ -1,21 +1,21 @@
 namespace JobMaster.Dashboard;
 
 /// <summary>
-/// Stores the transient state/PKCE-verifier of an in-flight OAuth login between the initiate
-/// and confirm steps. Implement this to plug in a custom backend via
-/// <see cref="JobMaster.Dashboard.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>.
+/// Keeps an OAuth login in progress while the user is at the provider's page. Implement it to use your own storage, and
+/// register it with <see cref="JobMaster.Dashboard.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>.
 /// </summary>
 public interface IJobMasterOAuthFlowStateStorage
 {
     /// <summary>
-    /// Persists <paramref name="state"/> with a short TTL and returns the value that should be
-    /// set as the flow cookie.
+    /// Saves <paramref name="state"/> for a short time (the built-in storages use 10 minutes) and returns the value to put
+    /// in the browser's cookie, usually an ID to find it again.
     /// </summary>
     Task<string> BeginAsync(OAuthFlowState state);
 
     /// <summary>
-    /// Validates/decodes <paramref name="cookieValue"/> and, for server-backed implementations,
-    /// deletes the record — true single-use. Returns null if missing, invalid, or expired.
+    /// Returns the login saved by <see cref="BeginAsync"/>, or <c>null</c> if it's missing, invalid or expired. Delete it
+    /// when you return it, so it can't be used twice.
     /// </summary>
+    /// <param name="cookieValue">The value <see cref="BeginAsync"/> returned.</param>
     Task<OAuthFlowState?> ConsumeAsync(string cookieValue);
 }

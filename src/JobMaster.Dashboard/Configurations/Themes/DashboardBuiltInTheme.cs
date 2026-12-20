@@ -1,8 +1,15 @@
 namespace JobMaster.Dashboard.Configuration;
 
+/// <summary>
+/// The themes that ship with the dashboard: JobMaster's own two and the ones from
+/// <see href="https://daisyui.com/docs/themes/">DaisyUI</see>.
+/// </summary>
 public enum DashboardBuiltInTheme
 {
+    /// <summary>JobMaster's light theme.</summary>
     JobMasterLight = 1,
+
+    /// <summary>JobMaster's dark theme.</summary>
     JobMasterDark = 2,
 
     Light = 3,

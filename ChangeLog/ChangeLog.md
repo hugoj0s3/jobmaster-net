@@ -98,6 +98,11 @@
   | `JobMaster.Dashboard.Ioc`, `JobMaster.Dashboard.Ioc.Selectors.*`, `JobMaster.Dashboard.AuthRetention`, `JobMaster.Dashboard.OAuthFlow` | `JobMaster.Dashboard` |
   | `JobMaster.Dashboard.Configurations.*` | `JobMaster.Dashboard.Configuration` |
 - **Use it with JobMaster.Api 0.0.14.** The dashboard reads the renamed `repoType` field, so with an older API the agent connections pages show "—" as the repository type.
+- **`DefaultForClusterId` takes `clusterId` instead of `clusterIds`.** It's a single ID. Only matters if you pass it by name.
+
+### Added
+
+- **The package now includes the API documentation**, so your IDE shows it as you type. The setup methods' comments were also reviewed against the code, and the wrong ones corrected. For example, in `SetBorderRadii`, `field` is what rounds buttons, and `selector` rounds checkboxes and badges.
 
 ### Fixed
 
@@ -106,6 +111,7 @@
   - **Job details:** "Max Number Of Retries" is replaced by "Max Attempts" (retries + 1), and the progress bar measures against it. "Scheduled At" for the next retry only shows while a retry is still pending.
 
   Only the display changed: jobs never ran an extra attempt.
+- **Two samples in the package README didn't work as written.** The setup sample needs `UseApiUrl("/jm-api")`, so `FromOpenApiJson()` can find the API, and the theme sample needs each cluster added with `ConfigCluster` before `DefaultForClusterId`.
 
 ---
 

@@ -27,7 +27,7 @@ internal class DashboardOptions
 
     /// <summary>
     /// Controls OpenAPI-based auto-configuration.
-    /// null = disabled. Empty string = auto-discover from content root.
+    /// null = disabled. Empty string = look for it under the API path.
     /// Any other value = explicit file path or absolute URL.
     /// </summary>
     public string? OpenApiUrl { get; set; }

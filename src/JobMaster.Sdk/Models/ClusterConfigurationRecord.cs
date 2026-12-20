@@ -16,7 +16,7 @@ public class ClusterConfigurationRecord
     public string RetryInterceptor { get; set; } = string.Empty;
     public ClusterConfigurationRecordMode ClusterMode { get; set; }
 
-    /// <summary>Maximum size in bytes of a job dispatch payload; <c>-1</c> means unlimited.</summary>
+    /// <summary>Maximum size in bytes of a job dispatch payload. Must be greater than 0.</summary>
     public int MaxMessageByteSize { get; set; }
 
     public string IanaTimeZoneId { get; set; } = string.Empty;
@@ -27,7 +27,10 @@ public class ClusterConfigurationRecord
     /// <summary>Cluster that finalized data is archived to before it's purged, if any.</summary>
     public string? TargetArchivedClusterId { get; set; }
 
-    /// <summary>Cluster that held jobs and schedules are forwarded to while this cluster is migrating.</summary>
+    /// <summary>
+    /// Cluster that takes over this one's unfinished jobs and active recurring schedules while it's migrating, or once
+    /// it's archived. Optional for an archived cluster.
+    /// </summary>
     public string? TargetActiveClusterId { get; set; }
 
     public bool IsStandalone { get; set; }

@@ -1,5 +1,6 @@
 namespace JobMaster.Dashboard;
 
+/// <summary>Sets the dashboard's fonts.</summary>
 public interface IJobMasterDashboardFontFamilySelector<out TReturn>
 {
     /// <summary>

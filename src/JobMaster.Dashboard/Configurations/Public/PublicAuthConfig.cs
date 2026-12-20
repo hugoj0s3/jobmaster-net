@@ -19,7 +19,7 @@ public class PublicAuthConfig
     public string? OAuthConsentCheckboxLabel { get; set; }
 
     /// <summary>
-    /// Optional longer text shown via a "Learn more" disclosure next to <see cref="OAuthConsentCheckboxLabel"/>.
+    /// Optional longer text shown via a "View details" disclosure next to <see cref="OAuthConsentCheckboxLabel"/>.
     /// </summary>
     public string? OAuthConsentDetailsText { get; set; }
 }

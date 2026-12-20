@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.NCrontab;
 
+/// <summary>Registers NCrontab cron expressions with JobMaster.</summary>
 public static class JobMasterNCrontabServiceCollectionExtensions
 {
     /// <summary>

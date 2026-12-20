@@ -31,17 +31,17 @@ public class DashboardStyleAttributeOverrides
     public string? FontUrlMono { get; set; }
 
     /// <summary>
-    /// Border radius for box-like components: Cards, Modals, Alerts (<c>--radius-box</c>).
+    /// Border radius of cards, dialogs and alerts (<c>--radius-box</c>).
     /// </summary>
     public string? BorderRadiusBox { get; set; }
 
     /// <summary>
-    /// Border radius for selector-like components: Buttons, Dropdowns, Tabs (<c>--radius-selector</c>).
+    /// Border radius of checkboxes, toggles and badges (<c>--radius-selector</c>).
     /// </summary>
     public string? BorderRadiusBtn { get; set; }
 
     /// <summary>
-    /// Border radius for field-like components: Inputs, Textareas, Selects (<c>--radius-field</c>).
+    /// Border radius of buttons, inputs, dropdown lists and tabs (<c>--radius-field</c>).
     /// </summary>
     public string? BorderRadiusBadge { get; set; }
 }

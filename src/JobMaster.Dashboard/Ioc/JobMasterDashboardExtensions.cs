@@ -14,11 +14,16 @@ using Microsoft.Extensions.FileProviders;
 
 namespace JobMaster.Dashboard;
 
+/// <summary>Adds the JobMaster dashboard to an ASP.NET Core app.</summary>
 public static class JobMasterDashboardExtensions
 {
     /// <summary>
-    /// Adds JobMaster Dashboard services to the service collection.
+    /// Registers and configures the dashboard. Call <see cref="StartJobMasterDashboard"/> on the built app to serve it.
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// An OAuth provider has an invalid or repeated key, or there is no token issuer
+    /// (<see cref="IJobMasterDashboardOAuthSelector.WithTokenIssuer"/>); or a custom storage was selected without its type.
+    /// </exception>
     public static IServiceCollection AddJobMasterDashboard(this IServiceCollection services, Action<IJobMasterDashboardBuilder> configure)
     {
         var options = new DashboardOptions();
@@ -48,7 +53,7 @@ public static class JobMasterDashboardExtensions
     }
 
     /// <summary>
-    /// Registers the JobMaster Dashboard middleware and maps all dashboard endpoints.
+    /// Serves the dashboard at its base path. Requires <see cref="AddJobMasterDashboard"/>.
     /// </summary>
     public static WebApplication StartJobMasterDashboard(this WebApplication app)
     {

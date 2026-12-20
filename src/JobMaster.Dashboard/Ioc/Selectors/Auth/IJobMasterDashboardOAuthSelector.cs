@@ -4,20 +4,32 @@ using JobMaster.Dashboard.OAuthFlow;
 namespace JobMaster.Dashboard;
 
 /// <summary>
-/// Group-level OAuth configuration selector. Unlike every other <c>Config*Auth()</c> method (each
-/// a singleton), OAuth supports multiple simultaneous providers — call <see cref="AddOAuthProvider"/>
-/// repeatedly to add as many as needed. Everything here — providers, the shared token-issuer
-/// default, and flow-state storage — is consolidated under this one entry point. These methods
-/// also stay reachable after configuring a specific provider, since <see cref="IJobMasterDashboardOAuthProviderSelector"/>
-/// extends this interface — there's no need to "close" a provider before setting group-level options.
+/// Configures sign-in with OAuth. Add as many providers as you need with <see cref="AddOAuthProvider"/>; every other
+/// option here is shared by all of them.
 /// </summary>
 public interface IJobMasterDashboardOAuthSelector
 {
     /// <summary>
-    /// Adds (or, if <paramref name="key"/> already exists, updates in place) an OAuth provider entry.
-    /// The optional parameters can also be set afterward via the returned selector's <c>With...()</c>
-    /// methods — both are equivalent, use whichever reads better at the call site.
+    /// Adds an OAuth provider, or updates it if <paramref name="key"/> was already added. When updating, optional values
+    /// you leave out keep their current value.
     /// </summary>
+    /// <remarks>
+    /// Register the dashboard's callback URL with the provider exactly as
+    /// <c>https://{host}{base path}/oauth-callback/</c>, for example
+    /// <c>https://example.com/jm-dashboard/oauth-callback/</c>. It's built from the incoming request, so behind a reverse
+    /// proxy the app must receive the original scheme and host.
+    /// </remarks>
+    /// <param name="key">Unique ID of the provider, such as <c>"github"</c>. Letters, digits, <c>-</c> and <c>_</c>.</param>
+    /// <param name="displayName">Text of the sign-in button, such as <c>"Sign in with GitHub"</c>.</param>
+    /// <param name="authorizationUrl">The provider's authorization endpoint.</param>
+    /// <param name="tokenUrl">The provider's token endpoint.</param>
+    /// <param name="clientId">The client ID the provider gave you.</param>
+    /// <param name="clientSecret">See <see cref="IJobMasterDashboardOAuthProviderSelector.WithClientSecret"/>.</param>
+    /// <param name="scopes">See <see cref="IJobMasterDashboardOAuthProviderSelector.WithScopes"/>.</param>
+    /// <param name="userInfoUrl">See <see cref="IJobMasterDashboardOAuthProviderSelector.WithUserInfoUrl"/>.</param>
+    /// <param name="icon">See <see cref="IJobMasterDashboardOAuthProviderSelector.WithIcon"/>.</param>
+    /// <param name="backgroundColor">See <see cref="IJobMasterDashboardOAuthProviderSelector.WithBackgroundColor"/>.</param>
+    /// <param name="foregroundColor">See <see cref="IJobMasterDashboardOAuthProviderSelector.WithForegroundColor"/>.</param>
     IJobMasterDashboardOAuthProviderSelector AddOAuthProvider(
         string key,
         string displayName,
@@ -32,53 +44,49 @@ public interface IJobMasterDashboardOAuthSelector
         string? foregroundColor = null);
 
     /// <summary>
-    /// Mints a JobMaster-aligned JWT from the identity established via any configured OAuth
-    /// provider. Required if any OAuth provider is configured.
+    /// Sets the function that creates the JWT for a signed-in user. The dashboard sends it to the JobMaster API as a
+    /// bearer token, so the API must accept it. Required when there is any OAuth provider.
     /// </summary>
+    /// <remarks>
+    /// To reject a user, throw <see cref="UnauthorizedAccessException"/>: its message is shown on the sign-in page.
+    /// </remarks>
     IJobMasterDashboardOAuthSelector WithTokenIssuer(Func<OAuthUserIdentity, Task<string>> issuer);
 
     /// <summary>
-    /// Optional, best-effort side-effect hook fired after a successful login. Any exception it
-    /// throws is swallowed — it never fails the login.
+    /// Sets a function to run after each successful login, for example to record it. The login waits for it to finish, but
+    /// any exception it throws is ignored.
     /// </summary>
     IJobMasterDashboardOAuthSelector OnLoginSucceeded(Func<OAuthUserIdentity, Task> callback);
 
     /// <summary>
-    /// Selects which built-in flow-state storage backend is used. Defaults to <see cref="OAuthFlowStateStorage.Cookie"/>.
+    /// Sets where a login in progress is kept while the user is at the provider's page. Defaults to
+    /// <see cref="OAuthFlowStateStorage.Cookie"/>. For your own storage, call <see cref="UseCustomStorage{T}"/> instead.
     /// </summary>
     IJobMasterDashboardOAuthSelector WithStorage(OAuthFlowStateStorage storage);
 
     /// <summary>
-    /// Registers a custom <see cref="IJobMasterOAuthFlowStateStorage"/> implementation, taking
-    /// precedence over <see cref="WithStorage"/>.
+    /// Keeps logins in progress in your own storage. <typeparamref name="T"/> is registered as a singleton.
+    /// Replaces <see cref="WithStorage"/>: whichever is called last is used.
     /// </summary>
     IJobMasterDashboardOAuthSelector UseCustomStorage<T>() where T : class, IJobMasterOAuthFlowStateStorage;
 
     /// <summary>
-    /// Sets the label shown for the merged OAuth tab in the dashboard's login screen (every
-    /// configured provider is grouped under one tab, rather than one tab per provider). Defaults
-    /// to "OAuth" if never called. Named distinctly from <c>WithDisplayName</c> (used per-provider,
-    /// on the selector <see cref="AddOAuthProvider"/> returns)
-    /// to avoid the two colliding on a single selector.
+    /// Sets the label of the login screen's OAuth tab, which holds the buttons of every provider. Defaults to
+    /// <c>"OAuth"</c>. The tab only appears when there is another login method too.
     /// </summary>
     IJobMasterDashboardOAuthSelector WithTabLabel(string label);
 
     /// <summary>
-    /// Gates every OAuth provider button under this <c>ConfigOAuth()</c> call behind a checkbox —
-    /// buttons stay disabled until <paramref name="checkboxLabel"/> is checked. Once checked, the
-    /// browser remembers it (via <c>localStorage</c>, keyed by a hash of the text so editing either
-    /// parameter invalidates every prior consent) and the gate never shows again on that browser.
-    /// Global to the whole OAuth group, not per-provider — every provider added under one
-    /// <c>ConfigOAuth()</c> call shares the same login behavior and disclosure, so a per-provider
-    /// split would just be two checkboxes describing the same thing.
+    /// Asks users to tick a checkbox before they can sign in with any OAuth provider. Once a user ticks it and signs in,
+    /// that browser doesn't ask again unless you change either text. Read the answer with
+    /// <see cref="OAuthUserIdentity.IsConsent"/>.
     /// </summary>
     /// <param name="checkboxLabel">
-    /// Short text shown directly next to the checkbox, e.g. "I agree to how sign-in data is used".
-    /// Wrap one word/phrase in a single pair of square brackets, e.g. "I agree with [terms].", to
-    /// turn it into the inline trigger for <paramref name="detailsText"/> instead of showing a
-    /// separate "View details" link below the checkbox. Only the first bracket pair is honored;
-    /// ignored if <paramref name="detailsText"/> is null.
+    /// Text next to the checkbox. Put part of it in square brackets, such as <c>"I agree with the [terms]."</c>, to make
+    /// that part the link that opens <paramref name="detailsText"/>. Only the first pair of brackets becomes a link.
     /// </param>
-    /// <param name="detailsText">Optional longer explanation revealed via a "View details" disclosure next to (or inline within) the checkbox label.</param>
+    /// <param name="detailsText">
+    /// Longer explanation, opened from the bracketed part of the label, or from a "View details" link if there is none.
+    /// </param>
     IJobMasterDashboardOAuthSelector WithConsentText(string checkboxLabel, string? detailsText = null);
 }

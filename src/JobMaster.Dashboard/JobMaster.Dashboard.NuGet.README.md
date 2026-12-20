@@ -49,6 +49,7 @@ builder.Services.UseJobMasterApi(o =>
 builder.Services.AddJobMasterDashboard(dashboard =>
 {
     dashboard.UseBasePath("/jm-dashboard");
+    dashboard.UseApiUrl("/jm-api"); // the API's BasePath
     dashboard.FromOpenApiJson(); // auto-discovers clusters and auth from the API spec
 
     dashboard.ConfigureAuthRetention()
@@ -70,7 +71,7 @@ app.Run();
 
 ## 🛡️ Authentication
 
-Supports **API Key**, **Username & Password**, **Simple JWT** (paste token), and **JWT Form** (login form → token endpoint). Configure which providers appear in the sign-in UI:
+Supports **API Key**, **Username & Password**, **Simple JWT** (paste token), **JWT Form** (login form → token endpoint), and **OAuth** (GitHub, Google, ...). Configure which providers appear in the sign-in UI:
 
 ```csharp
 dashboard.ConfigApiKeyAuth().WithDisplayName("API Key");
@@ -85,6 +86,10 @@ Or let `FromOpenApiJson()` auto-discover providers from the API's OpenAPI spec.
 Pin a distinct theme to each cluster so users instantly know which environment they are in:
 
 ```csharp
+// Add each cluster before its theme: clusters that only come from FromOpenApiJson() can't have one.
+dashboard.ConfigCluster("prod", "Production");
+dashboard.ConfigCluster("qa", "QA");
+
 dashboard.AddPrimaryTheme(DashboardBuiltInTheme.JobMasterLight, "Light");
 
 dashboard.AddTheme(DashboardBuiltInTheme.Corporate, "Production")

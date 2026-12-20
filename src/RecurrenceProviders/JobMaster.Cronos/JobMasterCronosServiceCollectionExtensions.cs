@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace JobMaster.Cronos;
 
+/// <summary>Registers Cronos cron expressions with JobMaster.</summary>
 public static class JobMasterCronosServiceCollectionExtensions
 {
     /// <summary>

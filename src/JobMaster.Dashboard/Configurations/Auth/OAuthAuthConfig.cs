@@ -43,7 +43,7 @@ internal sealed class OAuthAuthConfig : DashboardAuthTypeConfig
     public string? ConsentCheckboxLabel { get; set; }
 
     /// <summary>
-    /// Optional longer text revealed via a "Learn more" disclosure next to <see cref="ConsentCheckboxLabel"/>
+    /// Optional longer text revealed via a "View details" disclosure next to <see cref="ConsentCheckboxLabel"/>
     /// — for the common pattern of a short checkbox label ("I agree to how sign-in data is used")
     /// backed by a fuller explanation the visitor can expand if they want it. Has no effect unless
     /// <see cref="ConsentCheckboxLabel"/> is also set.

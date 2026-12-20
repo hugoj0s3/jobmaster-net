@@ -6,7 +6,10 @@ namespace JobMaster.Cronos;
 /// <summary>Compiles standard cron expressions via <see cref="CronExpression"/>.</summary>
 public class CronosExprCompiler : IRecurrenceExprCompiler
 {
+    /// <summary>The identifier of Cronos expressions, used as the <c>expressionTypeId</c> when scheduling.</summary>
     public const string TypeId = "Cronos";
+
+    /// <inheritdoc/>
     public string ExpressionTypeId => TypeId;
 
     /// <summary>Attempts to compile <paramref name="expression"/>, returning <c>null</c> if it is invalid.</summary>

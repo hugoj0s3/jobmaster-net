@@ -34,9 +34,7 @@ internal class ClusterConfigurationModel : JobMasterBaseModel
     /// - If your broker/repository limit is 512 KiB (524_288 bytes), set this to ~480 KiB (491_520 bytes).
     ///   on your headers/observed overhead.
     ///
-    /// Special values:
-    /// - -1 means unlimited: no application-side size enforcement. Use with caution; downstream transports
-    ///   (Kafka/Redis/HTTP/etc.) may still reject large messages. Prefer a high but finite value in constrained environments.
+    /// Must be greater than 0: there is always a limit.
     ///
     /// Enforcement:
     /// - Heuristic-only: CalcEstimateByteSize() is used before dispatch for performance reasons.

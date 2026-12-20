@@ -1,32 +1,30 @@
 namespace JobMaster.Dashboard.Configuration;
 
 /// <summary>
-/// Where the transient state/PKCE-verifier for an in-flight OAuth login is held between
-/// the initiate and confirm steps. Independent of <see cref="DashboardAuthRetentionType"/>,
-/// which governs the long-lived post-login credential instead.
+/// Where an OAuth login in progress is kept, from when the user leaves for the provider's page until they come back.
+/// What happens after the login is set by <see cref="DashboardAuthRetentionType"/>.
 /// </summary>
 public enum OAuthFlowStateStorage
 {
     /// <summary>
-    /// Self-contained, sealed via ASP.NET Core Data Protection, held entirely in a short-lived
-    /// HttpOnly cookie. No server-side storage needed. Default.
+    /// The default. Kept in an encrypted cookie that lasts 10 minutes, so the server stores nothing. If the dashboard runs
+    /// on several instances, they must share their ASP.NET Core Data Protection keys.
     /// </summary>
     Cookie,
 
     /// <summary>
-    /// Server-side, single-instance in-memory cache. True single-use (delete-on-consume).
+    /// Kept in the app's memory. Only for a single instance.
     /// </summary>
     InMemory,
 
     /// <summary>
-    /// Server-side distributed cache. True single-use (delete-on-consume). Required for
-    /// multi-replica deployments.
+    /// Kept in the app's <c>IDistributedCache</c>, which you must register. Works with several instances.
     /// </summary>
     Distributed,
 
     /// <summary>
-    /// A custom <see cref="JobMaster.Dashboard.IJobMasterOAuthFlowStateStorage"/> implementation is in use,
-    /// set automatically by <see cref="JobMaster.Dashboard.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>.
+    /// Your own storage. Set by <see cref="JobMaster.Dashboard.IJobMasterDashboardOAuthSelector.UseCustomStorage{T}"/>;
+    /// don't select it directly, or the app fails at startup.
     /// </summary>
     Custom
 }

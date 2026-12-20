@@ -8,14 +8,14 @@ public class PublicAuthProviderConfig
     // API_KEY + JWT_SIMPLE + JWT_CUSTOM_FORM + OAUTH
     public string? HeaderName { get; set; }
 
-    // JWT_SIMPLE + OAUTH
+    // JWT_SIMPLE + JWT_CUSTOM_FORM + OAUTH
     public string? Scheme { get; set; }
 
     // USER_PASSWORD
     public string? UserHeaderName { get; set; }
     public string? PasswordHeaderName { get; set; }
 
-    // JWT_CUSTOM_FORM + JWT_SIMPLE
+    // JWT_CUSTOM_FORM
     public string? TokenUrl { get; set; }
     public IList<PublicJwtFormFieldConfig>? Fields { get; set; }
 

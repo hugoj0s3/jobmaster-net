@@ -6,7 +6,10 @@ namespace JobMaster.NCrontab;
 /// <summary>Compiles standard cron expressions via <see cref="CrontabSchedule"/>.</summary>
 public class NCrontabExprCompiler : IRecurrenceExprCompiler
 {
+    /// <summary>The identifier of NCrontab expressions, used as the <c>expressionTypeId</c> when scheduling.</summary>
     public const string TypeId = "NCrontab";
+
+    /// <inheritdoc/>
     public string ExpressionTypeId => TypeId;
 
     /// <summary>Attempts to compile <paramref name="expression"/>, returning <c>null</c> if it is invalid.</summary>
