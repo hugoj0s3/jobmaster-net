@@ -44,7 +44,10 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 /// <para><b>Flush and scheduling</b> — on each pulse, <c>FlushToOnBoardingControlAsync</c>
 /// bulk-persists the staging batch as <c>Onboarded</c> and pushes the jobs into
 /// <see cref="OnBoardingControl"/>, which holds them in departure-time order until they
-/// are ready to run.</para>
+/// are ready to run. The flush runs every few seconds (random interval, see <c>NextFlushInterval</c>),
+/// so a staged job that is already due and finds a free task queue slot skips it:
+/// <c>EnqueueDueStagedJobsAsync</c> sends it straight to <see cref="TaskQueueControl"/> on the same pulse,
+/// without the <c>Onboarded</c> save (<see cref="PreEnqueue"/> saves it as <c>Queued</c>).</para>
 ///
 /// <para><b>Execution</b> — <see cref="EnqueueJobsAsync"/> dequeues ready jobs from
 /// <see cref="OnBoardingControl"/> and submits them to <see cref="TaskQueueControl"/> for
@@ -278,6 +281,11 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         }
 
         await EnqueueJobsAsync();
+
+        if (bucket?.Status == BucketRecordStatus.Active)
+        {
+            await EnqueueDueStagedJobsAsync();
+        }
 
         // After enqueuing, try to start any queued tasks immediately
         TaskQueueControl.StartQueuedTasksIfHasSlotAvailable();
@@ -568,53 +576,12 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 continue;
             }
 
-            var stopControl = StopControlFactory.ForTaskItem(this.RunnerStopControl);
-            var taskQueueItem = new TaskQueueItem<JobRecord>(
-                stopControl,
-                job.Id.ToString(),
-                job,
-                job.Timeout,
-                async token =>
-                {
-                    try
-                    {
-                        // One DI scope per job run, from the app's container (the handler and its dependencies).
-                        AsyncServiceScope scope;
-                        try
-                        {
-                            scope = backgroundAgentWorker.MainServiceProvider.CreateAsyncScope();
-                        }
-                        catch (ObjectDisposedException)
-                        {
-                            // The app is stopping (its container is already disposed): the job never started, so no failure.
-                            logger.Warn("Job not started: the app's DI container is disposed (app stopping). Back on master.",
-                                JobMasterLogCategory.Job, job.Id);
-                            job.MarkAsHeldOnMaster();
-                            await this.UpdateSingleJobAsync(job);
-                            return;
-                        }
-
-                        await using (scope)
-                        {
-                            await this.ExecuteJobAsync(job, scope, stopControl);
-                        }
-                    }
-                    finally
-                    {
-                        var acquired = await engineLock.WaitAsync(TimeSpan.FromSeconds(1), token);
-                        if (acquired)
-                        {
-                            TaskQueueControl.StartQueuedTasksIfHasSlotAvailable();
-                            engineLock.Release();
-                        }
-                    }
-                });
-
+            var taskQueueItem = CreateTaskQueueItem(job);
             var added = TaskQueueControl.Enqueue(taskQueueItem);
             if (!added)
             {
                 // Linked to the runner's tokens: an item dropped here must release its registration.
-                stopControl.Dispose();
+                taskQueueItem.StopControl.Dispose();
                 this.logger.Warn($"TaskQueue at limit for bucket {BucketId}. Re-balancing needed.", JobMasterLogCategory.Bucket, BucketId);
 
                 if (!await this.masterJobsService.CheckVersionAsync(job.Id, job.Version))
@@ -627,7 +594,138 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             }
         }
     }
-    
+
+    /// <summary>
+    /// Shortcut past the flush: staged jobs in <c>jobsToFlush</c> that are already due go straight
+    /// to <see cref="TaskQueueControl"/> while it has free slots, instead of waiting for the next
+    /// <see cref="FlushToOnBoardingControlAsync"/> (every 5 to 15 s). They skip the <c>Onboarded</c>
+    /// save: <see cref="PreEnqueue"/> saves them as <c>Queued</c> with a versioned update, and drops
+    /// a job that was cancelled or taken elsewhere. Jobs not due yet stay staged for the flush.
+    /// Called for an <see cref="BucketRecordStatus.Active"/> bucket only.
+    /// </summary>
+    private async Task EnqueueDueStagedJobsAsync()
+    {
+        var capacity = TaskQueueControl.CountAvailability();
+        if (capacity <= 0)
+        {
+            return;
+        }
+
+        List<JobRecord> dueJobs;
+        lock (jobsToFlushLock)
+        {
+            if (jobsToFlush.Count == 0)
+            {
+                return;
+            }
+
+            var now = DateTime.UtcNow;
+            dueJobs = jobsToFlush
+                .Where(j => j.GetSafeNextPlanExecutionAt() <= now)
+                .OrderBy(j => j.GetSafeNextPlanExecutionAt())
+                .Take(capacity)
+                .ToList();
+
+            if (dueJobs.Count == 0)
+            {
+                return;
+            }
+
+            var dueIds = new HashSet<Guid>(dueJobs.Select(j => j.Id));
+            jobsToFlush.RemoveAll(j => dueIds.Contains(j.Id));
+        }
+
+        List<JobRecord> backToStaging = new List<JobRecord>();
+        foreach (var job in dueJobs)
+        {
+            // Left staging: a failed flush's retry count no longer applies.
+            flushRequeueAttemptCounts.Remove(job.Id);
+
+            if (TaskQueueControl.Contains(job.Id.ToString()))
+            {
+                logger.Debug($"JobId={job.Id.ToBase64()} already in TaskQueue");
+                continue;
+            }
+
+            var taskQueueItem = CreateTaskQueueItem(job);
+            if (TaskQueueControl.Enqueue(taskQueueItem))
+            {
+                continue;
+            }
+
+            // Linked to the runner's tokens: an item dropped here must release its registration.
+            taskQueueItem.StopControl.Dispose();
+
+            // Rejected because the queue filled up or is stopping, or because PreEnqueue found the job
+            // cancelled or taken elsewhere: only the first ones go back to staging.
+            if (!await this.masterJobsService.CheckVersionAsync(job.Id, job.Version))
+            {
+                logger.Warn($"Job conflict detected — likely processed by another node or held on master. Excluded from queue. JobId={job.Id.ToBase64()} NextPlanExecutionAt={job.NextPlanExecutionAt:O}", JobMasterLogCategory.Job, job.Id);
+                continue;
+            }
+
+            backToStaging.Add(job);
+        }
+
+        if (backToStaging.Any())
+        {
+            // The next flush or pulse picks them up again.
+            lock (jobsToFlushLock)
+            {
+                jobsToFlush.AddRange(backToStaging);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Builds the task queue item that runs <paramref name="job"/>: one DI scope per run, then
+    /// <see cref="ExecuteJobAsync"/>, and on completion it starts the next queued task under the engine lock.
+    /// </summary>
+    private TaskQueueItem<JobRecord> CreateTaskQueueItem(JobRecord job)
+    {
+        var stopControl = StopControlFactory.ForTaskItem(this.RunnerStopControl);
+        return new TaskQueueItem<JobRecord>(
+            stopControl,
+            job.Id.ToString(),
+            job,
+            job.Timeout,
+            async token =>
+            {
+                try
+                {
+                    // One DI scope per job run, from the app's container (the handler and its dependencies).
+                    AsyncServiceScope scope;
+                    try
+                    {
+                        scope = backgroundAgentWorker.MainServiceProvider.CreateAsyncScope();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // The app is stopping (its container is already disposed): the job never started, so no failure.
+                        logger.Warn("Job not started: the app's DI container is disposed (app stopping). Back on master.",
+                            JobMasterLogCategory.Job, job.Id);
+                        job.MarkAsHeldOnMaster();
+                        await this.UpdateSingleJobAsync(job);
+                        return;
+                    }
+
+                    await using (scope)
+                    {
+                        await this.ExecuteJobAsync(job, scope, stopControl);
+                    }
+                }
+                finally
+                {
+                    var acquired = await engineLock.WaitAsync(TimeSpan.FromSeconds(1), token);
+                    if (acquired)
+                    {
+                        TaskQueueControl.StartQueuedTasksIfHasSlotAvailable();
+                        engineLock.Release();
+                    }
+                }
+            });
+    }
+
     private const int PostponeFactor = 4;
     private static readonly TimeSpan MinPostponeDuration =
         TimeSpan.FromTicks(JobMasterConstants.JobProcessDeadlineDefaultDuration.Ticks / PostponeFactor);
@@ -1101,24 +1199,18 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     }
 
     /// <summary>
-    /// Returns the inter-job execution delay for the given priority level, scaled by
-    /// <paramref name="factor"/>. Higher-priority buckets use shorter delays to achieve
-    /// greater throughput.
+    /// Returns how long a slot stays held after each job, for the given priority level.
+    /// Higher-priority buckets use shorter delays to achieve greater throughput.
     /// </summary>
-    private static TimeSpan GetPriorityDelay(JobPriority priority, double factor = 1.0)
+    private static TimeSpan GetPriorityDelay(JobPriority priority) => priority switch
     {
-        var baseDelay = priority switch
-        {
-            JobPriority.VeryLow => TimeSpan.FromSeconds(1),
-            JobPriority.Low => TimeSpan.FromMilliseconds(750),
-            JobPriority.Medium => TimeSpan.FromMilliseconds(500),
-            JobPriority.High => TimeSpan.FromMilliseconds(250),
-            JobPriority.Critical => TimeSpan.FromMilliseconds(100),
-            _ => TimeSpan.FromSeconds(1)
-        };
-
-        return TimeSpan.FromMilliseconds(baseDelay.TotalMilliseconds * factor);
-    }
+        JobPriority.VeryLow => TimeSpan.FromMilliseconds(100),
+        JobPriority.Low => TimeSpan.FromMilliseconds(50),
+        JobPriority.Medium => TimeSpan.FromMilliseconds(25),
+        JobPriority.High => TimeSpan.FromMilliseconds(10),
+        JobPriority.Critical => TimeSpan.FromMilliseconds(5),
+        _ => TimeSpan.FromMilliseconds(250)
+    };
 
     /// <summary>
     /// Retries the failed job, with the delay from the cluster's retry settings, or fails it for good.

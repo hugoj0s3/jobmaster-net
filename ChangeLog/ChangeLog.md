@@ -78,6 +78,11 @@
   - **Only for provider authors, and still open to change.** Its version follows 0.x rules: a breaking change bumps the minor version (0.1 → 0.2), so pin it exactly. In this release it ships as `0.0.14-alpha`, together with JobMaster.
 - **The packages now include the API documentation**, so your IDE shows it as you type. The comments were also reviewed against the code, and the wrong or outdated ones corrected.
 
+### Changed
+
+- **Jobs start sooner.** A job that is already due now starts on the worker's next check (every 250 ms) when there's room for it, instead of waiting for the next batch save, which ran every 5 to 15 seconds. It's also one database write less per job.
+- **Workers reuse a slot sooner after each job.** The pause after a job now goes from 250 ms (`VeryLow` priority) down to 25 ms (`Critical`), instead of 1 s down to 100 ms, so a busy worker runs more jobs per second.
+
 ### Fixed
 
 - **Finished data is no longer deleted when its archive cluster isn't configured in the app.** The target of `DataRetentionTtl(ttl, targetArchivedClusterId)` is saved with the cluster, so a worker in an app that sets no retention uses it too. If that app didn't configure the archive cluster, finished jobs and ended recurring schedules were deleted without being archived. They're now kept, with an error in the logs, until a worker runs in an app that configures it.

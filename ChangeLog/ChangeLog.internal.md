@@ -6,6 +6,26 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Execution engine: due staged jobs skip the flush, shorter priority delay (2026-12-20)
+The BackWave benchmark showed two waits in `JobsExecutionEngine`: paced runs were capped by the flush timer (a job
+staged in `jobsToFlush` reaches `OnBoardingControl` only at the next `FlushToOnBoardingControlAsync`, every 5 to 15 s,
+p50 9.3 s), and drain runs by the slot hold after each job (`GetPriorityDelay`, 76 jobs/s, 189 without it).
+- **Shortcut:** `PulseInternalAsync` calls the new `EnqueueDueStagedJobsAsync` after `EnqueueJobsAsync`, for an
+  `Active` bucket only. It takes the staged jobs that are due (`GetSafeNextPlanExecutionAt() <= now`), earliest
+  first, up to `TaskQueueControl.CountAvailability()`, and enqueues them directly. No `Onboarded` bulk save:
+  `Onboard()` only sets the status, and `PreEnqueue` saves `Queued` with a versioned update. So one write per job
+  instead of two. A rejected `Enqueue` goes through the same version check as `EnqueueJobsAsync`: back to staging if
+  the version still matches (queue full or stopping), dropped otherwise (cancelled or taken elsewhere). The job's
+  `flushRequeueAttemptCounts` entry is removed when it leaves staging. Jobs not due stay for the flush, whose random
+  interval (anti-deadlock) is unchanged.
+- The `TaskQueueItem` creation moved into `CreateTaskQueueItem(job)`, shared by both paths.
+- `GetPriorityDelay`: 250 / 190 / 125 / 65 / 25 ms (VeryLow → Critical), down from 1 s / 750 / 500 / 250 / 100;
+  the unused `factor` parameter removed.
+- Tests: 7 new in `JobsExecutionEngineTests` (shortcut, not-due job stays staged, queue room limit, no shortcut on a
+  `Completing` / `Lost` bucket, conflict drops the job, full run Queued → Processing → Succeeded with no bulk save).
+  Unit tests 1111/1111 on `net10.0` and `net8.0`, 1074/1074 on the `netstandard2.0` build.
+- Still to do: BackWave before/after (drain jobs/s, paced p50 / p95).
+
 #### `JobMaster.Sdk`: the provider SDK, and every storage provider off `InternalsVisibleTo` (2026-12-11 – 2026-12-14)
 Branch `0.0.14/sdk`. Before, the six storage providers built against `JobMaster`'s internals through
 `InternalsVisibleTo` (about 140 engine types), so nobody outside the repo could write one, and any engine refactor

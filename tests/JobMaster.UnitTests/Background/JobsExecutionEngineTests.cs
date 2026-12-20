@@ -193,6 +193,141 @@ public class JobsExecutionEngineTests
         f.Engine.TaskQueueControl.CountWaiting().Should().Be(0);
     }
 
+    // ── PulseAsync / due staged jobs skip the flush ───────────────────────────
+
+    [Fact]
+    public async Task PulseAsync_WhenStagedJobIsDueAndQueueHasRoom_ShouldEnqueueItWithoutTheOnboardedSave()
+    {
+        var f = JobsExecutionEngineFixture.Create();
+        await MoveNextFlushAheadAsync(f);
+
+        var job = JobsExecutionEngineFixture.CreateInBucketJob();
+        await f.Engine.TryOnBoardingJobAsync(job);
+
+        await f.Engine.PulseAsync();
+
+        f.BulkUpdateWatcher.Should().NotContain(j => j.Id == job.Id);
+        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobRecordStatus.Queued);
+        f.Engine.TaskQueueControl.Contains(job.Id.ToString()).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PulseAsync_WhenStagedJobIsNotDue_ShouldKeepItStagedForTheFlush()
+    {
+        var f = JobsExecutionEngineFixture.Create();
+        await MoveNextFlushAheadAsync(f);
+
+        var job = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddSeconds(30));
+        await f.Engine.TryOnBoardingJobAsync(job);
+
+        await f.Engine.PulseAsync();
+
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Id == job.Id);
+        f.Engine.TaskQueueControl.Contains(job.Id.ToString()).Should().BeFalse();
+        // One job in OnBoardingControl (from MoveNextFlushAheadAsync), this one still staged.
+        f.Engine.CountOnBoardingAvailability().Should().Be(f.BufferSize - 2);
+    }
+
+    [Fact]
+    public async Task PulseAsync_WhenMoreDueStagedJobsThanQueueRoom_ShouldKeepTheRestStaged()
+    {
+        // VeryLow: 2 running slots, room for 10 in the waiting queue.
+        var f = JobsExecutionEngineFixture.Create(priority: JobPriority.VeryLow, bufferSize: 20);
+        await MoveNextFlushAheadAsync(f);
+
+        var jobs = JobsExecutionEngineFixture.CreateInBucketJobMany(count: 12);
+        foreach (var job in jobs)
+            await f.Engine.TryOnBoardingJobAsync(job);
+
+        await f.Engine.PulseAsync();
+
+        var jobIds = jobs.Select(j => j.Id).ToHashSet();
+        f.SingleUpdateWatcher.ToList()
+            .Where(j => j.Status == JobRecordStatus.Queued && jobIds.Contains(j.Id))
+            .Select(j => j.Id).Distinct()
+            .Should().HaveCount(10);
+        f.BulkUpdateWatcher.Should().NotContain(j => jobIds.Contains(j.Id));
+        // One job in OnBoardingControl (from MoveNextFlushAheadAsync), two still staged.
+        f.Engine.CountOnBoardingAvailability().Should().Be(f.BufferSize - 1 - 2);
+    }
+
+    [Theory]
+    [InlineData(BucketRecordStatus.Completing)]
+    [InlineData(BucketRecordStatus.Lost)]
+    public async Task PulseAsync_WhenBucketIsNotActive_ShouldNotEnqueueDueStagedJobs(BucketRecordStatus status)
+    {
+        var f = JobsExecutionEngineFixture.Create();
+        await MoveNextFlushAheadAsync(f);
+
+        var job = JobsExecutionEngineFixture.CreateInBucketJob();
+        await f.Engine.TryOnBoardingJobAsync(job);
+
+        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+            .Returns(new BucketRecord { ClusterId = f.ClusterId, Id = f.BucketId, Status = status });
+
+        await f.Engine.PulseAsync();
+
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Id == job.Id && j.Status == JobRecordStatus.Queued);
+        f.Engine.TaskQueueControl.Contains(job.Id.ToString()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task PulseAsync_WhenDueStagedJobWasTakenElsewhere_ShouldDropItInsteadOfStagingItAgain()
+    {
+        var f = JobsExecutionEngineFixture.Create();
+        await MoveNextFlushAheadAsync(f);
+
+        var job = JobsExecutionEngineFixture.CreateInBucketJob();
+        await f.Engine.TryOnBoardingJobAsync(job);
+
+        // PreEnqueue's save conflicts, and master holds a newer version.
+        f.Ops.Setup(x => x.Update(It.Is<JobRecord>(j => j.Id == job.Id), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler>()))
+            .Throws(new StorageVersionConflictException(job.Id, nameof(JobRecord), job.Version));
+        f.Jobs.Setup(x => x.CheckVersionAsync(job.Id, It.IsAny<string?>())).ReturnsAsync(false);
+
+        await f.Engine.PulseAsync();
+
+        f.Engine.TaskQueueControl.Contains(job.Id.ToString()).Should().BeFalse();
+        // Only the job from MoveNextFlushAheadAsync is left (in OnBoardingControl): nothing staged.
+        f.Engine.CountOnBoardingAvailability().Should().Be(f.BufferSize - 1);
+    }
+
+    [Fact]
+    public async Task Simulate_WhenStagedJobIsDue_ShouldRunWithoutWaitingForTheFlush()
+    {
+        var f = JobsExecutionEngineFixture.Create();
+        f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
+        await MoveNextFlushAheadAsync(f);
+
+        var job = JobsExecutionEngineFixture.CreateInBucketJob();
+        await f.Engine.TryOnBoardingJobAsync(job);
+
+        await f.Engine.PulseAsync();
+        await Task.Delay(TimeSpan.FromSeconds(1));
+
+        f.MasterHandler.ExecutionCount.Should().Be(1);
+        f.BulkUpdateWatcher.Should().NotContain(j => j.Id == job.Id);
+        var updates = f.SingleUpdateWatcher.Where(j => j.Id == job.Id).Select(j => j.Status).ToList();
+        updates.Should().Equal(JobRecordStatus.Queued, JobRecordStatus.Processing, JobRecordStatus.Succeeded);
+    }
+
+    /// <summary>
+    /// Runs a first pulse on an Active bucket with a job that isn't due: that first flush sets the next
+    /// one 5 to 15 s ahead, so later pulses in the test don't flush. Leaves that job in OnBoardingControl.
+    /// </summary>
+    private static async Task MoveNextFlushAheadAsync(EngineFixture f)
+    {
+        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+            .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
+
+        var notDue = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddSeconds(30));
+        await f.Engine.TryOnBoardingJobAsync(notDue);
+        await f.Engine.PulseAsync();
+
+        f.BulkUpdateWatcher.Should().ContainSingle(j => j.Id == notDue.Id);
+        f.BulkUpdateWatcher.Clear();
+    }
+
     // ── PulseAsync / Completing ───────────────────────────────────────────────
 
     [Fact]
@@ -355,7 +490,7 @@ public class JobsExecutionEngineTests
     [Fact]
     public async Task Simulate_SinglePulse_ShouldExecuteAllReadyJobs()
     {
-        // High priority = 5 parallel slots, 250 ms priority delay per slot.
+        // High priority = 5 parallel slots, 65 ms priority delay per slot.
         // 5 jobs fit in one pulse and run concurrently — 1 s wait is ample.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
