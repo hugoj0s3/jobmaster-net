@@ -15,10 +15,10 @@ namespace JobMaster.Engine.Background.Runners;
 
 /// <summary>
 /// Periodically scans all registered agent workers and removes records for those that are
-/// dead (<see cref="JobMaster.Engine.Abstractions.Models.Agents.SdkAgentWorkerRecords.IsAlive"/>() = false)
+/// dead (<see cref="JobMaster.Sdk.Models.SdkAgentWorkerRecords.IsAlive"/>() = false)
 /// once their last heartbeat is older than the combined heartbeat-threshold + cleanup-grace-period.
 /// The current worker is always skipped.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class CleanupDeadWorkerRunner : JobMasterRunner, ICleanupDeadWorkerRunner
 {

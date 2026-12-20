@@ -3,7 +3,8 @@ using Microsoft.Extensions.Options;
 
 namespace JobMaster.Api.AspNetCore.Auth;
 
-/// Default implementation: 
+/// <summary>
+/// Default implementation:
 /// - If authentication is NOT required, access is always granted.
 /// - If authentication IS required, identity must be authenticated.
 /// </summary>

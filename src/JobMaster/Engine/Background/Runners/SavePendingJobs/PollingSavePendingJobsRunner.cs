@@ -26,7 +26,7 @@ namespace JobMaster.Engine.Background.Runners.SavePendingJobs;
 /// bucket is available, this worker's engine, or a selected bucket), bulk inserts it, acks the messages of every job
 /// now on master, then dispatches the jobs this tick inserted. A message not acked (job not confirmed on master, or
 /// the worker stopped) is leased again once its lease (<see cref="JobSavePendingOperation.LeaseFor"/>) ends.
-/// Runs every <see cref="SucceedInterval"/> while the bucket is healthy.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/> while the bucket is healthy.
 /// </summary>
 internal class PollingSavePendingJobsRunner : BucketRunner, ISavePendingJobsRunner
 {

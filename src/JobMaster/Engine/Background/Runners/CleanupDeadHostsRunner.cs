@@ -9,7 +9,7 @@ namespace JobMaster.Engine.Background.Runners;
 
 /// <summary>
 /// Removes host records that have not sent a heartbeat within the dead-host threshold.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class CleanupDeadHostsRunner : JobMasterRunner, ICleanupDeadHostsRunner
 {

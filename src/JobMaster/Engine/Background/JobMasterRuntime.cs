@@ -209,7 +209,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             modelToSave.AdditionalConfig = clusterDefinition.AdditionalConfig ?? modelToSave.AdditionalConfig;
             modelToSave.TransientThreshold = clusterDefinition.TransientThreshold ?? modelToSave.TransientThreshold;
             modelToSave.DataRetentionTtl = clusterDefinition.DataRetentionTtl ?? modelToSave.DataRetentionTtl;
-            modelToSave.TargetArchivedClusterId = clusterDefinition.TargetArchivedClusterId ?? modelToSave.TargetArchivedClusterId;
+            modelToSave.TargetArchivedClusterId = clusterDefinition.ResolveTargetArchivedClusterId(modelToSave.TargetArchivedClusterId);
             // Never cleared, only replaced: an archived cluster moves late jobs/schedules there.
             modelToSave.TargetActiveClusterId = clusterDefinition.TargetActiveClusterId ?? modelToSave.TargetActiveClusterId;
             modelToSave.ClusterMode = clusterDefinition.ClusterMode?.ToRecord() ?? modelToSave.ClusterMode;
@@ -842,7 +842,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
     /// <summary>
     /// Process exit: stops every worker the way any immediate stop does (its runners' cleanup, then its buckets handed
-    /// over), all in parallel, each within <paramref name="timeout"/>.
+    /// over), all in parallel, each within a time limit.
     /// </summary>
     public async ValueTask DisposeAsync()
     {

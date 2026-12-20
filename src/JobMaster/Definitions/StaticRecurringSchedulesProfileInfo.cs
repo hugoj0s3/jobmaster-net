@@ -26,7 +26,10 @@ public class StaticRecurringSchedulesProfileInfo
     /// </summary>
     public string? ClusterId { get; private set; }
 
-    /// <summary>The worker lane, or <c>null</c> if the profile targets any lane.</summary>
+    /// <summary>
+    /// The worker lane, or <c>null</c> if the profile declares none — each schedule then uses its handler's own
+    /// lane, else the default lane (workers without a lane).
+    /// </summary>
     public string? WorkerLane { get; private set; }
 
     /// <summary>

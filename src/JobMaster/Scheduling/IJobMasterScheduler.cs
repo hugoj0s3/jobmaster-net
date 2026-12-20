@@ -28,7 +28,7 @@ public interface IJobMasterScheduler
     /// </summary>
     /// <param name="msgData">Optional payload passed to the handler.</param>
     /// <param name="clusterId">Target cluster ID. Falls back to <c>[JobMasterClusterId]</c> attribute, then the default cluster.</param>
-    /// <param name="priority">Execution priority. Falls back to <c>[JobPriority]</c> attribute, then <see cref="JobPriority.Medium"/>.</param>
+    /// <param name="priority">Execution priority. Falls back to <c>[JobMasterPriority]</c> attribute, then <see cref="JobPriority.Medium"/>.</param>
     /// <param name="workerLane">Routes the job to a dedicated worker lane. Falls back to <c>[JobMasterWorkerLane]</c> attribute, then null (default lane).</param>
     /// <param name="timeout">Maximum execution time. Falls back to <c>[JobMasterTimeout]</c> attribute, then the cluster default.</param>
     /// <param name="maxNumberOfRetries">Max retries on failure. Falls back to <c>[JobMasterMaxNumberOfRetries]</c> attribute, then the cluster default.</param>
@@ -45,10 +45,10 @@ public interface IJobMasterScheduler
     /// <summary>
     /// Schedules <typeparamref name="T"/> to run at the specified UTC date and time.
     /// </summary>
-    /// <param name="dateTime">UTC date and time when the job should execute.</param>
-    /// <inheritdoc cref="OnceNow{T}" select="param[@name!='dateTime']"/>
+    /// <param name="scheduledAt">UTC date and time when the job should execute.</param>
+    /// <inheritdoc cref="OnceNow{T}" path="param[@name!='scheduledAt']"/>
     JobScheduleReceipt OnceAt<T>(
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData = null,
         string? clusterId = null,
         JobPriority? priority = null,
@@ -61,7 +61,7 @@ public interface IJobMasterScheduler
     /// Schedules <typeparamref name="T"/> to run after the specified delay from now.
     /// </summary>
     /// <param name="after">How long to wait before executing the job.</param>
-    /// <inheritdoc cref="OnceNow{T}" select="param[@name!='after']"/>
+    /// <inheritdoc cref="OnceNow{T}" path="param[@name!='after']"/>
     JobScheduleReceipt OnceAfter<T>(
         TimeSpan after,
         IWritableMessageData? msgData = null,
@@ -116,7 +116,7 @@ public interface IJobMasterScheduler
     /// <param name="expression">Compiled recurrence expression controlling the firing cadence.</param>
     /// <param name="data">Optional payload passed to the handler on each firing.</param>
     /// <param name="clusterId">Target cluster ID. Falls back to <c>[JobMasterClusterId]</c> attribute, then the default cluster.</param>
-    /// <param name="priority">Execution priority for each fired job. Falls back to <c>[JobPriority]</c> attribute, then <see cref="JobPriority.Medium"/>.</param>
+    /// <param name="priority">Execution priority for each fired job. Falls back to <c>[JobMasterPriority]</c> attribute, then <see cref="JobPriority.Medium"/>.</param>
     /// <param name="workerLane">Routes fired jobs to a dedicated worker lane. Falls back to <c>[JobMasterWorkerLane]</c> attribute, then null (default lane).</param>
     /// <param name="timeout">Maximum execution time per fired job. Falls back to <c>[JobMasterTimeout]</c> attribute, then the cluster default.</param>
     /// <param name="maxNumberOfRetries">Max retries per fired job. Falls back to <c>[JobMasterMaxNumberOfRetries]</c> attribute, then the cluster default.</param>
@@ -160,7 +160,7 @@ public interface IJobMasterScheduler
     /// </summary>
     /// <param name="expressionTypeId">The ID of the recurrence expression compiler to use.</param>
     /// <param name="expression">The raw recurrence expression string interpreted by the compiler.</param>
-    /// <inheritdoc cref="Recurring{T}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)" select="param[@name!='expressionTypeId' and @name!='expression']"/>
+    /// <inheritdoc cref="Recurring{T}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)" path="param[@name!='expressionTypeId' and @name!='expression']"/>
     RecurringScheduleReceipt Recurring<T>(
         string expressionTypeId,
         string expression,

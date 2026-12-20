@@ -23,7 +23,7 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// calls <c>ReadyToDrain</c> on each eligible bucket. Drain-mode workers are preferred
 /// (with a weighted probability) to consolidate drain activity. A per-bucket distributed
 /// lock prevents concurrent reassignment across coordinator workers.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class AssignedLostBucketsRunner : JobMasterRunner, IAssignedLostBucketsRunner
 {

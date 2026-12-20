@@ -23,10 +23,10 @@ public class RecurringScheduleContext
     /// <summary>UTC timestamp when this schedule was created.</summary>
     public DateTime CreatedAt { get; internal set; }
 
-    /// <summary>Whether this schedule is dynamic (created at runtime) or static (declared in a profile).</summary>
+    /// <summary>Whether this schedule is dynamic (created at runtime) or static (declared in a profile or with a schedule attribute).</summary>
     public RecurringScheduleType RecurringScheduleType { get; internal set; }
 
-    /// <summary>Static definition ID, populated when this schedule originates from a static profile.</summary>
+    /// <summary>Static definition ID, populated when this schedule is static.</summary>
     public string? StaticDefinitionId { get; internal set; }
 
     /// <summary>The compiled recurrence expression that controls the firing cadence.</summary>

@@ -14,7 +14,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// definitions cluster-wide that have not been refreshed for over one hour, indicating
 /// the owning process is no longer running them. A distributed lock prevents concurrent
 /// execution across coordinator workers.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class StaticRecurringDefinitionsKeepAliveRunner : JobMasterRunner, IStaticRecurringDefinitionsKeepAliveRunner
 {

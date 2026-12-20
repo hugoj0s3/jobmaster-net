@@ -4,7 +4,7 @@ namespace JobMaster.RavenDB;
 
 /// <summary>
 /// Shared naming scheme for every RavenDB domain: one collection per logical domain
-/// (<paramref name="collection"/>), prefixed to avoid colliding with unrelated data in a shared
+/// (<c>collection</c>), prefixed to avoid colliding with unrelated data in a shared
 /// database, with document IDs compounded by <c>ClusterId</c> so cluster-scoped bulk operations are a
 /// cheap ID-prefix stream instead of a collection scan + field filter.
 /// </summary>

@@ -7,12 +7,19 @@ namespace JobMaster;
 /// </summary>
 public class JobDefinitionConfig
 {
+    /// <summary>Creates the definition. Everything but <paramref name="jobDefinitionId"/> is optional.</summary>
     /// <param name="jobDefinitionId">
     /// Stable, human-readable ID identifying the job definition. Required — unlike
     /// <see cref="JobMasterDefinitionIdAttribute"/>'s optional ID, this has no
     /// type-name fallback, since a definition used for publisher/consumer separation should not
     /// depend on a type name that only the consumer even sees.
     /// </param>
+    /// <param name="clusterId">Cluster the job runs on. Falls back to the default cluster.</param>
+    /// <param name="priority">Execution priority. Falls back to <see cref="JobPriority.Medium"/>.</param>
+    /// <param name="workerLane">Worker lane the job is routed to. Falls back to the default lane (workers without a lane).</param>
+    /// <param name="timeout">Maximum execution time. Falls back to the cluster default.</param>
+    /// <param name="maxNumberOfRetries">Max retries on failure; 0 or more. Falls back to the cluster default.</param>
+    /// <param name="metadata">Optional key-value metadata passed to the handler.</param>
     public JobDefinitionConfig(
         string jobDefinitionId,
         string? clusterId = null,

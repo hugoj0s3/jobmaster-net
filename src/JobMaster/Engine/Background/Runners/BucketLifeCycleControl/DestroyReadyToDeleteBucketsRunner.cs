@@ -19,7 +19,7 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// via the dispatcher that no jobs remain; if jobs are still present or <c>DeletesAt</c>
 /// is null, the bucket is reverted to <c>Lost</c> for re-evaluation. A distributed lock
 /// prevents concurrent destruction across coordinator workers.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner, IDestroyReadyToDeleteBucketsRunner
 {

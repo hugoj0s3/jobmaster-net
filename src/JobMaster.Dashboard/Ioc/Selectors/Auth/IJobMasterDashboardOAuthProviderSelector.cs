@@ -1,7 +1,7 @@
 namespace JobMaster.Dashboard;
 
 /// <summary>
-/// Per-provider OAuth configuration selector, returned by <see cref="IJobMasterDashboardOAuthSelector.AddOAuthProvider(string,string,string,string,string)"/>.
+/// Per-provider OAuth configuration selector, returned by <see cref="IJobMasterDashboardOAuthSelector.AddOAuthProvider"/>.
 /// Extends <see cref="IJobMasterDashboardOAuthSelector"/>, so every group-level method
 /// (<c>WithTokenIssuer</c>, <c>WithStorage</c>, another <c>AddOAuthProvider(...)</c>, ...) stays
 /// directly callable from here too — there's no separate step needed to "finish" a provider and

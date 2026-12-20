@@ -10,7 +10,7 @@ namespace JobMaster.Engine.Background.Runners;
 /// <summary>
 /// Sends a heartbeat for the current <c>AgentConnection</c> on every tick, keeping its
 /// registration alive in the master store so other runners can detect it as active.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class KeepAliveAgentConnectionRunner : AgentConnectionAwareRunner, IKeepAliveAgentConnectionRunner
 {

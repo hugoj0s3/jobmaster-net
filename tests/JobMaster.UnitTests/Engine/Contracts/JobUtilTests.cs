@@ -149,10 +149,10 @@ public class JobUtilTests
     }
 
     [Fact]
-    public void GetMaxNumberOfRetries_WhenResultGreaterThan10_Throws()
+    public void GetMaxNumberOfRetries_WhenValueIsHigh_IsNotCapped()
     {
-        var act = () => JobUtil.GetMaxNumberOfRetries(typeof(MasterHandlerWithHighRetries), maxNumberOfRetries: null, masterConfig: null);
-        act.Should().Throw<ArgumentException>().WithMessage("*less than or equal to 10*");
+        JobUtil.GetMaxNumberOfRetries(typeof(MasterHandlerWithHighRetries), maxNumberOfRetries: null, masterConfig: null)
+            .Should().Be(11);
     }
 
     [Fact]

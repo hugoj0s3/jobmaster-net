@@ -18,7 +18,7 @@ internal sealed class WorkerJsonConfig
     /// </summary>
     public int? TransferBatchSize { get; set; }
     /// <summary>
-    /// Maximum job buckets held in the worker's local in-memory buffer.
+    /// Maximum jobs each bucket of the worker holds in memory.
     /// Maps to <see cref="JobMaster.JobMasterDefaults.Worker.BucketBufferSize"/> when omitted.
     /// </summary>
     public int? BucketBufferSize { get; set; }

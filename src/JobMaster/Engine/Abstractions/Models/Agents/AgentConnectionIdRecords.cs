@@ -6,7 +6,7 @@ namespace JobMaster.Engine.Abstractions.Models.Agents;
 /// <summary>
 /// The engine side of an <see cref="AgentConnectionIdRecord"/>: whether its cluster is configured and ready.
 /// </summary>
-public static class AgentConnectionIdRecords
+internal static class AgentConnectionIdRecords
 {
     public static bool IsValid(this AgentConnectionIdRecord agentConnectionId)
     {

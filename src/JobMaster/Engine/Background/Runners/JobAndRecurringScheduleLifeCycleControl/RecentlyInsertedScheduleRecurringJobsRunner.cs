@@ -22,7 +22,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// immediately plans their first job occurrences, bypassing the coverage-based scan used
 /// by <see cref="ScheduleRecurringJobsRunner"/>. If the distributed lock cannot be acquired,
 /// the IDs are re-enqueued for the next tick.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class RecentlyInsertedScheduleRecurringJobsRunner : JobMasterRunner, IRecentlyInsertedScheduleRecurringJobsRunner
 {

@@ -15,7 +15,7 @@ namespace JobMaster.Engine.Background.Runners.DrainRunners;
 /// been idle (no jobs in the dispatcher) for at least <c>BucketNoJobsBeforeReadyToDelete</c>.
 /// Skips immediately if no bucket ID is set or the bucket is not in <c>Draining</c> status.
 /// Calls <c>ReadyToDelete()</c> on the bucket model and stops itself after the transition.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class MarkBucketReadyToDeleteRunner : BucketRunner, IMarkBucketReadyToDeleteRunner
 {

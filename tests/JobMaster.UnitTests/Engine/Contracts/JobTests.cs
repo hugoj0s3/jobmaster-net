@@ -222,12 +222,13 @@ public class JobTests
     }
 
     [Fact]
-    public void New_WhenMaxNumberOfRetriesGreaterThan10_Throws()
+    public void New_WhenMaxNumberOfRetriesIsHigh_IsNotCapped()
     {
         var clusterId = "cluster";
 
-        var act = () => Job.New(clusterId, typeof(JobMasterHandlerForTestHighRetriesAttribute));
-        act.Should().Throw<ArgumentException>().WithMessage("*MaxNumberOfRetries*");
+        Job.New(clusterId, typeof(JobMasterHandlerForTestHighRetriesAttribute)).MaxNumberOfRetries.Should().Be(11);
+        Job.New(clusterId, typeof(JobMasterHandlerForTestHighRetriesAttribute), maxNumberOfRetries: int.MaxValue)
+            .MaxNumberOfRetries.Should().Be(int.MaxValue);
     }
 
     [Fact]
@@ -357,13 +358,12 @@ public class JobTests
     }
 
     [Fact]
-    public void New_ConfigOverload_WhenMaxNumberOfRetriesGreaterThan10_Throws()
+    public void New_ConfigOverload_WhenMaxNumberOfRetriesIsHigh_IsNotCapped()
     {
         var clusterId = "cluster";
-        var config = new JobDefinitionConfig("orders.process.badretries", maxNumberOfRetries: 11);
+        var config = new JobDefinitionConfig("orders.process.highretries", maxNumberOfRetries: 11);
 
-        var act = () => Job.New(clusterId, config);
-        act.Should().Throw<ArgumentException>().WithMessage("*MaxNumberOfRetries*");
+        Job.New(clusterId, config).MaxNumberOfRetries.Should().Be(11);
     }
 
     [Fact]

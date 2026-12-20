@@ -49,12 +49,12 @@ internal sealed class AgentWorkerSelector : IAgentWorkerSelector
     {
         if (leadTime > JobMasterConstants.OnBoardingWindow)
         {
-            throw new ArgumentException($"buffet buffer lead time must be greater than: {JobMasterConstants.OnBoardingWindow}");
+            throw new ArgumentException($"BucketBufferLeadTime must be at most {JobMasterConstants.OnBoardingWindow} (got {leadTime}).", nameof(leadTime));
         }
 
         if (leadTime < TimeSpan.FromMilliseconds(250))
         {
-            throw new ArgumentException($"buffer lead time must be lower than: {TimeSpan.FromMilliseconds(250)}");
+            throw new ArgumentException($"BucketBufferLeadTime must be at least {TimeSpan.FromMilliseconds(250)} (got {leadTime}).", nameof(leadTime));
         }
         
         worker.BucketBufferLeadTime = leadTime;

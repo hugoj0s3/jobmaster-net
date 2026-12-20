@@ -29,7 +29,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// <summary>
 /// Acquires <c>OnMaster</c> jobs not yet past the transient threshold and assigns them to
 /// the best available bucket, then dispatches each job to its target bucket. Uses a
-/// two-tier probe/execute pattern: every <see cref="SucceedInterval"/> a cheap
+/// two-tier probe/execute pattern: every <see cref="JobMasterRunner.SucceedInterval"/> a cheap
 /// <c>COUNT + MIN(NextPlanExecutionAt)</c> probe determines whether to run immediately
 /// (imminent path, time-bucketed distributed lock) or defer to the scan-plan interval
 /// (scan-plan path, slot-based distributed lock). Only runs when the cluster is in

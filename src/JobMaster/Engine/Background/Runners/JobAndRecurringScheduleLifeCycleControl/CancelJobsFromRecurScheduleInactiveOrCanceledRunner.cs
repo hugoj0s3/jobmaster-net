@@ -26,7 +26,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// <c>JobsExecutionEngine</c>. The number of distributed lock slots scales with workload:
 /// <c>ceil(count / transferBatchSize)</c>, so a single slot suffices when there is little
 /// to cancel and multiple workers can run in parallel when the backlog is large.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRunner, ICancelJobsFromRecurScheduleInactiveOrCanceledRunner
 {

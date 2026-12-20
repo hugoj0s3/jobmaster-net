@@ -21,7 +21,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// is about to expire. Only runs when the cluster is in <c>ClusterMode.Active</c>.
 /// Uses a scan-plan with slot-based distributed locking to coordinate safely across
 /// multiple coordinator workers. Delegates to <c>IRecurringSchedulePlanner</c> per schedule.
-/// Runs approximately every <see cref="SucceedInterval"/>, adjusted by the scan plan.
+/// Runs approximately every <see cref="JobMasterRunner.SucceedInterval"/>, adjusted by the scan plan.
 /// </summary>
 internal class ScheduleRecurringJobsRunner : JobMasterRunner, IScheduleRecurringJobsRunner
 {

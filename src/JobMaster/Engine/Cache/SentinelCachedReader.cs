@@ -67,7 +67,7 @@ internal class SentinelCachedReader
     /// <param name="cacheKey">Key the value is stored under in the in-memory cache.</param>
     /// <param name="sentinelKey">Sentinel key consulted to decide whether the cached entry
     /// is still fresh. Producers of changes to the underlying data must call
-    /// <see cref="IMasterChangesSentinelService.NotifyChanges"/> with this same key.</param>
+    /// <c>IMasterChangesSentinelService.NotifyChanges</c> with this same key.</param>
     /// <param name="factory">Invoked exactly once per cache miss/staleness across concurrent
     /// callers. May return <see langword="null"/>; the result is cached either way.</param>
     /// <param name="allowedDiscrepancy">Forwarded to

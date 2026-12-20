@@ -5,7 +5,7 @@ namespace JobMaster.Dashboard;
 
 /// <summary>
 /// Group-level OAuth configuration selector. Unlike every other <c>Config*Auth()</c> method (each
-/// a singleton), OAuth supports multiple simultaneous providers — call <see cref="AddOAuthProvider(string,string,string,string,string)"/>
+/// a singleton), OAuth supports multiple simultaneous providers — call <see cref="AddOAuthProvider"/>
 /// repeatedly to add as many as needed. Everything here — providers, the shared token-issuer
 /// default, and flow-state storage — is consolidated under this one entry point. These methods
 /// also stay reachable after configuring a specific provider, since <see cref="IJobMasterDashboardOAuthProviderSelector"/>
@@ -58,7 +58,7 @@ public interface IJobMasterDashboardOAuthSelector
     /// Sets the label shown for the merged OAuth tab in the dashboard's login screen (every
     /// configured provider is grouped under one tab, rather than one tab per provider). Defaults
     /// to "OAuth" if never called. Named distinctly from <c>WithDisplayName</c> (used per-provider,
-    /// on the selector <see cref="AddOAuthProvider(string,string,string,string,string)"/> returns)
+    /// on the selector <see cref="AddOAuthProvider"/> returns)
     /// to avoid the two colliding on a single selector.
     /// </summary>
     IJobMasterDashboardOAuthSelector WithTabLabel(string label);

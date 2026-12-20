@@ -10,7 +10,7 @@ public static class JobMasterDefaults
     /// <summary>Default maximum execution time per job: 1 minute.</summary>
     public static readonly TimeSpan DefaultJobTimeout = TimeSpan.FromMinutes(1);
 
-    /// <summary>Default window before a dispatched-but-unacknowledged job is requeued: 10 minutes.</summary>
+    /// <summary>Default look-ahead window for dispatching jobs from the master database to a bucket: 10 minutes.</summary>
     public static readonly TimeSpan TransientThreshold = TimeSpan.FromMinutes(10);
 
     /// <summary>Default maximum number of automatic retries per failed job: 3.</summary>
@@ -46,10 +46,10 @@ public static class JobMasterDefaults
         /// <summary>Default number of jobs pulled from the master per transfer cycle: 1000.</summary>
         public const int TransferBatchSize = 1000;
 
-        /// <summary>Default local in-memory bucket buffer capacity: 250.</summary>
+        /// <summary>Default number of jobs each bucket holds in memory, ready to run: 250.</summary>
         public const int BucketBufferSize = 250;
 
-        /// <summary>Default look-ahead window for pre-fetching job buckets: 15 seconds.</summary>
+        /// <summary>Default time before its scheduled time that a job is loaded into memory: 15 seconds.</summary>
         public static readonly TimeSpan BucketBufferLeadTime = TimeSpan.FromSeconds(15);
 
         /// <summary>Cap applied when no explicit <c>ParallelismFactor</c> is set: the worker
@@ -57,7 +57,7 @@ public static class JobMasterDefaults
         /// value, rather than a fixed multiplier.</summary>
         public const double MaxParallelismFactor = 10;
 
-        /// <summary>Default concurrent execution slots per priority level: 1.</summary>
+        /// <summary>Default number of buckets per priority level: 1.</summary>
         public const int BucketQtyPerPriority = 1;
 
         /// <summary>Default worker operational mode: <see cref="AgentWorkerMode.Full"/>.</summary>

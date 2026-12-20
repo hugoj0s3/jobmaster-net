@@ -6,10 +6,9 @@ public static class JobMasterStringUtils
 {
     /// <summary>
     /// Validates that a string is valid for use as an ID in JobMaster system
-    /// Only allows letters, numbers, underscore, hyphen, and dot
+    /// Only allows letters, numbers, underscore, hyphen, dot and colon
     /// </summary>
     /// <param name="value">The string value to validate</param>
-    /// <param name="acceptColon"></param>
     /// <returns>True if the string format is valid for ID use, false otherwise</returns>
     public static bool IsValidForId(string value)
     {

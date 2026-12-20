@@ -253,6 +253,25 @@ public class DeleteOldFinalJobsRunnerTests
         f.LogsRepository.Logs.Should().ContainSingle(l => l.Id == unconfirmedLog.Id);
     }
 
+    [Fact]
+    public async Task OnTickAsync_WhenArchiveIsNotConfiguredInThisApp_ShouldKeepEverything()
+    {
+        var f = RunnerFixture.Create();
+        f.ClusterConfig.Config = ConfigWithTtl(TimeSpan.FromDays(7));
+        f.ClusterConfig.Config.TargetArchivedClusterId = $"archive-{JobMasterRandomUtil.NewGuid4():N}"; // no factory for it
+
+        var oldJob = RunnerFixture.FinalizedJob(DateTime.UtcNow.AddDays(-30));
+        f.JobsRepository.Jobs.Add(oldJob);
+        f.LogsRepository.Logs.Add(JobExecutionLog(f.ClusterId, oldJob.Id));
+
+        var runner = new DeleteOldFinalJobsRunner(f.Worker.Object);
+        var result = await runner.OnTickAsync(CancellationToken.None);
+
+        result.Status.Should().Be(TickResultStatus.Skipped);
+        f.JobsRepository.Jobs.Should().ContainSingle();
+        f.LogsRepository.Logs.Should().ContainSingle();
+    }
+
     private static LogRecord JobExecutionLog(string clusterId, Guid jobId) => new()
     {
         ClusterId = clusterId,

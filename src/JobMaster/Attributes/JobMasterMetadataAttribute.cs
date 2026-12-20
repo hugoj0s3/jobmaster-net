@@ -23,8 +23,6 @@ public class JobMasterMetadataAttribute : Attribute
     public byte? ByteValue { get; set; }
     /// <summary>Double value, set when the attribute is constructed with a <see cref="double"/> value.</summary>
     public double? DoubleValue { get; set; }
-    /// <summary>Decimal value, set when the attribute is constructed with a <see cref="decimal"/> value.</summary>
-    public decimal? DecimalValue { get; set; }
     /// <summary>Boolean value, set when the attribute is constructed with a <see cref="bool"/> value.</summary>
     public bool? BoolValue { get; set; }
     /// <summary>Char value, set when the attribute is constructed with a <see cref="char"/> value.</summary>
@@ -72,13 +70,6 @@ public class JobMasterMetadataAttribute : Attribute
         DoubleValue = value;
     }
 
-    /// <summary>Initializes the attribute with a <see cref="decimal"/> value.</summary>
-    public JobMasterMetadataAttribute(string key, decimal value)
-    {
-        Key = key;
-        DecimalValue = value;
-    }
-
     /// <summary>Initializes the attribute with a <see cref="bool"/> value.</summary>
     public JobMasterMetadataAttribute(string key, bool value)
     {
@@ -103,7 +94,6 @@ public class JobMasterMetadataAttribute : Attribute
             (object?)ShortValue ??
             (object?)ByteValue ??
             (object?)DoubleValue ??
-            (object?)DecimalValue ??
             (object?)BoolValue ??
             (object?)CharValue;
 

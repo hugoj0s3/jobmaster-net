@@ -21,7 +21,7 @@ namespace JobMaster.Engine.Background.Runners.SavePendingRecurringSchedule;
 /// if no bucket ID is set or the bucket is not in an Active or Completing state.
 /// Each tick leases a batch and hands it to <see cref="RecurringScheduleSavePendingOperation.SaveAndAckAsync"/>;
 /// a message not acked is leased again once its lease ends.
-/// Runs every <see cref="SucceedInterval"/> while the bucket is healthy.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/> while the bucket is healthy.
 /// </summary>
 internal class PollingSaveRecurringScheduleRunner : BucketRunner, ISaveRecurringSchedulerRunner
 {

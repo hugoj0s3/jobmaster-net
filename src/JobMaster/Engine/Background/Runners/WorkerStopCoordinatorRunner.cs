@@ -12,7 +12,7 @@ namespace JobMaster.Engine.Background.Runners;
 /// Monitors distributed lock signals to coordinate a worker's two stops (terms in
 /// <see cref="JobMasterStopControlFactory"/>). Detects an immediate-stop lock and calls <c>StopImmediatelyAsync</c>,
 /// or a graceful-stop lock and calls <c>RequestGracefulStop</c>. Once a graceful stop's period has elapsed, forces an
-/// immediate stop. Runs every <see cref="SucceedInterval"/>.
+/// immediate stop. Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class WorkerStopCoordinatorRunner : JobMasterRunner, IWorkerStopCoordinatorRunner
 {

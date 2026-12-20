@@ -125,7 +125,7 @@ internal class Job : JobMasterBaseModel
         job.JobDefinitionId = config.JobDefinitionId;
         job.Priority = config.Priority ?? JobPriority.Medium;
         job.Timeout = config.Timeout ?? masterConfig?.DefaultJobTimeout ?? JobMasterDefaults.DefaultJobTimeout;
-        job.MaxNumberOfRetries = JobUtil.ValidateMaxNumberOfRetries(config.MaxNumberOfRetries ?? masterConfig?.DefaultMaxOfRetryCount ?? JobMasterDefaults.MaxRetryCount);
+        job.MaxNumberOfRetries = config.MaxNumberOfRetries ?? masterConfig?.DefaultMaxOfRetryCount ?? JobMasterDefaults.MaxRetryCount;
         job.Metadata = config.Metadata ?? new Metadata();
         job.WorkerLane = config.WorkerLane;
 

@@ -105,7 +105,7 @@ internal static class JobUtil
             result = maxNumberOfRetries.Value;
         }
 
-        return ValidateMaxNumberOfRetries(result);
+        return result;
     }
 
     public static JobPriority GetJobPriority(Type jobHandlerType, JobPriority? priority)
@@ -126,15 +126,5 @@ internal static class JobUtil
     {
         var jobHandlerType = JobDefinitionIdResolver.GetJobHandlerTypeFromId(jobDefinitionId);
         return jobHandlerType is null ? null : GetJobPriority(jobHandlerType, priority: null);
-    }
-
-    public static int ValidateMaxNumberOfRetries(int maxNumberOfRetries)
-    {
-        if (maxNumberOfRetries > 10)
-        {
-            throw new ArgumentException("MaxNumberOfRetries must be less than or equal to 10.");
-        }
-
-        return maxNumberOfRetries;
     }
 }

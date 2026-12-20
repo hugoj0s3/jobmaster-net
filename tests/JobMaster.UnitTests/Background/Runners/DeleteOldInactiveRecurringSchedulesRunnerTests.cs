@@ -127,6 +127,21 @@ public class DeleteOldInactiveRecurringSchedulesRunnerTests
     }
 
     [Fact]
+    public async Task OnTickAsync_WhenArchiveIsNotConfiguredInThisApp_ShouldKeepEverything()
+    {
+        var f = RunnerFixture.Create();
+        f.ClusterConfig.Config = ConfigWithTtl(TimeSpan.FromDays(7));
+        f.ClusterConfig.Config.TargetArchivedClusterId = $"archive-{JobMasterRandomUtil.NewGuid4():N}"; // no factory for it
+        f.RecurringSchedules.Schedules.Add(TerminatedSchedule(DateTime.UtcNow.AddDays(-30)));
+
+        var runner = new DeleteOldInactiveRecurringSchedulesRunner(f.Worker.Object);
+        var result = await runner.OnTickAsync(CancellationToken.None);
+
+        result.Status.Should().Be(TickResultStatus.Skipped);
+        f.RecurringSchedules.Schedules.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task OnTickAsync_WhenArchiveDoesNotConfirmASchedule_ShouldKeepThatSchedule()
     {
         // Must never delete from the source what isn't confirmed on the archive.

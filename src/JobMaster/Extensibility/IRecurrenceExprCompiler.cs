@@ -8,7 +8,7 @@ namespace JobMaster.Extensibility;
 public interface IRecurrenceExprCompiler
 {
     /// <summary>
-    /// A unique identifier for the recurrence expression type this compiler handles (e.g. <c>"Cron"</c>).
+    /// A unique identifier for the recurrence expression type this compiler handles (e.g. <c>"NaturalCron"</c>).
     /// Must match the type ID stored on the schedule.
     /// </summary>
     public string ExpressionTypeId { get; }

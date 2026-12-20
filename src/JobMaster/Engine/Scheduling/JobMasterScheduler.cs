@@ -68,7 +68,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     }
 
     public JobScheduleReceipt OnceAt<T>(
-        DateTime dateTime, 
+        DateTime scheduledAt, 
         IWritableMessageData? msgData = null, 
         string? clusterId = null,
         JobPriority? priority = null, 
@@ -77,7 +77,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         int? maxNumberOfRetries = null, 
         IWritableMetadata? metadata = null) where T : IJobMasterHandler
     {
-        var job = NewJob<T>(clusterId, msgData, priority, timeout, maxNumberOfRetries, metadata, dateTime, workerLane);
+        var job = NewJob<T>(clusterId, msgData, priority, timeout, maxNumberOfRetries, metadata, scheduledAt, workerLane);
         var jobRawModel = job.ToModel();
         EnsureCanSave(jobRawModel);
         var bucket = SaveJob(jobRawModel);
@@ -269,7 +269,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     }
 
     JobScheduleReceipt IJobMasterSchedulerAdvanced.OnceAt<TDefinition>(
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData,
         string? clusterId,
         JobPriority? priority,
@@ -277,15 +277,15 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         TimeSpan? timeout,
         int? maxNumberOfRetries,
         IWritableMetadata? metadata)
-        => OnceAt(ApplyOverrides(JobDefinitionConfigAttribute.GetConfig(typeof(TDefinition)), priority, workerLane, timeout, maxNumberOfRetries, metadata), dateTime, msgData, clusterId);
+        => OnceAt(ApplyOverrides(JobDefinitionConfigAttribute.GetConfig(typeof(TDefinition)), priority, workerLane, timeout, maxNumberOfRetries, metadata), scheduledAt, msgData, clusterId);
 
     public JobScheduleReceipt OnceAt(
         JobDefinitionConfig config,
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData = null,
         string? clusterId = null)
     {
-        var job = NewJob(clusterId, config, msgData, dateTime);
+        var job = NewJob(clusterId, config, msgData, scheduledAt);
         var jobRawModel = job.ToModel();
         EnsureCanSave(jobRawModel);
         var bucket = SaveJob(jobRawModel);
@@ -294,7 +294,7 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     }
 
     async Task<JobScheduleReceipt> IJobMasterSchedulerAdvanced.OnceAtAsync<TDefinition>(
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData,
         string? clusterId,
         JobPriority? priority,
@@ -302,15 +302,15 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         TimeSpan? timeout,
         int? maxNumberOfRetries,
         IWritableMetadata? metadata)
-        => await OnceAtAsync(ApplyOverrides(JobDefinitionConfigAttribute.GetConfig(typeof(TDefinition)), priority, workerLane, timeout, maxNumberOfRetries, metadata), dateTime, msgData, clusterId);
+        => await OnceAtAsync(ApplyOverrides(JobDefinitionConfigAttribute.GetConfig(typeof(TDefinition)), priority, workerLane, timeout, maxNumberOfRetries, metadata), scheduledAt, msgData, clusterId);
 
     public async Task<JobScheduleReceipt> OnceAtAsync(
         JobDefinitionConfig config,
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData = null,
         string? clusterId = null)
     {
-        var job = NewJob(clusterId, config, msgData, dateTime);
+        var job = NewJob(clusterId, config, msgData, scheduledAt);
         var jobRawModel = job.ToModel();
         EnsureCanSave(jobRawModel);
 
@@ -492,8 +492,8 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     /// Returns <paramref name="config"/> unchanged when no override is set, otherwise a new
     /// <see cref="JobDefinitionConfig"/> with the same <see cref="JobDefinitionConfig.JobDefinitionId"/>
     /// and each override applied on top of <paramref name="config"/>'s own values. Used only by the
-    /// <typeparamref name="TDefinition"/>-generic Advanced overloads, since <paramref name="config"/> there
-    /// comes from <typeparamref name="TDefinition"/>'s fixed, static <see cref="JobDefinitionConfig"/>
+    /// <c>TDefinition</c>-generic Advanced overloads, since <paramref name="config"/> there
+    /// comes from <c>TDefinition</c>'s fixed, static <see cref="JobDefinitionConfig"/>
     /// rather than being built fresh per call.
     /// </summary>
     private static JobDefinitionConfig ApplyOverrides(

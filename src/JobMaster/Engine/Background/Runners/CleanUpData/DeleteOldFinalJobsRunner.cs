@@ -23,7 +23,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// Skipped when no TTL is configured. A distributed lock prevents concurrent purges across
 /// coordinator workers. A <see cref="ConsecutiveBurstLimiter"/> shortens the next interval
 /// when a full batch was deleted, allowing the runner to drain large backlogs quickly before
-/// returning to its normal <see cref="SucceedInterval"/>.
+/// returning to its normal <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner, IDeleteOldFinalJobsRunner
 {
@@ -54,6 +54,23 @@ internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner, IDeleteOldFina
         if (cfg == null || cfg.DataRetentionTtl <= TimeSpan.Zero)
             return OnTickResult.Skipped(SucceedInterval);
 
+        var archiveClusterId = cfg.TargetArchivedClusterId;
+        var archiveFactory = string.IsNullOrEmpty(archiveClusterId)
+            ? null
+            : JobMasterClusterAwareComponentFactories.TryGetFactory(archiveClusterId!);
+
+        // Startup validates the target set in this app's code, but the saved one also applies to an app that doesn't
+        // set it. Checked before the lock, so a worker that can reach the archive isn't held up by this one.
+        if (!string.IsNullOrEmpty(archiveClusterId) && archiveFactory == null)
+        {
+            Logger.Error(
+                $"Archive cluster '{archiveClusterId}' is not configured in this app. Finished jobs are kept here, " +
+                "not archived or deleted, until a worker runs in an app that configures it.",
+                JobMasterLogCategory.Cluster,
+                BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+            return OnTickResult.Skipped(SucceedInterval);
+        }
+
         var cutoff = DateTime.UtcNow - cfg.DataRetentionTtl;
 
         var desiredNext = SucceedInterval;
@@ -68,29 +85,15 @@ internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner, IDeleteOldFina
 
         try
         {
-            var hasArchiveTarget = !string.IsNullOrEmpty(cfg.TargetArchivedClusterId);
-            var archiveFactory = hasArchiveTarget
-                ? JobMasterClusterAwareComponentFactories.TryGetFactory(cfg.TargetArchivedClusterId!)
-                : null;
-
-            if (hasArchiveTarget && archiveFactory == null)
-            {
-                Logger.Critical(
-                    $"Archive cluster '{cfg.TargetArchivedClusterId}' is not reachable from this process. " +
-                    "Finalized jobs are being purged WITHOUT archiving until this is resolved — jobs are being lost.",
-                    JobMasterLogCategory.Cluster,
-                    BackgroundAgentWorker.ClusterConnConfig.ClusterId);
-            }
-
             var purgeCount = 0;
             if (archiveFactory != null)
             {
                 var archiveService = archiveFactory.GetService<IMasterJobIntakeService>();
                 var candidates = await jobsRepo.QueryFinalizedToPurgeAsync(cutoff, BackgroundAgentWorker.TransferBatchSize);
-                var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(cfg.TargetArchivedClusterId!);
+                var maxBatchSize = OperationThrottlerSettingsFactory.GetMasterMaxBatchSize(archiveClusterId!);
                 foreach (var partition in candidates.Partition(maxBatchSize))
                 {
-                    purgeCount += await ArchivePartitionAsync(archiveService, partition.ToList(), cfg.TargetArchivedClusterId!);
+                    purgeCount += await ArchivePartitionAsync(archiveService, partition.ToList(), archiveClusterId!);
                 }
             }
             else

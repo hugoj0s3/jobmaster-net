@@ -18,14 +18,14 @@ public enum BucketStatus
 
     /// <summary>
     /// All in-flight jobs have been returned to master and the engine is idle. The bucket
-    /// is waiting for a drain runner to pick it up and process any remaining
-    /// <c>HeldOnMaster</c> jobs.
+    /// is waiting for a drain runner to pick it up and move any remaining jobs back to
+    /// master (<see cref="JobStatus.OnMaster"/>).
     /// </summary>
     ReadyToDrain = 3,
 
     /// <summary>
-    /// A drain runner has claimed the bucket and is actively moving jobs to <c>HeldOnMaster</c>
-    /// Once it is HeldOnMaster the jobs can be re-assigned to a active bucket.
+    /// A drain runner has claimed the bucket and is moving its jobs back to master
+    /// (<see cref="JobStatus.OnMaster"/>), where they can be assigned to an active bucket.
     /// </summary>
     Draining = 4,
 

@@ -27,7 +27,8 @@ public interface IClusterStandaloneConfigSelector
 
     /// <summary>
     /// Sets the default maximum execution time allowed for a single job.
-    /// Jobs that run longer than this threshold are considered timed out and marked as failed.
+    /// When it passes, <see cref="JobContext.CancellationToken"/> is cancelled. A handler that stops then counts as a
+    /// failed attempt and is retried like any other failure; one that ignores the token keeps running.
     /// Default: <see cref="JobMasterDefaults.DefaultJobTimeout"/> (1 minute).
     /// </summary>
     /// <param name="defaultJobTimeout">The maximum allowed execution duration per job.</param>
@@ -40,7 +41,7 @@ public interface IClusterStandaloneConfigSelector
     /// <summary>
     /// Sets the look-ahead window within which jobs are dispatched from the Master to a bucket.
     /// Jobs scheduled beyond this threshold remain held on the Master until they fall within the window.
-    /// Default: <see cref="JobMasterDefaults.TransientThreshold"/> (10 minutes).
+    /// Default: <see cref="JobMasterDefaults.TransientThreshold"/> (10 minutes). Maximum: 24 hours, checked at startup.
     /// </summary>
     /// <param name="transientThreshold">The look-ahead dispatch window.</param>
     public IClusterStandaloneConfigSelector TransientThreshold(TimeSpan transientThreshold);
@@ -53,7 +54,7 @@ public interface IClusterStandaloneConfigSelector
     /// Sets the maximum number of automatic retries for a failed job before it is permanently marked as failed.
     /// Default: <see cref="JobMasterDefaults.MaxRetryCount"/> (3 retries).
     /// </summary>
-    /// <param name="defaultMaxRetryCount">The number of retry attempts allowed per job.</param>
+    /// <param name="defaultMaxRetryCount">The number of retry attempts allowed per job; 0 or more.</param>
     public IClusterStandaloneConfigSelector DefaultMaxRetryCount(int defaultMaxRetryCount);
 
     /// <inheritdoc cref="DefaultMaxRetryCount"/>
@@ -72,10 +73,10 @@ public interface IClusterStandaloneConfigSelector
     /// <summary>
     /// Sets the maximum byte size for job messages exchanged through the internal pipeline.
     /// Jobs whose payload exceeds this limit will be rejected at submission time.
-    /// Use -1 to disable the limit (not recommended in constrained environments).
+    /// The limit can't be disabled; set a higher value to allow larger messages.
     /// Default: <see cref="JobMasterDefaults.MaxMessageByteSize"/> (128 KB).
     /// </summary>
-    /// <param name="maxMessageByteSize">The maximum message size in bytes.</param>
+    /// <param name="maxMessageByteSize">The maximum message size in bytes; must be greater than 0.</param>
     public IClusterStandaloneConfigSelector MaxMessageByteSize(int maxMessageByteSize);
 
     /// <inheritdoc cref="MaxMessageByteSize"/>
@@ -85,7 +86,8 @@ public interface IClusterStandaloneConfigSelector
     /// <summary>
     /// Sets the IANA time zone ID used when evaluating recurring job schedules (e.g. cron expressions).
     /// Example values: "America/New_York", "Europe/London", "UTC".
-    /// Default: the local system time zone.
+    /// Default: the time zone saved for this cluster, or the machine's own the first time the cluster starts.
+    /// If you don't set it and the machine's time zone differs from the saved one, your app fails at startup.
     /// </summary>
     /// <param name="ianaTimeZoneId">A valid IANA time zone identifier.</param>
     public IClusterStandaloneConfigSelector IanaTimeZoneId(string ianaTimeZoneId);
@@ -106,8 +108,12 @@ public interface IClusterStandaloneConfigSelector
     /// Throws <see cref="ArgumentException"/> for positive values under 10 minutes.
     /// </param>
     /// <param name="targetArchivedClusterId">
-    /// Optional id of another configured cluster to archive finalized jobs and terminated recurring
-    /// schedules to before they're purged here. When null, purged data is deleted outright as before.
+    /// Optional id of a cluster that keeps the history: finished jobs and ended recurring schedules are moved there
+    /// instead of being deleted. Without it, they are deleted, and a target saved earlier is cleared: set the same
+    /// target in every app that sets the retention of this cluster.
+    /// The target must be a <see cref="ClusterMode.Archived"/> cluster configured in this app; checked at startup.
+    /// The target is saved with this cluster, and an app that sets no retention uses the saved one. If that app doesn't
+    /// configure the target, its workers delete nothing: the data is kept here and an error is logged.
     /// </param>
     public IClusterStandaloneConfigSelector DataRetentionTtl(TimeSpan dataRetentionTtl, string? targetArchivedClusterId = null);
 
@@ -127,7 +133,7 @@ public interface IClusterStandaloneConfigSelector
     /// any job handler or static recurring schedule configured for this priority throws at startup;
     /// and scheduling a job at this priority throws at scheduling time.
     /// <see cref="JobPriority.Medium"/> cannot be disabled — it is the fallback for all
-    /// handlers that do not declare an explicit <see cref="JobPriority"/> attribute.
+    /// handlers that do not declare a <see cref="JobMasterPriorityAttribute"/>.
     /// </summary>
     /// <param name="priority">The priority to disable. Must not be <see cref="JobPriority.Medium"/>.</param>
     public IClusterStandaloneConfigSelector DisablePriority(JobPriority priority);
@@ -137,7 +143,8 @@ public interface IClusterStandaloneConfigSelector
     /// </summary>
     /// <param name="workerName">Optional logical name for this worker instance.</param>
     /// <param name="workerLane">
-    /// The lane this worker runs (e.g. "email", "reports"). It runs only jobs with that lane.
+    /// The lane this worker runs (e.g. "email", "reports"; letters, digits, hyphens, underscores; max 25 chars). It
+    /// runs only jobs with that lane.
     /// Default: null — the worker runs jobs that have no lane.
     /// </param>
     /// <param name="parallelismFactor">

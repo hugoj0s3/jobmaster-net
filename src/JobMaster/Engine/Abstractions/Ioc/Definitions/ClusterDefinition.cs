@@ -15,9 +15,9 @@ internal sealed class ClusterDefinition
     public JobMasterConfigDictionary? AdditionalConnConfig { get; set; }
     
     public JobMasterConfigDictionary? AdditionalConfig { get; set; }
-    public int? DefaultMaxRetryCount { get; set; }
+    public int? DefaultMaxRetryCount { get; private set; }
     public TimeSpan? DefaultJobTimeout { get; set; }
-    public int? MaxMessageByteSize { get; set; }
+    public int? MaxMessageByteSize { get; private set; }
     public string? IanaTimeZoneId { get; set; }
     public TimeSpan? TransientThreshold { get; set; }
     public TimeSpan? DataRetentionTtl { get; set; }
@@ -43,6 +43,28 @@ internal sealed class ClusterDefinition
     public IReadOnlyList<TimeSpan>? RetryDelays { get; private set; }
     public Func<JobRetryContext, JobRetryDecision>? RetryInterceptor { get; private set; }
     public Type? RetryInterceptorType { get; private set; }
+
+    // Shared by both selectors' DefaultMaxRetryCount (and ConfigFromJson).
+    public void SetDefaultMaxRetryCount(int defaultMaxRetryCount)
+    {
+        if (defaultMaxRetryCount < 0)
+            throw new ArgumentException(
+                $"DefaultMaxRetryCount cannot be negative (got {defaultMaxRetryCount}).", nameof(defaultMaxRetryCount));
+
+        DefaultMaxRetryCount = defaultMaxRetryCount;
+    }
+
+    // Shared by both selectors' MaxMessageByteSize (and ConfigFromJson).
+    public void SetMaxMessageByteSize(int maxMessageByteSize)
+    {
+        if (maxMessageByteSize <= 0)
+            throw new ArgumentException(
+                $"MaxMessageByteSize must be greater than 0 (got {maxMessageByteSize}). The limit can't be disabled; " +
+                "set a higher value to allow larger messages.",
+                nameof(maxMessageByteSize));
+
+        MaxMessageByteSize = maxMessageByteSize;
+    }
 
     // Shared by both selectors' RetryDelays (and ConfigFromJson).
     public void SetRetryDelays(IEnumerable<TimeSpan> delays)
@@ -98,6 +120,18 @@ internal sealed class ClusterDefinition
                 nameof(dataRetentionTtl));
         DataRetentionTtl = dataRetentionTtl <= TimeSpan.Zero ? TimeSpan.Zero : dataRetentionTtl;
         TargetArchivedClusterId = targetArchivedClusterId;
+    }
+
+    // The retention window and its archive target are one setting: an app that sets the window also decides the target,
+    // so no target means the saved one is cleared. An app that sets neither keeps what's saved.
+    public string? ResolveTargetArchivedClusterId(string? savedTargetArchivedClusterId)
+    {
+        if (DataRetentionTtl.HasValue)
+        {
+            return TargetArchivedClusterId;
+        }
+
+        return TargetArchivedClusterId ?? savedTargetArchivedClusterId;
     }
 
     // Shared by IClusterConfigSelector.MigrateTo and IClusterStandaloneConfigSelector.ClusterMigrateTo.

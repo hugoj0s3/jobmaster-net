@@ -9,6 +9,7 @@ namespace JobMaster;
 public class JobMasterWorkerLaneAttribute : Attribute
 {
     /// <summary>Initializes the attribute with the specified worker lane name.</summary>
+    /// <param name="workerLane">The lane name, as set on the workers that run it (letters, digits, hyphens, underscores; max 25 chars).</param>
     public JobMasterWorkerLaneAttribute(string workerLane)
     {
         this.WorkerLane = workerLane;

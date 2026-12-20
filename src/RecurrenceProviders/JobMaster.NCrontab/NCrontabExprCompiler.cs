@@ -3,7 +3,7 @@ using NCrontab;
 
 namespace JobMaster.NCrontab;
 
-/// <summary>Compiles standard cron expressions via <see cref="NCrontab.CrontabSchedule"/>.</summary>
+/// <summary>Compiles standard cron expressions via <see cref="CrontabSchedule"/>.</summary>
 public class NCrontabExprCompiler : IRecurrenceExprCompiler
 {
     public const string TypeId = "NCrontab";

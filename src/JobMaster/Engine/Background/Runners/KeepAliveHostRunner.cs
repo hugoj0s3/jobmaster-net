@@ -10,7 +10,7 @@ namespace JobMaster.Engine.Background.Runners;
 /// <summary>
 /// Sends a heartbeat for the current <c>Host</c> and calls <c>UpdateStatsAsync</c> on
 /// every tick, keeping the host registration alive and its runtime statistics up to date.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class KeepAliveHostRunner : JobMasterRunner, IKeepAliveHostRunner
 {

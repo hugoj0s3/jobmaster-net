@@ -20,7 +20,7 @@ namespace JobMaster.Engine.Background.Runners;
 /// connection is never removed out from under buckets that still need to drain. A dead protected
 /// connection also emits a critical warning as soon as it's detected, since it's expected to be
 /// more consequential than an unprotected one going down.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class CleanupDeadAgentConnectionsRunner : JobMasterRunner, ICleanupDeadAgentConnectionsRunner
 {

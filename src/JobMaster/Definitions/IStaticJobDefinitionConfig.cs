@@ -11,6 +11,7 @@ namespace JobMaster;
 /// </summary>
 public interface IStaticJobDefinitionConfig
 {
+    /// <summary>The job definition's identity and scheduling configuration.</summary>
     static abstract JobDefinitionConfig Config { get; }
 }
 #else

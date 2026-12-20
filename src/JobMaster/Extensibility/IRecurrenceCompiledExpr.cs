@@ -9,7 +9,7 @@ public interface IRecurrenceCompiledExpr
     /// <summary>The raw recurrence expression string.</summary>
     public string Expression { get; }
 
-    /// <summary>Identifies the compiler type that produced this instance (e.g. <c>"Cron"</c>).</summary>
+    /// <summary>Identifies the compiler type that produced this instance (e.g. <c>"NaturalCron"</c>).</summary>
     public string ExpressionTypeId { get; }
 
     /// <summary>

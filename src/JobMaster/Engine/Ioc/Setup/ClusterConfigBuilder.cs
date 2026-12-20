@@ -366,7 +366,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
 
     public IClusterConfigSelector DefaultMaxRetryCount(int defaultMaxRetryCount)
     {
-        this.clusterDefinition.DefaultMaxRetryCount = defaultMaxRetryCount;
+        this.clusterDefinition.SetDefaultMaxRetryCount(defaultMaxRetryCount);
         return this;
     }
 
@@ -392,7 +392,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
 
     public IClusterConfigSelector MaxMessageByteSize(int maxMessageByteSize)
     {
-        this.clusterDefinition.MaxMessageByteSize = maxMessageByteSize;
+        this.clusterDefinition.SetMaxMessageByteSize(maxMessageByteSize);
         return this;
     }
 
@@ -414,7 +414,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
 
     public IClusterConfigSelector RetainDataForever()
     {
-        this.clusterDefinition.DataRetentionTtl = TimeSpan.Zero;
+        this.clusterDefinition.SetDataRetentionTtl(TimeSpan.Zero);
         return this;
     }
 
@@ -779,7 +779,7 @@ internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
 
     public IClusterStandaloneConfigSelector DefaultMaxRetryCount(int defaultMaxRetryCount)
     {
-        clusterDefinition.DefaultMaxRetryCount = defaultMaxRetryCount;
+        clusterDefinition.SetDefaultMaxRetryCount(defaultMaxRetryCount);
         return this;
     }
 
@@ -805,7 +805,7 @@ internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
 
     public IClusterStandaloneConfigSelector MaxMessageByteSize(int maxMessageByteSize)
     {
-        clusterDefinition.MaxMessageByteSize = maxMessageByteSize;
+        clusterDefinition.SetMaxMessageByteSize(maxMessageByteSize);
         return this;
     }
 
@@ -830,7 +830,7 @@ internal class ClusterStandaloneConfigBuilder : IClusterStandaloneConfigSelector
 
     public IClusterStandaloneConfigSelector RetainDataForever()
     {
-        clusterDefinition.DataRetentionTtl = TimeSpan.Zero;
+        clusterDefinition.SetDataRetentionTtl(TimeSpan.Zero);
         return this;
     }
 

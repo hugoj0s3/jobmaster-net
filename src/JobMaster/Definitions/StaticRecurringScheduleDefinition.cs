@@ -5,7 +5,7 @@ namespace JobMaster;
 /// <summary>
 /// Describes a single static recurring schedule: its handler, recurrence expression, and execution constraints.
 /// Instances are created through <see cref="RecurringScheduleDefinitionCollection"/> inside
-/// <see cref="IStaticRecurringSchedulesProfile.Config"/>.
+/// an <see cref="IStaticRecurringSchedulesProfile"/>'s <c>Config</c>.
 /// </summary>
 public class StaticRecurringScheduleDefinition
 {
@@ -41,7 +41,7 @@ public class StaticRecurringScheduleDefinition
     /// <summary>The compiled recurrence expression that determines when the job fires.</summary>
     public IRecurrenceCompiledExpr CompiledExpr { get; private set; }
 
-    /// <summary>The unique identifier for this schedule within its profile.</summary>
+    /// <summary>The unique identifier of this schedule: <c>{clusterId}:{profileId}:{defId}</c>.</summary>
     public string Id { get; private set; }
 
     /// <summary>The job priority. <c>null</c> uses the handler's default priority.</summary>
@@ -67,7 +67,7 @@ public class StaticRecurringScheduleDefinition
 
     /// <summary>
     /// The lane workers must belong to in order to execute this schedule's jobs.
-    /// <c>null</c> means any worker regardless of lane.
+    /// <c>null</c> falls back to the handler's own lane, then the default lane (workers without a lane).
     /// </summary>
     public string? WorkerLane { get; private set; }
 }

@@ -3,7 +3,7 @@ using JobMaster.Extensibility;
 
 namespace JobMaster.Cronos;
 
-/// <summary>Compiles standard cron expressions via <see cref="Cronos.CronExpression"/>.</summary>
+/// <summary>Compiles standard cron expressions via <see cref="CronExpression"/>.</summary>
 public class CronosExprCompiler : IRecurrenceExprCompiler
 {
     public const string TypeId = "Cronos";

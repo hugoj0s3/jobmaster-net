@@ -22,7 +22,7 @@ namespace JobMaster.Engine.Background.Runners.BucketLifeCycleControl;
 /// (save-pending jobs, processing jobs, save-pending recurring schedules, ready-to-delete)
 /// for any <c>ReadyToDrain</c> bucket owned by the current worker. Transitions the bucket
 /// to <c>Draining</c> and starts all runners atomically under a per-bucket distributed lock.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class DrainRunnersCoordinator : JobMasterRunner, IDrainRunnersCoordinator
 {

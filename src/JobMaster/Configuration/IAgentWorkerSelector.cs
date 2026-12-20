@@ -32,7 +32,7 @@ public interface IAgentWorkerSelector
     /// workers to particular job categories.
     /// Default: null — the worker picks up jobs that have no lane specified.
     /// </summary>
-    /// <param name="workerLane">The lane name this worker is dedicated to.</param>
+    /// <param name="workerLane">The lane name this worker is dedicated to (letters, digits, hyphens, underscores; max 25 chars).</param>
     IAgentWorkerSelector WorkerLane(string workerLane);
 
     /// <summary>
@@ -44,21 +44,21 @@ public interface IAgentWorkerSelector
     IAgentWorkerSelector TransferBatchSize(int batchSize);
 
     /// <summary>
-    /// Sets the maximum number of job buckets held in the worker's local in-memory buffer.
+    /// Sets how many jobs each bucket of this worker can hold in memory, ready to run.
     /// A larger buffer keeps the worker busier during bursts but uses more memory.
-    /// Default: <see cref="JobMasterDefaults.Worker.BucketBufferSize"/> (250 buckets).
+    /// Default: <see cref="JobMasterDefaults.Worker.BucketBufferSize"/> (250 jobs).
     /// </summary>
-    /// <param name="bufferSize">Maximum number of buckets to buffer locally.</param>
+    /// <param name="bufferSize">Maximum number of jobs each bucket holds in memory.</param>
     IAgentWorkerSelector BucketBufferSize(int bufferSize);
 
     /// <summary>
-    /// Sets how far ahead the worker pre-fetches job buckets relative to the current time.
-    /// A longer lead time smooths execution by ensuring buckets are ready before they are due,
+    /// Sets how long before its scheduled time a job is loaded from its bucket into memory.
+    /// A longer lead time smooths execution by having jobs ready before they are due,
     /// at the cost of holding more jobs in memory.
     /// Default: <see cref="JobMasterDefaults.Worker.BucketBufferLeadTime"/> (15 seconds).
     /// Allowed range: 250 milliseconds (minimum) to 30 seconds (maximum).
     /// </summary>
-    /// <param name="bucketDuration">The look-ahead window for pre-fetching buckets.</param>
+    /// <param name="bucketDuration">How long before its scheduled time a job is loaded into memory.</param>
     IAgentWorkerSelector BucketBufferLeadTime(TimeSpan bucketDuration);
 
     /// <summary>
@@ -86,8 +86,13 @@ public interface IAgentWorkerSelector
     IAgentWorkerSelector SetWorkerMode(AgentWorkerMode mode);
 
     /// <summary>
-    /// Disables the initial warm-up delay so the worker begins pulling jobs immediately after startup.
-    /// By default a short warm-up period is applied to let the rest of the application initialize first.
+    /// Skips the warm-up, so the worker runs at its normal pace from the start.
+    /// By default, for a short time after startup, the worker does its background work faster: draining jobs left by
+    /// stopped workers, assigning jobs from the master database to buckets, and so on.
+    /// <para>
+    /// Skip it to put less load on the master database at startup. It may not be a good idea where workers are
+    /// replaced constantly (e.g. Kubernetes): the warm-up helps new workers pick up the jobs of the old ones sooner.
+    /// </para>
     /// </summary>
     IAgentWorkerSelector SkipWarmUpTime();
 
@@ -104,7 +109,7 @@ public interface IAgentWorkerSelector
     /// </summary>
     /// <param name="factor">
     /// A positive multiplier applied to each priority's base capacity.
-    /// Use 1.0 for the default; 2.0 to double throughput; 0.5 to halve it.
+    /// 1.0 runs the base capacities above; 2.0 doubles them; 0.5 halves them.
     /// </param>
     IAgentWorkerSelector ParallelismFactor(double factor);
 }

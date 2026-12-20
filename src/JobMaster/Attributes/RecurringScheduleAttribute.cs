@@ -21,6 +21,8 @@ namespace JobMaster;
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
 public abstract class RecurringScheduleAttribute : Attribute
 {
+    /// <summary>Initializes the attribute with the raw recurrence expression.</summary>
+    /// <param name="expression">The recurrence expression, in the syntax of <see cref="ExpressionTypeId"/>.</param>
     protected RecurringScheduleAttribute(string expression)
     {
         Expression = expression;

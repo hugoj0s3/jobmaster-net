@@ -664,6 +664,92 @@ public class ConfigFromJsonTests
         b.clusterDefinition.DataRetentionTtl.Should().Be(TimeSpan.FromDays(14));
     }
 
+    // ── archive target: saved value vs this app's ────────────────────────────
+
+    [Fact]
+    public void ArchiveTarget_WhenRetentionIsSetWithoutTarget_ClearsTheSavedOne()
+    {
+        var fluent = Builder();
+        fluent.DataRetentionTtl(TimeSpan.FromDays(7));
+        var json = Builder();
+        json.ConfigFromJson("""{ "ClusterId": "Cluster-1", "DataRetentionTtl": "7.00:00:00" }""");
+        var forever = Builder();
+        forever.DataRetentionTtl(TimeSpan.FromDays(7), "archive").RetainDataForever();
+
+        fluent.clusterDefinition.ResolveTargetArchivedClusterId("saved").Should().BeNull();
+        json.clusterDefinition.ResolveTargetArchivedClusterId("saved").Should().BeNull();
+        forever.clusterDefinition.ResolveTargetArchivedClusterId("saved").Should().BeNull();
+    }
+
+    [Fact]
+    public void ArchiveTarget_WhenRetentionIsNotSet_KeepsTheSavedOne()
+    {
+        Builder().clusterDefinition.ResolveTargetArchivedClusterId("saved").Should().Be("saved");
+    }
+
+    [Fact]
+    public void ArchiveTarget_WhenSet_ReplacesTheSavedOne()
+    {
+        var withRetention = Builder();
+        withRetention.DataRetentionTtl(TimeSpan.FromDays(7), "archive");
+        var targetOnly = Builder();
+        targetOnly.ConfigFromJson("""{ "ClusterId": "Cluster-1", "TargetArchivedClusterId": "archive" }""");
+
+        withRetention.clusterDefinition.ResolveTargetArchivedClusterId("saved").Should().Be("archive");
+        targetOnly.clusterDefinition.ResolveTargetArchivedClusterId("saved").Should().Be("archive");
+    }
+
+    // ── worker buffer lead time ──────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(31_000, "*at most 00:00:30*")]
+    [InlineData(100, "*at least 00:00:00.25*")]
+    public void BucketBufferLeadTime_OutOfRange_ThrowsWithTheLimit(int milliseconds, string message)
+    {
+        var act = () => Builder().AddWorker("w").BucketBufferLeadTime(TimeSpan.FromMilliseconds(milliseconds));
+
+        act.Should().Throw<ArgumentException>().WithMessage(message);
+    }
+
+    // ── default max retries ──────────────────────────────────────────────────
+
+    [Fact]
+    public void DefaultMaxRetryCount_Negative_Throws()
+    {
+        var fluent = () => Builder().DefaultMaxRetryCount(-1);
+        var standalone = () => Builder().UseStandaloneCluster().DefaultMaxRetryCount(-1);
+        var json = () => Builder().ConfigFromJson("""{ "ClusterId": "Cluster-1", "DefaultMaxRetryCount": -1 }""");
+
+        fluent.Should().Throw<ArgumentException>().WithMessage("*DefaultMaxRetryCount*");
+        standalone.Should().Throw<ArgumentException>().WithMessage("*DefaultMaxRetryCount*");
+        json.Should().Throw<ArgumentException>().WithMessage("*DefaultMaxRetryCount*");
+    }
+
+    // ── message size limit ───────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void MaxMessageByteSize_NotPositive_Throws(int value)
+    {
+        var fluent = () => Builder().MaxMessageByteSize(value);
+        var standalone = () => Builder().UseStandaloneCluster().MaxMessageByteSize(value);
+        var json = () => Builder().ConfigFromJson($$"""{ "ClusterId": "Cluster-1", "MaxMessageByteSize": {{value}} }""");
+
+        fluent.Should().Throw<ArgumentException>().WithMessage("*MaxMessageByteSize*");
+        standalone.Should().Throw<ArgumentException>().WithMessage("*MaxMessageByteSize*");
+        json.Should().Throw<ArgumentException>().WithMessage("*MaxMessageByteSize*");
+    }
+
+    [Fact]
+    public void MaxMessageByteSize_IntMaxValue_IsAccepted()
+    {
+        var b = Builder();
+        b.MaxMessageByteSize(int.MaxValue);
+
+        b.clusterDefinition.MaxMessageByteSize.Should().Be(int.MaxValue);
+    }
+
     // ── invalid enum ─────────────────────────────────────────────────────────
 
     [Fact]

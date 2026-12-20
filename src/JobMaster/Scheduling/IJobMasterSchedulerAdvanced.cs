@@ -9,9 +9,9 @@ namespace JobMaster;
 /// the definition — typically from a shared contracts assembly — without ever referencing the handler
 /// that will eventually process the job. Access via <see cref="IJobMasterScheduler.Advanced"/>.
 /// <para>
-/// The <typeparamref name="TDefinition"/> overloads accept per-call overrides (<c>priority</c>,
+/// The generic (<c>TDefinition</c>) overloads accept per-call overrides (<c>priority</c>,
 /// <c>workerLane</c>, <c>timeout</c>, <c>maxNumberOfRetries</c>, <c>metadata</c>) that take precedence
-/// over <typeparamref name="TDefinition"/>'s fixed <see cref="JobDefinitionConfig"/>, since that config is
+/// over <c>TDefinition</c>'s fixed <see cref="JobDefinitionConfig"/>, since that config is
 /// shared by every call site using that attribute type. The <see cref="JobDefinitionConfig"/> overloads
 /// have no such parameters — the config object is already yours to build, so set the values on it directly.
 /// </para>
@@ -70,10 +70,10 @@ public interface IJobMasterSchedulerAdvanced
     /// <summary>
     /// Schedules a job for the definition carried by <typeparamref name="TDefinition"/> to run at the specified UTC date and time.
     /// </summary>
-    /// <param name="dateTime">UTC date and time when the job should execute.</param>
-    /// <inheritdoc cref="OnceNow{TDefinition}" select="param[@name!='dateTime']"/>
+    /// <param name="scheduledAt">UTC date and time when the job should execute.</param>
+    /// <inheritdoc cref="OnceNow{TDefinition}" path="param[@name!='scheduledAt']"/>
     JobScheduleReceipt OnceAt<TDefinition>(
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData = null,
         string? clusterId = null,
         JobPriority? priority = null,
@@ -83,17 +83,17 @@ public interface IJobMasterSchedulerAdvanced
         IWritableMetadata? metadata = null) where TDefinition : IStaticJobDefinitionConfig;
 
     /// <summary>Schedules a job for <paramref name="config"/> to run at the specified UTC date and time.</summary>
-    /// <param name="dateTime">UTC date and time when the job should execute.</param>
-    /// <inheritdoc cref="OnceNow(JobDefinitionConfig, IWritableMessageData, string)" select="param[@name!='dateTime']"/>
+    /// <param name="scheduledAt">UTC date and time when the job should execute.</param>
+    /// <inheritdoc cref="OnceNow(JobDefinitionConfig, IWritableMessageData, string)" path="param[@name!='scheduledAt']"/>
     JobScheduleReceipt OnceAt(
         JobDefinitionConfig config,
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData = null,
         string? clusterId = null);
 
     /// <summary>Async version of <see cref="OnceAt{TDefinition}"/>.</summary>
     Task<JobScheduleReceipt> OnceAtAsync<TDefinition>(
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData = null,
         string? clusterId = null,
         JobPriority? priority = null,
@@ -105,7 +105,7 @@ public interface IJobMasterSchedulerAdvanced
     /// <summary>Async version of <see cref="OnceAt(JobDefinitionConfig, DateTime, IWritableMessageData, string)"/>.</summary>
     Task<JobScheduleReceipt> OnceAtAsync(
         JobDefinitionConfig config,
-        DateTime dateTime,
+        DateTime scheduledAt,
         IWritableMessageData? msgData = null,
         string? clusterId = null);
 
@@ -113,7 +113,7 @@ public interface IJobMasterSchedulerAdvanced
     /// Schedules a job for the definition carried by <typeparamref name="TDefinition"/> to run after the specified delay from now.
     /// </summary>
     /// <param name="after">How long to wait before executing the job.</param>
-    /// <inheritdoc cref="OnceNow{TDefinition}" select="param[@name!='after']"/>
+    /// <inheritdoc cref="OnceNow{TDefinition}" path="param[@name!='after']"/>
     JobScheduleReceipt OnceAfter<TDefinition>(
         TimeSpan after,
         IWritableMessageData? msgData = null,
@@ -126,7 +126,7 @@ public interface IJobMasterSchedulerAdvanced
 
     /// <summary>Schedules a job for <paramref name="config"/> to run after the specified delay from now.</summary>
     /// <param name="after">How long to wait before executing the job.</param>
-    /// <inheritdoc cref="OnceNow(JobDefinitionConfig, IWritableMessageData, string)" select="param[@name!='after']"/>
+    /// <inheritdoc cref="OnceNow(JobDefinitionConfig, IWritableMessageData, string)" path="param[@name!='after']"/>
     JobScheduleReceipt OnceAfter(
         JobDefinitionConfig config,
         TimeSpan after,
@@ -247,7 +247,7 @@ public interface IJobMasterSchedulerAdvanced
     /// </summary>
     /// <param name="expressionTypeId">The ID of the recurrence expression compiler to use.</param>
     /// <param name="expression">The raw recurrence expression string interpreted by the compiler.</param>
-    /// <inheritdoc cref="Recurring{TDefinition}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)" select="param[@name!='expressionTypeId' and @name!='expression']"/>
+    /// <inheritdoc cref="Recurring{TDefinition}(IRecurrenceCompiledExpr, IWritableMessageData, string, JobPriority?, string, TimeSpan?, int?, IWritableMetadata, DateTime?, DateTime?)" path="param[@name!='expressionTypeId' and @name!='expression']"/>
     RecurringScheduleReceipt Recurring<TDefinition>(
         string expressionTypeId,
         string expression,
@@ -273,7 +273,7 @@ public interface IJobMasterSchedulerAdvanced
     /// </summary>
     /// <param name="expressionTypeId">The ID of the recurrence expression compiler to use.</param>
     /// <param name="expression">The raw recurrence expression string interpreted by the compiler.</param>
-    /// <inheritdoc cref="Recurring(JobDefinitionConfig, IRecurrenceCompiledExpr, IWritableMessageData, string, DateTime?, DateTime?)" select="param[@name!='expression']"/>
+    /// <inheritdoc cref="Recurring(JobDefinitionConfig, IRecurrenceCompiledExpr, IWritableMessageData, string, DateTime?, DateTime?)" path="param[@name!='expressionTypeId' and @name!='expression']"/>
     RecurringScheduleReceipt Recurring(
         JobDefinitionConfig config,
         string expressionTypeId,

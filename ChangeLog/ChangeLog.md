@@ -63,6 +63,11 @@
   // Now
   cluster.SetAsArchived(targetActiveClusterId: "billing-v2");
   ```
+- **`MaxMessageByteSize` must be greater than 0.** The docs said `-1` disabled the limit, but it rejected every job instead. Zero or a negative value now throws when you configure the cluster, in code or in JSON. There is always a limit; to allow larger messages, set a higher value (up to `int.MaxValue`).
+- **`OnceAt` takes `scheduledAt` instead of `dateTime`**, like `OnceAtAsync<T>` and `RescheduleAsync` already did. This covers `OnceAt<T>` and every `OnceAt` / `OnceAtAsync` on `IJobMasterScheduler.Advanced`. Only matters if you pass it by name (`dateTime: ...`).
+- **`[JobMasterMetadata]` no longer has a `decimal` constructor or a `DecimalValue` property.** C# doesn't allow `decimal` in attributes, so they could never be used that way. Use a `string` or `double` value, or set it when scheduling.
+- **A negative `DefaultMaxRetryCount` now throws when you configure the cluster.** It used to be accepted and fail later, when a job was scheduled.
+- **`DataRetentionTtl(ttl)` without an archive target now clears the saved target.** The target is saved with the cluster, and it used to stay there with no way to remove it. Now an app that sets the retention also decides the target, so leaving it out (or calling `RetainDataForever()`) stops archiving. If several apps set the retention of the same cluster, give them all the same target: the last one to start wins. An app that sets no retention keeps the saved target.
 - **API: `repositoryTypeId` is now `repoType`** on clusters, agent connections and buckets. Buckets also lose `color`, which no longer exists. Update any client that reads these fields; the dashboard is updated.
 
 ### Added
@@ -71,9 +76,13 @@
 - **New package `JobMaster.Sdk`: the contracts a storage provider implements.** It holds the storage records (`JobRecord`, `RecurringScheduleRecord`, ...), the repository interfaces, the provider registration (`IMasterStorageProvider` / `IAgentStorageProvider`) and the background runner contracts. Until now a provider could only be written inside this repository; now anyone can write one against this package. All the first-party providers (Postgres, MySql, SqlServer, RavenDB, NATS JetStream) are built on it.
   - **Apps need no change.** `JobMaster` and the providers depend on it and install it for you, but its types stay out of your code: you can't reference them unless you add the package yourself.
   - **Only for provider authors, and still open to change.** Its version follows 0.x rules: a breaking change bumps the minor version (0.1 → 0.2), so pin it exactly. In this release it ships as `0.0.14-alpha`, together with JobMaster.
+- **The packages now include the API documentation**, so your IDE shows it as you type. The comments were also reviewed against the code, and the wrong or outdated ones corrected.
 
 ### Fixed
 
+- **Finished data is no longer deleted when its archive cluster isn't configured in the app.** The target of `DataRetentionTtl(ttl, targetArchivedClusterId)` is saved with the cluster, so a worker in an app that sets no retention uses it too. If that app didn't configure the archive cluster, finished jobs and ended recurring schedules were deleted without being archived. They're now kept, with an error in the logs, until a worker runs in an app that configures it.
+- **`BucketBufferLeadTime` error messages are the right way round.** A value that was too long said it "must be greater than" the maximum, and one too short "must be lower than" the minimum.
+- **The maximum number of retries is really no longer capped at 10.** 0.0.12 announced this, but a value above 10 still threw when the job was scheduled. `MaxNumberOfRetries` and the cluster's `DefaultMaxRetryCount` now accept any value of 0 or more.
 - **A recurring schedule whose expression type isn't registered is now rejected when you create it.** Passing an already-compiled expression from a compiler that was never registered (for example, a custom compiler without `RecurrenceExprCompilers.Register`) used to save the schedule, which then failed when it was read back. `Recurring` / `RecurringAsync` and the static schedule `Add` overloads now throw `ArgumentException` ("Unknown recurrence type") right away, as they already did for expressions passed as strings.
 
 ---

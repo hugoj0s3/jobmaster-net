@@ -54,19 +54,19 @@ public enum JobStatus
     Succeeded = 5,
 
     /// <summary>
-    /// The job failed and all configured retries have been exhausted. This is a final
-    /// state.
+    /// The job failed and won't be retried: its retries are used up, or a retry interceptor
+    /// stopped early. This is a final state.
     /// </summary>
     Failed = 7,
 
     /// <summary>
-    /// The job was explicitly cancelled before typically because
-    /// the associated recurring schedule was terminated or by a user.
+    /// The job was cancelled before it ran, by a user or because its recurring schedule
+    /// was cancelled. This is a final state.
     /// </summary>
     Cancelled = 8,
 
     /// <summary>
-    /// The job was forcibly stopped forcibly by a user or system.
+    /// The job was forcibly stopped by a user or the system. This is a final state.
     /// </summary>
     Aborted = 9,
 }

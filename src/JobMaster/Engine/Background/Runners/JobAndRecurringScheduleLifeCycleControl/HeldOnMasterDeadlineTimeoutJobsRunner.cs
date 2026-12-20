@@ -26,7 +26,7 @@ namespace JobMaster.Engine.Background.Runners.JobAndRecurringScheduleLifeCycleCo
 /// to the <c>HeldOnMaster</c> status so the scheduler can re-evaluate and re-assign them.
 /// Uses a scan-plan with slot-based distributed locking to coordinate safely across
 /// multiple coordinator workers. Active-bucket jobs are always excluded from the update.
-/// Runs approximately every <see cref="SucceedInterval"/>, adjusted by the scan plan.
+/// Runs approximately every <see cref="JobMasterRunner.SucceedInterval"/>, adjusted by the scan plan.
 /// </summary>
 internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner, IHeldOnMasterDeadlineTimeoutJobsRunner
 {

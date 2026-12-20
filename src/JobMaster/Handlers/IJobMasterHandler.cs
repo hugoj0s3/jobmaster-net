@@ -4,7 +4,8 @@ namespace JobMaster;
 /// Implement this interface to define a job handler.
 /// Each implementation represents one job type; the runtime invokes
 /// <see cref="HandleAsync"/> when a scheduled job of that type is due.
-/// Register handlers with the cluster via the IoC configuration.
+/// Handlers are found and registered automatically when the cluster is added. Register one yourself before
+/// <c>AddJobMasterCluster</c> only to change its lifetime or how it's created.
 /// </summary>
 public interface IJobMasterHandler
 {
@@ -15,6 +16,7 @@ public interface IJobMasterHandler
     Task HandleAsync(JobContext job);
 }
 
+/// <summary>Old name of <see cref="IJobMasterHandler"/>.</summary>
 [Obsolete("IJobHandler has been renamed to IJobMasterHandler. Implement IJobMasterHandler instead; this alias will be removed in a future release.")]
 public interface IJobHandler : IJobMasterHandler
 {

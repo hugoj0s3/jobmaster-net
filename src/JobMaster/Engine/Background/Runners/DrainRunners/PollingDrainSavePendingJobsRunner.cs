@@ -15,7 +15,7 @@ namespace JobMaster.Engine.Background.Runners.DrainRunners;
 /// Saves the <c>PendingSave</c> jobs of a draining bucket on master, all held on master, and acks their messages
 /// (<see cref="JobSavePendingOperation.SaveAndAckAsync"/>). Skips if no bucket ID is set or the bucket is not in
 /// <c>Draining</c> status; a message not acked is leased again once its lease ends.
-/// Runs every <see cref="SucceedInterval"/>.
+/// Runs every <see cref="JobMasterRunner.SucceedInterval"/>.
 /// </summary>
 internal class PollingDrainSavePendingJobsRunner : DrainJobsRunnerBase, IDrainSavePendingJobsRunner
 {

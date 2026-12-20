@@ -1,0 +1,12 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <!-- Ships the XML docs in the packages, so users see them in their IDE -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1573: reported for parameters documented through <inheritdoc path="..."/> -->
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
+    <!-- CS1591 (public member without docs) is only enforced on the public API -->
+    <NoWarn Condition="'$(MSBuildProjectName)' != 'JobMaster'">$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

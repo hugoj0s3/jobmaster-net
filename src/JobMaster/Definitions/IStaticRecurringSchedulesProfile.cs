@@ -24,7 +24,7 @@ public interface IStaticRecurringSchedulesProfile
 
     /// <summary>
     /// The worker lane all schedules in this profile will be assigned to.
-    /// <c>null</c> means any worker regardless of lane can process the generated jobs.
+    /// <c>null</c> falls back to each handler's own lane, then the default lane (workers without a lane).
     /// </summary>
     static virtual string? WorkerLane => null;
 

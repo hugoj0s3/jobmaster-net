@@ -8,6 +8,7 @@ namespace JobMaster;
 /// </summary>
 public sealed class TimeSpanIntervalScheduleAttribute : RecurringScheduleAttribute
 {
+    /// <summary>Initializes the attribute with the interval as text.</summary>
     /// <param name="expression">The interval as a <see cref="TimeSpan"/> string, e.g. <c>"00:06:00"</c>.</param>
     public TimeSpanIntervalScheduleAttribute(string expression) : base(expression)
     {
@@ -23,5 +24,6 @@ public sealed class TimeSpanIntervalScheduleAttribute : RecurringScheduleAttribu
     {
     }
 
+    /// <inheritdoc/>
     public override string ExpressionTypeId => TimeSpanIntervalExprCompiler.TypeId;
 }

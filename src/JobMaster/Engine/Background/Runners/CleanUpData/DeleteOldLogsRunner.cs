@@ -16,7 +16,7 @@ namespace JobMaster.Engine.Background.Runners.CleanUpData;
 /// Skipped when no TTL is configured. A distributed lock prevents concurrent deletes across
 /// coordinator workers. A <see cref="ConsecutiveBurstLimiter"/> shortens the next interval
 /// when a full batch was deleted, allowing the runner to drain large backlogs quickly before
-/// returning to its normal <see cref="SucceedInterval"/>
+/// returning to its normal <see cref="JobMasterRunner.SucceedInterval"/>
 /// </summary>
 internal sealed class DeleteOldLogsRunner : JobMasterRunner, IDeleteOldLogsRunner
 {

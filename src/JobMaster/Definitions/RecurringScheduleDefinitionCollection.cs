@@ -12,7 +12,7 @@ namespace JobMaster;
 
 /// <summary>
 /// Mutable collector for static recurring schedules declared by profiles.
-/// - Enforces uniqueness per (clusterId, id)
+/// - Gives each schedule a unique id (clusterId:profileId:defId); a repeated defId gets a numbered suffix (-1, -2...)
 /// - Provides helpers to add entries using compiled or text expressions
 /// - Exposes a read-only snapshot for bootstrap consumption
 /// </summary>
@@ -40,10 +40,10 @@ public sealed class RecurringScheduleDefinitionCollection
     /// <summary>
     /// Adds a recurring schedule for <typeparamref name="Th"/> using a text-based recurrence expression.
     /// </summary>
-    /// <param name="expressionType">The recurrence compiler type ID (e.g. <c>"Cron"</c>).</param>
+    /// <param name="expressionType">The recurrence compiler type ID (e.g. <c>"NaturalCron"</c>).</param>
     /// <param name="expression">The raw recurrence expression string.</param>
-    /// <param name="defId">Optional unique definition ID within this profile. Auto-generated when null.</param>
-    /// <param name="priority">Execution priority per occurrence. Defaults to the handler attribute or cluster default.</param>
+    /// <param name="defId">Optional definition ID, unique within this profile. Defaults to the handler's definition ID or type name.</param>
+    /// <param name="priority">Execution priority per occurrence. Defaults to the handler attribute, then <see cref="JobPriority.Medium"/>.</param>
     /// <param name="timeout">Maximum execution time per occurrence. Defaults to the handler attribute or cluster default.</param>
     /// <param name="maxNumberOfRetries">Max retries per occurrence. Defaults to the handler attribute or cluster default.</param>
     /// <param name="metadata">Optional key-value metadata attached to every job occurrence.</param>
@@ -68,10 +68,10 @@ public sealed class RecurringScheduleDefinitionCollection
     /// for callers that only have a <see cref="Type"/> at hand (e.g. reflection-driven registration).
     /// </summary>
     /// <param name="handlerType">The job handler type. Must implement <see cref="IJobMasterHandler"/>.</param>
-    /// <param name="expressionType">The recurrence compiler type ID (e.g. <c>"Cron"</c>).</param>
+    /// <param name="expressionType">The recurrence compiler type ID (e.g. <c>"NaturalCron"</c>).</param>
     /// <param name="expression">The raw recurrence expression string.</param>
-    /// <param name="defId">Optional unique definition ID within this profile. Auto-generated when null.</param>
-    /// <param name="priority">Execution priority per occurrence. Defaults to the handler attribute or cluster default.</param>
+    /// <param name="defId">Optional definition ID, unique within this profile. Defaults to the handler's definition ID or type name.</param>
+    /// <param name="priority">Execution priority per occurrence. Defaults to the handler attribute, then <see cref="JobPriority.Medium"/>.</param>
     /// <param name="timeout">Maximum execution time per occurrence. Defaults to the handler attribute or cluster default.</param>
     /// <param name="maxNumberOfRetries">Max retries per occurrence. Defaults to the handler attribute or cluster default.</param>
     /// <param name="metadata">Optional key-value metadata attached to every job occurrence.</param>
@@ -97,7 +97,7 @@ public sealed class RecurringScheduleDefinitionCollection
     /// Adds a recurring schedule for <typeparamref name="Th"/> using a pre-compiled recurrence expression.
     /// </summary>
     /// <param name="compiledExpr">The already-compiled recurrence expression.</param>
-    /// <param name="defId">Optional unique definition ID within this profile. Auto-generated when null.</param>
+    /// <param name="defId">Optional definition ID, unique within this profile. Defaults to the handler's definition ID or type name.</param>
     /// <param name="priority">Execution priority per occurrence.</param>
     /// <param name="timeout">Maximum execution time per occurrence.</param>
     /// <param name="maxNumberOfRetries">Max retries per occurrence.</param>
@@ -123,7 +123,7 @@ public sealed class RecurringScheduleDefinitionCollection
     /// </summary>
     /// <param name="handlerType">The job handler type. Must implement <see cref="IJobMasterHandler"/>.</param>
     /// <param name="compiledExpr">The already-compiled recurrence expression.</param>
-    /// <param name="defId">Optional unique definition ID within this profile. Auto-generated when null.</param>
+    /// <param name="defId">Optional definition ID, unique within this profile. Defaults to the handler's definition ID or type name.</param>
     /// <param name="priority">Execution priority per occurrence.</param>
     /// <param name="timeout">Maximum execution time per occurrence.</param>
     /// <param name="maxNumberOfRetries">Max retries per occurrence.</param>

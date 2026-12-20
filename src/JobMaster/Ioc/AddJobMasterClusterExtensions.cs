@@ -66,9 +66,8 @@ public static class AddJobMasterClusterExtensions
     }
 
     /// <summary>
-    /// Registers a JobMaster cluster using the cluster ID from configuration.
-    /// Use this overload when the cluster ID is defined inside the <paramref name="configure"/> delegate
-    /// via <c>ClusterId(...)</c>, or when running a single unnamed cluster.
+    /// Registers a JobMaster cluster whose ID is set inside <paramref name="configure"/>, with <c>ClusterId(...)</c> or
+    /// <c>ConfigFromJson(...)</c>. The ID is required: this throws when none is set.
     /// </summary>
     /// <param name="services">The application service collection.</param>
     /// <param name="configure">Fluent configuration delegate for the cluster.</param>
