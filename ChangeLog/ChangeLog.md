@@ -23,7 +23,7 @@
   | `JobMaster.Abstractions.RecurrenceExpressions` | `JobMaster.Extensibility` |
   | `JobMaster.Abstractions.Serialization` | `JobMaster.Serialization` |
   | `JobMaster.SqlBase` (for `DisableAutoProvisionSqlSchema`) | `JobMaster` |
-  | `JobMaster.Api.AspNetCore`, `JobMaster.Api.AspNetCore.Auth.*` | `JobMaster.Api` |
+  | `JobMaster.Api.AspNetCore`, `JobMaster.Api.AspNetCore.Auth`, `JobMaster.Api.AspNetCore.Auth.*` | `JobMaster.Api` |
 
   Unchanged: `JobMaster.Serialization`, `JobMaster.RecurrenceExpressions.NaturalCron`, `JobMaster.RecurrenceExpressions.TimeSpanInterval`, and the storage and recurrence provider namespaces (`JobMaster.Postgres`, `JobMaster.Cronos`, ...).
 - **Renamed for consistent spelling:**
@@ -122,8 +122,8 @@
 
   | Old `using` | New `using` |
   |---|---|
-  | `JobMaster.Dashboard.Ioc`, `JobMaster.Dashboard.Ioc.Selectors.*`, `JobMaster.Dashboard.AuthRetention`, `JobMaster.Dashboard.OAuthFlow` | `JobMaster.Dashboard` |
-  | `JobMaster.Dashboard.Configurations.*` | `JobMaster.Dashboard.Configuration` |
+  | `JobMaster.Dashboard.Ioc`, `JobMaster.Dashboard.Ioc.Selectors`, `JobMaster.Dashboard.Ioc.Selectors.*`, `JobMaster.Dashboard.AuthRetention`, `JobMaster.Dashboard.OAuthFlow` | `JobMaster.Dashboard` |
+  | `JobMaster.Dashboard.Configurations`, `JobMaster.Dashboard.Configurations.*` | `JobMaster.Dashboard.Configuration` |
 - **Use it with JobMaster.Api 0.0.14.** The dashboard reads the renamed `repoType` field, so with an older API the agent connections pages show "—" as the repository type.
 - **`DefaultForClusterId` takes `clusterId` instead of `clusterIds`.** It's a single ID. Only matters if you pass it by name.
 
