@@ -1,9 +1,6 @@
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Models;
-using JobMaster.Engine.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -18,51 +15,59 @@ internal static class ClustersEndpoints
     {
         var clusters = group.MapGroup("/clusters").WithTags("Clusters");
 
-        clusters.MapGet("/count", GetClustersCount);
-        clusters.MapGet("/ids", GetClusterIds);
-        clusters.MapGet("/{clusterId}", GetClusterDetail);
+        clusters.MapGet("/count", GetClustersCount).Produces<int>();
+        clusters.MapGet("/ids", GetClusterIds).Produces<List<string>>();
+        clusters.MapGet("/{clusterId}", GetClusterDetail).Produces<ApiClusterModel>();
 
         return group;
     }
 
-    private static IResult GetClustersCount(CancellationToken ct)
+    private static IResult GetClustersCount([FromServices] ApiClusters clusters, CancellationToken ct)
     {
-        return Results.Ok(JobMasterClusterConnectionConfig.ClusterCount);
+        return Results.Ok(clusters.GetAll(includeNotReady: true).Count);
     }
 
-    private static IResult GetClusterIds(CancellationToken ct)
+    private static IResult GetClusterIds([FromServices] ApiClusters clusters, CancellationToken ct)
     {
-        var result = JobMasterClusterConnectionConfig.GetReadyConfigs().Select(x => x.ClusterId).ToList();
+        var result = clusters.GetAll().Select(x => x.ClusterId).ToList();
         return Results.Ok(result);
     }
 
     private static IResult GetClusterDetail(
         [FromRoute] string clusterId,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var clusterConnConfig = JobMasterClusterConnectionConfig.TryGet(clusterId, includeNotReady: true);
+        var clusterConnConfig = clusters.TryGet(clusterId, includeNotReady: true);
         if (clusterConnConfig == null)
         {
             return Results.NotFound();
         }
 
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterClusterConfigurationService>(clusterConnConfig.ClusterId);
+        var service = clusters.GetComponent<IMasterClusterConfigurationService>(clusterConnConfig.ClusterId);
         if (service == null)
         {
             return Results.NotFound();
         }
 
-        var model = service.Get() ?? ClusterConfigurationMapper.Default(clusterConnConfig.ClusterId);
+        // Get() gives the defaults when nothing is saved yet; null only if the service can't read the cluster.
+        var model = service.Get();
+        if (model == null)
+        {
+            return Results.NotFound();
+        }
+
         var api = new ApiClusterModel
         {
             ClusterId = clusterConnConfig.ClusterId,
+            IsDefault = string.Equals(clusterConnConfig.ClusterId, clusters.DefaultClusterId, StringComparison.OrdinalIgnoreCase),
             RepoType = clusterConnConfig.RepoType,
             DefaultJobTimeout = model.DefaultJobTimeout,
             TransientThreshold = model.TransientThreshold,
             DefaultMaxOfRetryCount = model.DefaultMaxOfRetryCount,
             RetryDelays = model.RetryDelays,
             RetryInterceptor = model.RetryInterceptor,
-            ClusterMode = model.ClusterMode.ToPublic(),
+            ClusterMode = model.ClusterMode.ToApi(),
             MaxMessageByteSize = model.MaxMessageByteSize,
             IanaTimeZoneId = model.IanaTimeZoneId,
             DataRetentionTtl = model.DataRetentionTtl,

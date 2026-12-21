@@ -1,6 +1,5 @@
 using JobMaster.Api.AspNetCore.Auth;
 using JobMaster.Api.AspNetCore.Internals;
-using JobMaster.Engine.Abstractions.Config;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -107,10 +106,12 @@ internal static class JobMasterApiSwaggerSupport
 internal sealed class JobMasterApiSecurityDocumentFilter : IDocumentFilter
 {
     private readonly IOptions<JobMasterApiOptions> jobMasterOptions;
+    private readonly ApiClusters clusters;
 
-    public JobMasterApiSecurityDocumentFilter(IOptions<JobMasterApiOptions> jobMasterOptions)
+    public JobMasterApiSecurityDocumentFilter(IOptions<JobMasterApiOptions> jobMasterOptions, ApiClusters clusters)
     {
         this.jobMasterOptions = jobMasterOptions;
+        this.clusters = clusters;
     }
 
     public void Apply(OpenApiDocument swaggerDoc, DocumentFilterContext context)
@@ -193,7 +194,7 @@ internal sealed class JobMasterApiSecurityDocumentFilter : IDocumentFilter
     {
         if (!jobMasterOptions.Value.IncludeClusterIdsInOpenApiDoc) return;
 
-        var ids = JobMasterClusterConnectionConfig.GetAllConfigs()
+        var ids = clusters.GetAll(includeNotReady: true)
             .Select(x => x.ClusterId)
             .ToList();
 

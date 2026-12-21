@@ -3,7 +3,7 @@ using JobMaster.Sdk.Models;
 namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for filtering and paginating log items.</summary>
-public class ApiLogItemQueryCriteria
+internal class ApiLogItemQueryCriteria
 {
     /// <summary>Filter by log severity level.</summary>
     public ApiJobMasterLogLevel? Level { get; set; }

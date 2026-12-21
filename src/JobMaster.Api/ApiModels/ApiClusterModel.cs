@@ -1,8 +1,10 @@
 ﻿namespace JobMaster.Api.Models;
 
 /// <summary>Represents a JobMaster cluster configuration as returned by the API.</summary>
-public class ApiClusterModel : ApiClusterBaseModel
+internal class ApiClusterModel : ApiClusterBaseModel
 {
+    /// <summary>Whether this is the app's default cluster (the one used when a call doesn't name a cluster).</summary>
+    public bool IsDefault { get; set; }
     /// <summary>Repository type identifier (e.g. database driver) used by this cluster.</summary>
     public string RepoType { get; set; } = string.Empty;
     /// <summary>Default maximum execution time per job.</summary>

@@ -1,13 +1,10 @@
 using JobMaster.Api.Endpoints;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Sdk.Models;
-using JobMaster.Engine.Models;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for filtering and paginating recurring schedules.</summary>
-public class ApiRecurringScheduleQueryCriteria
+internal class ApiRecurringScheduleQueryCriteria
 {
     /// <summary>Filter by schedule lifecycle status.</summary>
     public RecurringScheduleStatus? Status { get; set; }

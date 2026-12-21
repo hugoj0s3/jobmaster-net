@@ -1,7 +1,7 @@
 ﻿namespace JobMaster.Api.Models;
 
 /// <summary>Defines a single filter condition applied to a generic record value field.</summary>
-public class ApiGenericRecordValueFilter
+internal class ApiGenericRecordValueFilter
 {
     /// <summary>The field key to filter on.</summary>
     public string Key { get; set; } = string.Empty;

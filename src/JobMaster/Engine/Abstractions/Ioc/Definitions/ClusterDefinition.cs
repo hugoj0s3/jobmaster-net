@@ -37,9 +37,6 @@ internal sealed class ClusterDefinition
     
     public bool? IsStandalone { get; set; }
 
-    // API-only clusters: nothing in the process plans in its local zone, and the API selector can't set it.
-    internal bool AllowOmittedTimeZone { get; set; }
-
     public IReadOnlyList<TimeSpan>? RetryDelays { get; private set; }
     public Func<JobRetryContext, JobRetryDecision>? RetryInterceptor { get; private set; }
     public Type? RetryInterceptorType { get; private set; }

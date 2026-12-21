@@ -1,8 +1,7 @@
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions.Models.Hosts;
-using JobMaster.Engine.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,9 +25,10 @@ internal static class HostsEndpoints
     private static async Task<IResult> CountHostsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiHostCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterHostService>(clusterId);
+        var service = clusters.GetComponent<IMasterHostService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -45,9 +45,10 @@ internal static class HostsEndpoints
     private static async Task<IResult> ListHostsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiHostCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterHostService>(clusterId);
+        var service = clusters.GetComponent<IMasterHostService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -82,9 +83,10 @@ internal static class HostsEndpoints
     private static async Task<IResult> GetHostAsync(
         [FromRoute] string clusterId,
         [FromRoute] string hostId,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterHostService>(clusterId);
+        var service = clusters.GetComponent<IMasterHostService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();

@@ -254,6 +254,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         clusterServiceRegistration.AddJobMasterComponent<IRecurringSchedulePlanner, RecurringSchedulePlanner>();
         clusterServiceRegistration.AddJobMasterComponent<IJobMasterLogger, JobMasterLogger>();
         clusterServiceRegistration.ClusterServices.AddSingleton<IJobMasterLogWriter>(sp => sp.GetRequiredService<IJobMasterLogger>());
+        clusterServiceRegistration.ClusterServices.AddSingleton<IJobMasterLogReader>(sp => sp.GetRequiredService<IJobMasterLogger>());
         clusterServiceRegistration.AddJobMasterComponent<IWorkerClusterOperations, WorkerClusterOperations>();
         clusterServiceRegistration.AddJobMasterComponent<IMasterAgentConnectionService, MasterAgentConnectionService>();
         clusterServiceRegistration.AddJobMasterComponent<IHostStatsProvider, NullHostStatsProvider>();
@@ -308,6 +309,9 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
             services.TryAddScoped(handlerType);
         }
         
+        // Lets add-ons that build on the Sdk only (e.g. JobMaster.Api) reach the clusters and their services.
+        services.TryAddSingleton<IJobMasterClusters, JobMasterClusters>();
+
         var factory = clusterServiceRegistration.BuildFactory();
         JobMasterClusterAwareComponentFactories.AddFactory(finalClusterId!, factory);
     }
@@ -316,12 +320,6 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
     public IClusterConfigSelector SetAsDefault()
     {
         this.clusterDefinition.IsDefault = true;
-        return this;
-    }
-
-    public IClusterConfigSelector AllowOmittedTimeZone()
-    {
-        this.clusterDefinition.AllowOmittedTimeZone = true;
         return this;
     }
 

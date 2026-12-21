@@ -192,21 +192,6 @@ fallback, so nothing surfaces to callers. Left for later:
 - `BuildQueryExistingIdsSql` (the pre-read) has no `cluster_id` filter, so a same-DB, same-prefix migrate can see the
   source cluster's row as existing and skip copying its metadata/executions/logs.
 
-## `IanaTimeZoneId`: implicit default
-
-Found 2026-11-14 (settings audit). The inverted startup check was fixed the same day (see ChangeLog.internal); API-only
-clusters skip it via the internal `AllowOmittedTimeZone()` since the API selector can't set the zone. That skip
-is a stopgap: a public `IanaTimeZoneId` on `IBaseClusterConfigSelector` would let the API follow the same rule.
-Left: `ClusterConfigurationModel.IanaTimeZoneId` defaults to the local zone of whichever machine saves the cluster
-configuration first, and stays (sticky). An explicit zone that overwrites a different stored one is saved without a
-Warning (needs a "record exists" read: `GetFresh()` returns a default model with the local zone when nothing is stored).
-
-Discussed fix: make it required on every cluster configuration (every process, publishers included), validated in the
-aggregated startup list (missing / invalid IANA id); Warning when a process's value differs from the stored one
-(changing the zone shifts recurring schedules). Breaking; reach: ~23 C# `AddJobMasterCluster` setups (tests, target
-apps, fixtures, samples, benchmarks), ~189 scenario JSON files (~229 cluster entries: add `"IanaTimeZoneId": "UTC"`
-next to `"RepoType"`, scripted with sed, not PowerShell), READMEs, docs.
-
 ## `DisablePriority` is applied per process, never stored
 
 Found 2026-11-14 while auditing which cluster settings are applied from memory vs from master. Disabled priorities live
@@ -433,6 +418,18 @@ Whole-`StartAsync` tests (validation before anything starts, provisioning order,
 own project, since `StartAsync` touches process-wide statics; the helper-level tests were dropped (Hugo). Not needed for
 0.0.12.
 
+## Docs: API setup changed in 0.0.14 (jobmaster-doc)
+
+`docs/monitoring/api-configuration.md` and `docs/scale/best-practices.md` still show `AddJobMasterClusterForApi`,
+removed in 0.0.14. To document:
+- Register the API's clusters with `AddJobMasterCluster(...)` (the master connection is enough; an agent connection
+  makes jobs added through the API reach a bucket straight away) and start the runtime. Several clusters: one
+  `SetAsDefault()`. Time zone: see "cluster settings are sticky" below.
+- `ExposeClusters(...)` / `HideClusters(...)` in `UseJobMasterApi` (one or the other; unknown IDs fail at
+  `MapJobMasterApi()`).
+- `isDefault` on the cluster detail.
+- The models are internal: a .NET caller generates a client from the OpenAPI document (needs `EnableSwagger`).
+
 ## Docs: cancel and reschedule are undocumented (jobmaster-doc)
 
 Left out of the 0.0.12 docs restructure on purpose (Hugo, 2026-11-23), to keep One-off Scheduling simple. Still to
@@ -470,23 +467,6 @@ opted-out one; ChangeLog "Fixed"), but nothing tests it: two clusters on the sam
 `DisableAutoProvisionSqlSchema()`, the second provisioned → the second's master and agent tables exist.
 
 # Ideas
-
-## `JobMaster.Api` independent of the `JobMaster` package, like the Dashboard
-
-Added 2026-11-14 (Hugo): desirable, not sure it's achievable. `JobMaster.Dashboard` has no `JobMaster` reference (only
-embedded static files; it talks to the API over HTTP), so it can be deployed and versioned on its own.
-`JobMaster.Api` references `JobMaster` and registers clusters through `AddJobMasterCluster` (see
-`AddJobMasterClusterForApi`), so it runs the SDK's startup, validation and master services in-process, and needs the
-same version as the workers plus a DB provider package per master type.
-Main problem: the DB providers. The API reads the master database through the SDK's repositories, and those live in the
-provider packages (`JobMaster.Postgres`, `JobMaster.MySql`, `JobMaster.SqlServer`, `JobMaster.RavenDB`), which all
-depend on `JobMaster`.
-Constraint (Hugo): no per-provider API packages (`JobMaster.Api.RavenDB`, `JobMaster.Api.Postgres`, ...). The API
-must work with the same provider packages the workers use, or with none.
-Options to look into, within that: a split of `JobMaster` into a small core (models, master repositories) and the
-runtime, with the existing provider packages depending only on the core, so the API references the core plus the usual
-provider package; or the API calling a worker-hosted endpoint instead of the database (no provider at all). Also: API-only quirks like the `AllowOmittedTimeZone()` exemption
-exist because the API goes through the full cluster startup.
 
 ## Opt-in `EnforceJobDefinitionIdExplicit` validation setting
 
@@ -625,9 +605,19 @@ Open:
 
 # Docs / benchmarks / positioning
 
-## Docs: cluster settings are sticky, retry settings aren't
+## Docs: cluster settings are sticky, retry settings aren't (jobmaster-doc)
 
-For the cluster configuration page (plan item 10). Shared cluster settings (`TransientThreshold`, `DefaultJobTimeout`,
+For the public site's cluster configuration page (plan item 10). The XML docs of `IClusterConfigSelector` /
+`IClusterStandaloneConfigSelector` already state the rule (2026-12-21); the site doesn't yet. Decided 2026-12-21 (Hugo):
+no "keep the saved settings" method (e.g. for the time zone), only documentation.
+- A setting an app doesn't set keeps the saved value; the first start saves the defaults (time zone: that machine's).
+- A setting an app sets replaces the saved value: when apps set different values, the last one to start wins.
+- So an app that only adds jobs, or only hosts the API, can set nothing but the connection. The one catch: on a
+  machine whose time zone differs from the cluster's, it must set `IanaTimeZoneId(...)` to the cluster's zone, or
+  startup fails (the error names the zone).
+- `DisablePriority`: add it here once it's stored with the cluster (see "`DisablePriority` is applied per process").
+
+Details: Shared cluster settings (`TransientThreshold`, `DefaultJobTimeout`,
 `DefaultMaxRetryCount`, `MaxMessageByteSize`, `DataRetentionTtl`, `ClusterMode`, ...) are saved as
 `clusterDefinition.X ?? stored`: removing a setting from code doesn't reset it, the stored value stays. To go back, set
 it to the default once (e.g. `TransientThreshold(JobMasterDefaults.TransientThreshold)`), then the line can go. On

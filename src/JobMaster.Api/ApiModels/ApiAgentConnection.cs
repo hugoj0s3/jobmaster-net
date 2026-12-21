@@ -1,10 +1,9 @@
 ﻿using JobMaster.Sdk.Models;
-using JobMaster.Engine.Abstractions.Models.Agents;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents an agent connection as returned by the API.</summary>
-public class ApiAgentConnection
+internal class ApiAgentConnection
 {
     /// <summary>Unique identifier of the agent connection.</summary>
     public string Id { get; set; } = string.Empty;

@@ -1,7 +1,7 @@
 namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for listing agent workers.</summary>
-public class ApiAgentWorkerCriteria
+internal class ApiAgentWorkerCriteria
 {
     /// <summary>Filter by agent connection ID.</summary>
     public string? AgentConnectionId { get; set; }

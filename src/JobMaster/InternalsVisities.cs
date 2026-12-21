@@ -7,6 +7,3 @@ using System.Runtime.CompilerServices;
 // Mocking frameworks
 [assembly: InternalsVisibleTo("DynamicProxyGenAssembly2")]
 
-// Projects
-[assembly: InternalsVisibleTo("JobMaster.Api")]
-

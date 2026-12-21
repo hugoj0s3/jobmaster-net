@@ -1,7 +1,7 @@
 namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for listing agent connections.</summary>
-public class ApiAgentConnectionCriteria
+internal class ApiAgentConnectionCriteria
 {
     /// <summary>Maximum number of results to return.</summary>
     public int? CountLimit { get; set; }

@@ -1,10 +1,9 @@
 using JobMaster.Sdk.Models;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents a host (process/machine) running JobMaster workers as returned by the API.</summary>
-public class ApiHostModel
+internal class ApiHostModel
 {
     /// <summary>Unique identifier of the host.</summary>
     public string Id { get; set; } = string.Empty;

@@ -2,7 +2,7 @@ using JobMaster.Sdk.Models;
 namespace JobMaster.Api.Models;
 
 /// <summary>Categorizes a log entry by the system component that produced it.</summary>
-public enum ApiJobMasterLogCategory
+internal enum ApiJobMasterLogCategory
 {
     /// <summary>Log entry relates to a job lifecycle event.</summary>
     Job = 1,

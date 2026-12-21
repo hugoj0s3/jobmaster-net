@@ -1,11 +1,9 @@
-using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents a job execution bucket as returned by the API.</summary>
-public class ApiBucketModel : ApiClusterBaseModel
+internal class ApiBucketModel : ApiClusterBaseModel
 {
     /// <summary>Unique identifier of the bucket.</summary>
     public string Id { get; set; } = string.Empty;
@@ -45,14 +43,14 @@ public class ApiBucketModel : ApiClusterBaseModel
             AgentWorkerId = model.AgentWorkerId,
             HostId = string.IsNullOrEmpty(model.HostId) ? null : model.HostId,
             HostDisplayName = string.IsNullOrEmpty(model.HostId) ? null : model.HostDisplayName,
-            Priority = model.Priority.ToPublic(),
-            Status = model.Status.ToPublic(),
+            Priority = model.Priority.ToApi(),
+            Status = model.Status.ToApi(),
             WorkerLane = model.WorkerLane,
             Id = model.Id,
             Name = model.Name,
             CreatedAt = model.CreatedAt,
             LastStatusChangeAt = model.LastStatusChangeAt,
-            BucketType = model.BucketType.ToPublic(),
+            BucketType = model.BucketType.ToApi(),
             ClusterId = model.ClusterId,
             RepoType = model.RepoType,
         };

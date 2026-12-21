@@ -7,13 +7,10 @@ using Microsoft.Extensions.Options;
 using JobMaster.Api.AspNetCore.Auth;
 using JobMaster.Api.AspNetCore.Swagger;
 using JobMaster.Api.Endpoints;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Extensions;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk;
+using JobMaster.Sdk.Services;
+using JobMaster.Api.AspNetCore.Internals;
 
 namespace JobMaster.Api.AspNetCore;
 
@@ -27,8 +24,13 @@ internal static class JobMasterApiEndpointRouteBuilderExtensions
 
     public static IEndpointRouteBuilder MapJobMasterApi(this IEndpointRouteBuilder endpoints)
     {
+        var appClusters = endpoints.ServiceProvider.GetService<IJobMasterClusters>()
+            ?? throw new InvalidOperationException(
+                "JobMaster.Api serves the app's clusters: add one with AddJobMasterCluster(...) before MapJobMasterApi().");
+
         var group = endpoints.GetJobMasterEndpointGroup();
         var options = endpoints.GetJobMasterApiOptions();
+        EnsureListedClustersExist(options, appClusters);
 
         group.WithGroupName(JobMasterApiSwaggerSupport.DocName)
             .AddEndpointFilter(async (context, next) =>
@@ -72,19 +74,34 @@ internal static class JobMasterApiEndpointRouteBuilderExtensions
         return endpoints;
     }
 
+    /// <summary>An ID given to <c>ExposeClusters</c> / <c>HideClusters</c> must be a cluster registered in the app.</summary>
+    internal static void EnsureListedClustersExist(JobMasterApiOptions options, IJobMasterClusters appClusters)
+    {
+        var unknown = options.ListedClusterIds
+            .Where(id => appClusters.TryGet(id, includeNotReady: true) == null)
+            .ToList();
+        if (unknown.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"ExposeClusters / HideClusters name clusters that aren't registered in this app: {string.Join(", ", unknown)}. " +
+                "Register them with AddJobMasterCluster(...) or fix the IDs.");
+        }
+    }
+
     private static void LogRequest(EndpointFilterInvocationContext context, JobMasterApiIdentity identity)
     {
-        // 1. Try route value, then fallback to default cluster config, or skip if neither exists.
-        var clusterId = context.HttpContext.GetRouteValue("clusterId")?.ToString() 
-                        ?? JobMasterClusterConnectionConfig.Default?.ClusterId;
+        var clusters = context.HttpContext.RequestServices.GetRequiredService<ApiClusters>();
+
+        // 1. Try route value, then fallback to the default cluster, or skip if neither exists.
+        var clusterId = context.HttpContext.GetRouteValue("clusterId")?.ToString()
+                        ?? clusters.DefaultClusterId;
 
         if (string.IsNullOrWhiteSpace(clusterId)) return;
 
         try 
         {
-            // 2. Resolve the cluster-specific factory
-            var factory = JobMasterClusterAwareComponentFactories.GetFactory(clusterId);
-            var logger = factory?.GetService<IJobMasterLogger>();
+            // 2. Resolve the cluster's log (null for an unknown or not started cluster)
+            var logger = clusters.GetComponent<IJobMasterLogWriter>(clusterId!);
 
             if (logger == null) return;
 

@@ -1,11 +1,9 @@
-using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
-using JobMaster.Engine.Abstractions.Models.Agents;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents an agent worker as returned by the API.</summary>
-public class ApiAgentWorker : ApiClusterBaseModel
+internal class ApiAgentWorker : ApiClusterBaseModel
 {
     /// <summary>Unique identifier of the worker.</summary>
     public string Id { get; set; } = string.Empty;
@@ -44,7 +42,7 @@ public class ApiAgentWorker : ApiClusterBaseModel
             CreatedAt = model.CreatedAt,
             IsAlive = model.IsAlive(),
             LastHeartbeat = model.LastHeartbeat,
-            Mode = model.Mode.ToPublic(),
+            Mode = model.Mode.ToApi(),
             WorkerLane = model.WorkerLane,
             ParallelismFactor = model.ParallelismFactor,
             HostId = model.HostId,

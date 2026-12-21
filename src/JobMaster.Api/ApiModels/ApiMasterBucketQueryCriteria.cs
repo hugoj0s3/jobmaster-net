@@ -1,14 +1,9 @@
-using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Utils;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for filtering and paginating buckets from the master store.</summary>
-public class ApiMasterBucketQueryCriteria
+internal class ApiMasterBucketQueryCriteria
 {
     /// <summary>Filter by agent connection ID.</summary>
     public string? AgentConnectionId { get; set; }

@@ -9,6 +9,14 @@ namespace JobMaster.Configuration;
 /// In standalone mode the master scheduler and the worker run in the same process —
 /// no separate agent connection or messaging infrastructure is required.
 /// All methods return the same selector instance to allow method chaining.
+/// <para>
+/// The cluster's settings are saved with it and shared by every app that uses it: <c>DefaultJobTimeout</c>,
+/// <c>TransientThreshold</c>, <c>DefaultMaxRetryCount</c>, <c>MaxMessageByteSize</c>, <c>IanaTimeZoneId</c>,
+/// <c>DataRetentionTtl</c> and the mode. A setting you don't set keeps its saved value (its default the first time
+/// the cluster starts). One you set replaces the saved value, so if apps set different values, the last one to start
+/// wins. An app that only adds jobs, or only hosts the API, can set nothing but the connection.
+/// The retry delays and interceptor are not saved: each app that runs jobs retries by its own.
+/// </para>
 /// </summary>
 public interface IClusterStandaloneConfigSelector
 {

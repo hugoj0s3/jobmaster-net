@@ -1,14 +1,10 @@
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents a single execution attempt for a job as returned by the API.</summary>
-public class ApiJobExecution
+internal class ApiJobExecution
 {
     /// <summary>Unique identifier of the execution record (base64url-encoded GUID).</summary>
     public string Id { get; set; } = string.Empty;

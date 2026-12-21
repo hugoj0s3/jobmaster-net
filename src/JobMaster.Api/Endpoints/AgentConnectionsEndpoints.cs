@@ -1,9 +1,7 @@
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions.Config;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -11,8 +9,6 @@ using Microsoft.AspNetCore.Routing;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.Models.Agents;
 
 namespace JobMaster.Api.Endpoints;
 
@@ -32,17 +28,19 @@ internal static class AgentConnectionsEndpoints
     private static Task<IResult> ListAgentConnectionsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiAgentConnectionCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        return ListAgentConnectionsCoreAsync(clusterId, criteria, ct);
+        return ListAgentConnectionsCoreAsync(clusterId, criteria, clusters, ct);
     }
 
     private static async Task<IResult> CountAgentConnectionsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiAgentConnectionCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterAgentConnectionService>(clusterId);
+        var service = clusters.GetComponent<IMasterAgentConnectionService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -52,9 +50,9 @@ internal static class AgentConnectionsEndpoints
         return Results.Ok(agentConnections.Count);
     }
 
-    private static async Task<IResult> ListAgentConnectionsCoreAsync(string clusterId, ApiAgentConnectionCriteria criteria, CancellationToken ct)
+    private static async Task<IResult> ListAgentConnectionsCoreAsync(string clusterId, ApiAgentConnectionCriteria criteria, ApiClusters clusters, CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterAgentConnectionService>(clusterId);
+        var service = clusters.GetComponent<IMasterAgentConnectionService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -87,9 +85,10 @@ internal static class AgentConnectionsEndpoints
     private static async Task<IResult> GetAgentConnectionAsync(
         [FromRoute] string clusterId,
         [FromRoute] string agentConnectionId,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterAgentConnectionService>(clusterId);
+        var service = clusters.GetComponent<IMasterAgentConnectionService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();

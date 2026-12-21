@@ -32,6 +32,5 @@ public interface IBaseClusterConfigSelector<TSelector> where TSelector : IBaseCl
     internal TSelector ClusterAdditionalConnConfig(JobMasterConfigDictionary additionalConnConfig);
     internal TSelector ClusterAdditionalConfig(JobMasterConfigDictionary additionalConfig);
     internal TSelector AppendAdditionalConfigValue(JobMasterNamespaceUniqueKey namespaceKey, string key, object value);
-    internal TSelector AllowOmittedTimeZone();
     internal void Finish();
 }

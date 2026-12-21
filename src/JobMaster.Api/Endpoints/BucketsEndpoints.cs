@@ -1,8 +1,7 @@
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -27,9 +26,10 @@ internal static class BucketsEndpoints
     private static async Task<IResult> QueryBucketsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiMasterBucketQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterBucketsService>(clusterId);
+        var service = clusters.GetComponent<IMasterBucketsService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -58,9 +58,10 @@ internal static class BucketsEndpoints
     private static async Task<IResult> CountBucketsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiMasterBucketQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterBucketsService>(clusterId);
+        var service = clusters.GetComponent<IMasterBucketsService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -73,9 +74,10 @@ internal static class BucketsEndpoints
     private static IResult GetBucket(
         [FromRoute] string clusterId,
         string bucketId,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterBucketsService>(clusterId);
+        var service = clusters.GetComponent<IMasterBucketsService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();

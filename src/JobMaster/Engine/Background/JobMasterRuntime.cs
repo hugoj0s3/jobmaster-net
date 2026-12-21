@@ -594,7 +594,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
             var timeZoneError = ValidateOmittedTimeZone(clusterDefinition.ClusterId!, clusterDefinition.IanaTimeZoneId,
                 existingTimezoneId, TimeZoneUtils.GetLocalIanaTimeZoneId());
-            if (timeZoneError != null && !clusterDefinition.AllowOmittedTimeZone)
+            if (timeZoneError != null)
             {
                 errors.Add(timeZoneError);
             }

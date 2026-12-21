@@ -1,7 +1,7 @@
 ﻿namespace JobMaster.Api.Models;
 
 /// <summary>Filter comparison operation used in generic record queries.</summary>
-public enum ApiGenericFilterOperation
+internal enum ApiGenericFilterOperation
 {
     /// <summary>Equal to.</summary>
     Eq,

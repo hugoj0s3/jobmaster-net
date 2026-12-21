@@ -1,7 +1,7 @@
 ﻿namespace JobMaster.Api.Models;
 
 /// <summary>Severity level of a log entry.</summary>
-public enum ApiJobMasterLogLevel
+internal enum ApiJobMasterLogLevel
 {
     /// <summary>Verbose diagnostic information.</summary>
     Debug,

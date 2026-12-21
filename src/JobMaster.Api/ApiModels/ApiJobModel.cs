@@ -1,13 +1,11 @@
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents a scheduled job as returned by the API.</summary>
-public class ApiJobModel : ApiClusterBaseModel
+internal class ApiJobModel : ApiClusterBaseModel
 {
     /// <summary>Unique identifier of the job (base64url-encoded GUID).</summary>
     public string Id { get; set; } = string.Empty;
@@ -60,40 +58,41 @@ public class ApiJobModel : ApiClusterBaseModel
     /// <summary>Worker lane this job is routed to, or <c>null</c> for the default lane.</summary>
     public string? WorkerLane { get; set; }
 
-    internal static ApiJobModel FromDomain(JobRecord jobRawModel)
+    internal static ApiJobModel FromDomain(JobRecord record)
     {
-        return FromDto(Job.FromModel(jobRawModel));
-    }
-    
-    internal static ApiJobModel FromDto(Job job)
-    {
+        var agentConnectionId = string.IsNullOrEmpty(record.AgentConnectionId)
+            ? null
+            : new AgentConnectionIdRecord(record.AgentConnectionId!);
+        // A host is shown only when both its ID and its name were saved (as the engine reads it back).
+        var hasHost = !string.IsNullOrEmpty(record.HostId) && !string.IsNullOrEmpty(record.HostDisplayName);
+
         return new ApiJobModel
         {
-            ClusterId = job.ClusterId,
-            Id = job.Id.ToBase64(),
-            JobDefinitionId = job.JobDefinitionId,
-            TriggerSourceType = job.TriggerSourceType,
-            BucketId = job.BucketId,
-            AgentConnectionId = job.AgentConnectionId?.IdValue,
-            AgentConnectionName = job.AgentConnectionId?.Name,
-            AgentWorkerId = job.AgentWorkerId,
-            Priority = job.Priority,
-            ScheduledAt = job.ScheduledAt,
-            NextPlanExecutionAt = job.NextPlanExecutionAt,
-            MsgData = job.MsgData.ToDictionary(),
-            Metadata = job.Metadata?.ToDictionary() ?? new Dictionary<string, object?>(),
-            Status = job.Status,
-            NumberOfFailures = job.NumberOfFailures,
-            Timeout = job.Timeout,
-            MaxNumberOfRetries = job.MaxNumberOfRetries,
-            CreatedAt = job.CreatedAt,
-            SourceId = job.SourceId?.ToBase64(),
-            ProcessDeadline = job.ProcessDeadline,
-            ProcessStartedAt = job.ProcessStartedAt,
-            FinalizedAt = job.FinalizedAt,
-            WorkerLane = job.WorkerLane,
-            HostId = job.HostId?.IdValue,
-            HostDisplayName = job.HostId?.HostDisplayName,
+            ClusterId = record.ClusterId,
+            Id = record.Id.ToBase64(),
+            JobDefinitionId = record.JobDefinitionId,
+            TriggerSourceType = record.TriggerSourceType.ToApi(),
+            BucketId = record.BucketId,
+            AgentConnectionId = agentConnectionId?.IdValue,
+            AgentConnectionName = agentConnectionId?.Name,
+            AgentWorkerId = record.AgentWorkerId,
+            Priority = record.Priority.ToApi(),
+            ScheduledAt = record.ScheduledAt,
+            NextPlanExecutionAt = record.NextPlanExecutionAt,
+            MsgData = StorageJson.ReadValues(record.MsgData),
+            Metadata = StorageJson.ReadValues(record.Metadata),
+            Status = record.Status.ToApi(),
+            NumberOfFailures = record.NumberOfFailures,
+            Timeout = record.Timeout,
+            MaxNumberOfRetries = record.MaxNumberOfRetries,
+            CreatedAt = record.CreatedAt,
+            SourceId = record.SourceId?.ToBase64(),
+            ProcessDeadline = record.ProcessDeadline,
+            ProcessStartedAt = record.ProcessStartedAt,
+            FinalizedAt = record.FinalizedAt,
+            WorkerLane = record.WorkerLane,
+            HostId = hasHost ? record.HostId : null,
+            HostDisplayName = hasHost ? record.HostDisplayName : null,
         };
     }
 }

@@ -1,16 +1,12 @@
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Models;
 using JobMaster.Api.Endpoints;
-using JobMaster.Engine.Abstractions.Models;
-using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Utils;
 using Microsoft.AspNetCore.Mvc;
 using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Query criteria for filtering and paginating jobs.</summary>
-public class ApiJobQueryCriteria
+internal class ApiJobQueryCriteria
 {
     /// <summary>Filter by a single job status.</summary>
     public JobStatus? Status { get; set; }
@@ -78,7 +74,7 @@ public class ApiJobQueryCriteria
         return new JobQueryCriteria
         {
             Status = Status?.ToRecord(),
-            Statuses = statuses.ToRecord(),
+            Statuses = statuses.Select(s => s.ToRecord()).ToList(),
             Priority = Priority?.ToRecord(),
             NextPlanExecutionAtTo = NextPlanExecutionAtTo,
             NextPlanExecutionAtFrom = NextPlanExecutionAtFrom,

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Http;
 namespace JobMaster.Api.Models;
 
 /// <summary>Specifies the property and direction to use when sorting query results.</summary>
-public class ApiSortByCriteria
+internal class ApiSortByCriteria
 {
     /// <summary>Name of the property to sort by.</summary>
     public string Property { get; set; } = string.Empty;

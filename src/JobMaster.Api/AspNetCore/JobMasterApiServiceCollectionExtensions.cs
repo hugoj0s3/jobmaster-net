@@ -5,11 +5,11 @@ using JobMaster.Api.AspNetCore.Auth.UsersAndPasswords;
 using JobMaster.Api.AspNetCore.Swagger;
 using JobMaster.Api.AspNetCore.Internals;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using JobMaster.Api.AspNetCore.Auth.JwtBearers;
-using JobMaster.Engine.Utils.Extensions;
 using Microsoft.AspNetCore.Builder;
 
 namespace JobMaster.Api;
@@ -43,6 +43,8 @@ public static class JobMasterApiServiceCollectionExtensions
         {
             o.BasePath = JobMasterApiPath.NormalizeBasePath(o.BasePath);
         });
+
+        services.TryAddSingleton<ApiClusters>();
 
         if (options.EnableSwagger)
         {

@@ -1,3 +1,4 @@
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using System;
@@ -5,9 +6,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Utils;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -32,9 +30,10 @@ internal static class RecurringSchedulesEndpoints
     private static async Task<IResult> QueryRecurringSchedulesAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiRecurringScheduleQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterRecurringSchedulesService>(clusterId);
+        var service = clusters.GetComponent<IMasterRecurringSchedulesService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -61,9 +60,10 @@ internal static class RecurringSchedulesEndpoints
     private static Task<IResult> CountRecurringSchedulesAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiRecurringScheduleQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterRecurringSchedulesService>(clusterId);
+        var service = clusters.GetComponent<IMasterRecurringSchedulesService>(clusterId);
         if (service == null)
         {
             return Task.FromResult(Results.NotFound() as IResult);
@@ -86,9 +86,10 @@ internal static class RecurringSchedulesEndpoints
     private static async Task<IResult> GetRecurringScheduleAsync(
         [FromRoute] string clusterId,
         [FromRoute] string id,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterRecurringSchedulesService>(clusterId);
+        var service = clusters.GetComponent<IMasterRecurringSchedulesService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();

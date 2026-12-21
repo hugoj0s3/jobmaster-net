@@ -1,9 +1,6 @@
 using JobMaster.Api.AspNetCore.Auth;
 using JobMaster.Api.AspNetCore.Internals;
-using JobMaster.Engine.Abstractions;
-using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Sdk;
-using JobMaster.Engine.Background;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -36,16 +33,4 @@ internal static class EndpointUtils
     {
         return endpoints.ServiceProvider.GetRequiredService<IOptions<JobMasterApiOptions>>().Value;
     }
-    
-    public static TComponent?
-        GetClusterAwareComponent<TComponent>(string clusterId) 
-        where TComponent : class, IJobMasterClusterAwareComponent
-    {
-        var config = JobMasterClusterConnectionConfig.TryGet(clusterId);
-        if (config == null)
-            return null;
-        
-        var factory = JobMasterClusterAwareComponentFactories.GetFactory(config.ClusterId);
-        return factory?.GetComponent<TComponent>();
-    } 
 }

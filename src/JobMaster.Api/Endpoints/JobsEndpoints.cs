@@ -1,3 +1,4 @@
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Services;
 using System;
@@ -6,10 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.Jobs;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Utils;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -35,9 +32,10 @@ internal static class JobsEndpoints
     private static async Task<IResult> QueryJobsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiJobQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterJobsService>(clusterId);
+        var service = clusters.GetComponent<IMasterJobsService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -64,9 +62,10 @@ internal static class JobsEndpoints
     private static Task<IResult> CountJobsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiJobQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterJobsService>(clusterId);
+        var service = clusters.GetComponent<IMasterJobsService>(clusterId);
         if (service == null)
         {
             return Task.FromResult(Results.NotFound() as IResult);
@@ -89,9 +88,10 @@ internal static class JobsEndpoints
     private static async Task<IResult> GetJobAsync(
         [FromRoute] string clusterId,
         [FromRoute] string id,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterJobsService>(clusterId);
+        var service = clusters.GetComponent<IMasterJobsService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -119,9 +119,10 @@ internal static class JobsEndpoints
     private static async Task<IResult> GetJobExecutionsAsync(
         [FromRoute] string clusterId,
         [FromRoute] string id,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterJobsService>(clusterId);
+        var service = clusters.GetComponent<IMasterJobsService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();

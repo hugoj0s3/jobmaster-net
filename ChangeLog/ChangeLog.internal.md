@@ -6,6 +6,48 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### `JobMaster.Api` on the Sdk only (2026-12-21)
+The Api referenced `JobMaster` and used its internals through `InternalsVisibleTo("JobMaster.Api")`. It now
+references `JobMaster.Sdk` only (compile-private, like the providers). The "API-only runtime" redesign (own selectors,
+no runtime) was dropped: an API process registers its clusters with `AddJobMasterCluster` and starts the runtime like
+any app, which also lets it produce jobs through agent connections.
+- **Sdk contracts (new):**
+  - `IJobMasterClusters` (`JobMaster.Sdk.Services`): `GetAll(includeNotReady)`, `TryGet(id, includeNotReady)`,
+    `DefaultClusterId`, `GetComponent<T>(clusterId)` (a started cluster's service, or null). Implemented by the engine's
+    `JobMasterClusters` over `JobMasterClusterConnectionConfig` and `JobMasterClusterAwareComponentFactories`; registered
+    with `TryAddSingleton` in `ClusterConfigBuilder.Finish()`.
+  - `IJobMasterLogReader` (`QueryAsync` / `CountAsync` / `GetAsync`). The internal `IJobMasterLogger` now extends it,
+    and the cluster container registers it next to `IJobMasterLogWriter`.
+  - No `GetOrDefault()` on `IMasterClusterConfigurationService`: `Get()` already returns the defaults when nothing is
+    saved, so the cluster endpoint uses it and answers 404 on null.
+- **Api:**
+  - Endpoints take an internal `ApiClusters` (registered by `UseJobMasterApi`, wraps `IJobMasterClusters`; the hook
+    for part 2's exposed / hidden clusters) instead of the static `EndpointUtils.GetClusterAwareComponent`.
+    `MapJobMasterApi` throws if no `IJobMasterClusters` is registered.
+  - `ApiEnums.cs`: the Api's own enums (same names and values as the public ones, so the OpenAPI schema names and the
+    dashboard's generated types don't change), cast from the Sdk record enums (`ToApi()` / `ToRecord()`). Mapperly
+    considered for them and for the models, and left for later.
+  - Every type in `ApiModels` (32 models, criteria and enums) is now `internal`: nothing outside the Api used them,
+    and internal enums can't clash with `JobMaster`'s in an app's code. OpenAPI output byte-identical before and after;
+    System.Text.Json, `[AsParameters]` binding and Swashbuckle work with internal types.
+  - `ApiJobModel` / `ApiRecurringScheduleModel` map the records directly (`StorageJson.ReadValues` for message data
+    and metadata). A job whose host ID can't be parsed now shows it as stored, where the engine's `Job.FromModel` threw.
+  - JWT: the random signing key uses `JobMasterRandomUtil` instead of the engine's `Random()` extension.
+  - `ApiClusterModel.IsDefault`; `.Produces<>()` on the three `clusters` endpoints (they had none, so
+    `ApiClusterModel` wasn't in the schema).
+- **Removed:** `AddJobMasterClusterForApi` (`JobMasterClusterApiExtensions.cs`), the internal `AllowOmittedTimeZone`
+  (selector, `ClusterDefinition`, the `JobMasterRuntime` time zone check), `InternalsVisibleTo("JobMaster.Api")`.
+- **Cluster exposure (part 2):** `JobMasterApiOptions.ExposeClusters` / `HideClusters` (accumulate, case ignored;
+  both → `InvalidOperationException`; no ID or a blank one → `ArgumentException`), internal `IsClusterExposed`.
+  `ApiClusters` treats a hidden cluster as unknown (lists, detail, components, and `DefaultClusterId`, so no request
+  log goes to a hidden default). `MapJobMasterApi` → `EnsureListedClustersExist` fails on an unregistered ID.
+  Tests: `ClusterExposureTests` (9). Scratch app with a hidden cluster: count 1, detail 404, Swagger list without it;
+  an unknown ID stops startup.
+- **Checked:** OpenAPI JSON of a scratch app (one Postgres cluster, Swagger on) before and after: identical apart from
+  the new `ApiClusterModel` / `ClusterMode` schemas and the `clusters` responses. Unit tests 1137/1137 on `net10.0`
+  and `net8.0`, 1076/1076 NetStandard. New tests: `ApiEnumsTests` (Api / record / public enums match),
+  `ApiJobModelTests` and `ApiRecurringScheduleModelTests` (same values as the engine's read), `JobMasterClustersTests`.
+
 #### Execution engine: due staged jobs skip the flush, shorter priority delay (2026-12-20)
 The BackWave benchmark showed two waits in `JobsExecutionEngine`: paced runs were capped by the flush timer (a job
 staged in `jobsToFlush` reaches `OnBoardingControl` only at the next `FlushToOnBoardingControlAsync`, every 5 to 15 s,

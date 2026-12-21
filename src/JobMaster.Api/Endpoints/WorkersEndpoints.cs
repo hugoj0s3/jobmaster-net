@@ -1,9 +1,7 @@
-using JobMaster.Engine.Models;
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Services;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions.Models.Agents;
-using JobMaster.Engine.Abstractions.Services.Master;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -27,9 +25,10 @@ internal static class WorkersEndpoints
     private static async Task<IResult> QueryWorkersAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiAgentWorkerCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterAgentWorkersService>(clusterId);
+        var service = clusters.GetComponent<IMasterAgentWorkersService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -58,9 +57,10 @@ internal static class WorkersEndpoints
     private static async Task<IResult> CountWorkersAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiAgentWorkerCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterAgentWorkersService>(clusterId);
+        var service = clusters.GetComponent<IMasterAgentWorkersService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -76,9 +76,10 @@ internal static class WorkersEndpoints
     private static async Task<IResult> GetWorkerAsync(
         [FromRoute] string clusterId,
         string workerId,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IMasterAgentWorkersService>(clusterId);
+        var service = clusters.GetComponent<IMasterAgentWorkersService>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -99,7 +100,7 @@ internal static class WorkersEndpoints
         if (!string.IsNullOrEmpty(criteria.WorkerLane))
             workers = workers.Where(w => string.Equals(w.WorkerLane, criteria.WorkerLane, StringComparison.OrdinalIgnoreCase)).ToList();
         if (criteria.Mode.HasValue)
-            workers = workers.Where(w => w.Mode.ToPublic() == criteria.Mode.Value).ToList();
+            workers = workers.Where(w => w.Mode.ToApi() == criteria.Mode.Value).ToList();
         if (criteria.IsAlive.HasValue)
             workers = workers.Where(w => w.IsAlive() == criteria.IsAlive.Value).ToList();
         if (!string.IsNullOrEmpty(criteria.AgentConnectionId))

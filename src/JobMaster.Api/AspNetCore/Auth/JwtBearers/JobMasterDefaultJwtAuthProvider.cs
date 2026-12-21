@@ -1,5 +1,5 @@
-﻿using System.Security.Claims;
-using JobMaster.Engine.Utils.Extensions;
+using JobMaster.Sdk.Utils;
+using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -77,7 +77,8 @@ internal sealed class JobMasterDefaultJwtAuthProvider : IJobMasterJwtBearerAuthP
     {
         if (parameters.IssuerSigningKey != null) return parameters.IssuerSigningKey;
 
-        if (parameters.IssuerSigningKeys?.Any() == true) return parameters.IssuerSigningKeys.ToList().Random();
+        var signingKeys = parameters.IssuerSigningKeys?.ToList();
+        if (signingKeys is { Count: > 0 }) return signingKeys[JobMasterRandomUtil.GetInt(signingKeys.Count)];
 
         if (parameters.IssuerSigningKeyResolver != null)
         {

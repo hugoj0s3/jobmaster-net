@@ -1,13 +1,11 @@
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Abstractions.Jobs;
-using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
-using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents a recurring schedule as returned by the API.</summary>
-public class ApiRecurringScheduleModel : ApiClusterBaseModel
+internal class ApiRecurringScheduleModel : ApiClusterBaseModel
 {
     /// <summary>Unique identifier of the schedule (base64url-encoded GUID).</summary>
     public string Id { get; set; } = string.Empty;
@@ -58,54 +56,49 @@ public class ApiRecurringScheduleModel : ApiClusterBaseModel
     /// <summary>Whether this is a static schedule that is currently idle (not <see cref="RecurringScheduleStatus.Active"/>).</summary>
     public bool IsStaticIdle { get; set; }
 
-    internal static ApiRecurringScheduleModel FromDomain(RecurringSchedule schedule)
+    internal static ApiRecurringScheduleModel FromDomain(RecurringScheduleRecord record)
     {
         var isStaticIdle = false;
-        if (schedule.RecurringScheduleType == RecurringScheduleType.Static)
+        if (record.RecurringScheduleType == RecurringScheduleRecordType.Static)
         {
-            if (schedule.Status != RecurringScheduleStatus.Active)
+            if (record.Status != RecurringScheduleRecordStatus.Active)
             {
                 isStaticIdle = true;
             }
             else
             {
                 var afterAt = DateTime.UtcNow.AddMinutes(-5);
-                isStaticIdle = schedule.StaticDefinitionLastEnsured < afterAt;
+                isStaticIdle = record.StaticDefinitionLastEnsured < afterAt;
             }
         }
 
         return new ApiRecurringScheduleModel
         {
-            ClusterId = schedule.ClusterId,
-            Id = schedule.Id.ToBase64(),
-            Expression = schedule.RecurExpression.Expression,
-            ExpressionTypeId = schedule.RecurExpression.ExpressionTypeId,
-            JobDefinitionId = schedule.JobDefinitionId,
-            StaticDefinitionId = schedule.StaticDefinitionId,
-            ProfileId = schedule.ProfileId,
-            Status = schedule.Status,
-            RecurringScheduleType = schedule.RecurringScheduleType,
-            TerminatedAt = schedule.TerminatedAt,
-            MsgData = schedule.MsgData.ToDictionary(),
-            Metadata = schedule.Metadata?.ToDictionary() ?? new Dictionary<string, object?>(),
-            Priority = schedule.Priority,
-            MaxNumberOfRetries = schedule.MaxNumberOfRetries,
-            Timeout = schedule.Timeout,
-            CreatedAt = schedule.CreatedAt,
-            StartAfter = schedule.StartAfter,
-            EndBefore = schedule.EndBefore,
-            LastPlanCoverageUntil = schedule.LastPlanCoverageUntil,
-            LastExecutedPlan = schedule.LastExecutedPlan,
-            HasFailedOnLastPlanExecution = schedule.HasFailedOnLastPlanExecution,
-            IsJobCancellationPending = schedule.IsJobCancellationPending,
-            StaticDefinitionLastEnsured = schedule.StaticDefinitionLastEnsured,
-            WorkerLane = schedule.WorkerLane,
+            ClusterId = record.ClusterId,
+            Id = record.Id.ToBase64(),
+            Expression = record.Expression,
+            ExpressionTypeId = record.ExpressionTypeId,
+            JobDefinitionId = record.JobDefinitionId,
+            StaticDefinitionId = record.StaticDefinitionId,
+            ProfileId = record.ProfileId,
+            Status = record.Status.ToApi(),
+            RecurringScheduleType = record.RecurringScheduleType.ToApi(),
+            TerminatedAt = record.TerminatedAt,
+            MsgData = StorageJson.ReadValues(record.MsgData),
+            Metadata = StorageJson.ReadValues(record.Metadata),
+            Priority = record.Priority?.ToApi(),
+            MaxNumberOfRetries = record.MaxNumberOfRetries,
+            Timeout = record.Timeout,
+            CreatedAt = record.CreatedAt,
+            StartAfter = record.StartAfter,
+            EndBefore = record.EndBefore,
+            LastPlanCoverageUntil = record.LastPlanCoverageUntil,
+            LastExecutedPlan = record.LastExecutedPlan,
+            HasFailedOnLastPlanExecution = record.HasFailedOnLastPlanExecution,
+            IsJobCancellationPending = record.IsJobCancellationPending,
+            StaticDefinitionLastEnsured = record.StaticDefinitionLastEnsured,
+            WorkerLane = record.WorkerLane,
             IsStaticIdle = isStaticIdle,
         };
-    }
-
-    internal static ApiRecurringScheduleModel FromDomain(RecurringScheduleRecord scheduleRawModel)
-    {
-        return FromDomain(RecurringScheduleMapper.ToRecurringSchedule(scheduleRawModel));
     }
 }

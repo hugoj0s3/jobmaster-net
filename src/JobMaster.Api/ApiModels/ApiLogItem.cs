@@ -1,11 +1,10 @@
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;
 
 namespace JobMaster.Api.Models;
 
 /// <summary>Represents a structured log item as returned by the API.</summary>
-public class ApiLogItem
+internal class ApiLogItem
 {
     /// <summary>Unique identifier of the log entry (base64url-encoded GUID).</summary>
     public string Id { get; set; } = string.Empty;

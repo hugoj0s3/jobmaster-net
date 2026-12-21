@@ -24,7 +24,6 @@
   | `JobMaster.Abstractions.Serialization` | `JobMaster.Serialization` |
   | `JobMaster.SqlBase` (for `DisableAutoProvisionSqlSchema`) | `JobMaster` |
   | `JobMaster.Api.AspNetCore`, `JobMaster.Api.AspNetCore.Auth.*` | `JobMaster.Api` |
-  | `JobMaster.Api.ApiModels` | `JobMaster.Api.Models` |
 
   Unchanged: `JobMaster.Serialization`, `JobMaster.RecurrenceExpressions.NaturalCron`, `JobMaster.RecurrenceExpressions.TimeSpanInterval`, and the storage and recurrence provider namespaces (`JobMaster.Postgres`, `JobMaster.Cronos`, ...).
 - **Renamed for consistent spelling:**
@@ -69,6 +68,20 @@
 - **A negative `DefaultMaxRetryCount` now throws when you configure the cluster.** It used to be accepted and fail later, when a job was scheduled.
 - **`DataRetentionTtl(ttl)` without an archive target now clears the saved target.** The target is saved with the cluster, and it used to stay there with no way to remove it. Now an app that sets the retention also decides the target, so leaving it out (or calling `RetainDataForever()`) stops archiving. If several apps set the retention of the same cluster, give them all the same target: the last one to start wins. An app that sets no retention keeps the saved target.
 - **API: `repositoryTypeId` is now `repoType`** on clusters, agent connections and buckets. Buckets also lose `color`, which no longer exists. Update any client that reads these fields; the dashboard is updated.
+- **`AddJobMasterClusterForApi` is removed: register the API's clusters with `AddJobMasterCluster(...)`**, as in any app. The master connection is enough; add an agent connection if you want jobs added through the API to reach a bucket straight away. Two things the API-only registration did for you are now up to you, as in any app:
+  - With several clusters, mark one with `SetAsDefault()`.
+  - On a machine whose time zone differs from the cluster's, set `IanaTimeZoneId(...)`. Without it, startup fails with a message that says so.
+
+  ```csharp
+  // Before
+  builder.Services.AddJobMasterClusterForApi("billing", c => c.UsePostgresForMaster(conn));
+  // Now
+  builder.Services.AddJobMasterCluster("billing", c => c.UsePostgresForMaster(conn));
+  ```
+
+  Start the runtime (`StartJobMasterRuntimeAsync()`) as before.
+- **`JobMaster.Api` no longer depends on the `JobMaster` package.** Your storage provider still installs it, so most apps need no change.
+- **The API's models are no longer public** (`ApiJobModel`, `ApiClusterModel`, the query criteria, ... in the former `JobMaster.Api.ApiModels` namespace). They only describe the JSON the API returns, and that JSON and the OpenAPI document are unchanged. To call the API from .NET, generate a client from the OpenAPI document (`{basePath}/openapi/jobmaster/openapi.json`, served when `EnableSwagger` is on).
 
 ### Added
 
@@ -76,6 +89,15 @@
 - **New package `JobMaster.Sdk`: the contracts a storage provider implements.** It holds the storage records (`JobRecord`, `RecurringScheduleRecord`, ...), the repository interfaces, the provider registration (`IMasterStorageProvider` / `IAgentStorageProvider`) and the background runner contracts. Until now a provider could only be written inside this repository; now anyone can write one against this package. All the first-party providers (Postgres, MySql, SqlServer, RavenDB, NATS JetStream) are built on it.
   - **Apps need no change.** `JobMaster` and the providers depend on it and install it for you, but its types stay out of your code: you can't reference them unless you add the package yourself.
   - **Only for provider authors, and still open to change.** Its version follows 0.x rules: a breaking change bumps the minor version (0.1 → 0.2), so pin it exactly. In this release it ships as `0.0.14-alpha`, together with JobMaster.
+- **API: a cluster's details say whether it's the default cluster** (`isDefault` on `GET {basePath}/clusters/{clusterId}`). The OpenAPI document now also describes what the `clusters` endpoints return.
+- **The API can serve only some of the app's clusters**: `ExposeClusters(...)` or `HideClusters(...)` in `UseJobMasterApi`. The others answer 404 and don't appear in the cluster list, so the dashboard doesn't show them either. Useful for an archive cluster, or one the app only adds jobs to. By default every cluster is served. Use one method or the other: calling both throws, and an ID that isn't a cluster of the app fails at `MapJobMasterApi()`.
+
+  ```csharp
+  builder.Services.UseJobMasterApi(o =>
+  {
+      o.HideClusters("billing-archive");
+  });
+  ```
 - **The packages now include the API documentation**, so your IDE shows it as you type. The comments were also reviewed against the code, and the wrong or outdated ones corrected.
 
 ### Changed

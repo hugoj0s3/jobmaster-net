@@ -1,8 +1,8 @@
+using JobMaster.Sdk;
+using JobMaster.Api.AspNetCore.Internals;
 using JobMaster.Sdk.Utils;
 using System;
 using JobMaster.Api.Models;
-using JobMaster.Engine.Abstractions.Services.Master;
-using JobMaster.Engine.Utils;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -26,9 +26,10 @@ internal static class LogsEndpoints
     private static async Task<IResult> QueryLogsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiLogItemQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IJobMasterLogger>(clusterId);
+        var service = clusters.GetComponent<IJobMasterLogReader>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -47,9 +48,10 @@ internal static class LogsEndpoints
     private static async Task<IResult> CountLogsAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiLogItemQueryCriteria criteria,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IJobMasterLogger>(clusterId);
+        var service = clusters.GetComponent<IJobMasterLogReader>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
@@ -62,9 +64,10 @@ internal static class LogsEndpoints
     private static async Task<IResult> GetLogAsync(
         [FromRoute] string clusterId,
         [FromRoute] string id,
+        [FromServices] ApiClusters clusters,
         CancellationToken ct)
     {
-        var service = EndpointUtils.GetClusterAwareComponent<IJobMasterLogger>(clusterId);
+        var service = clusters.GetComponent<IJobMasterLogReader>(clusterId);
         if (service == null)
         {
             return Results.NotFound();
