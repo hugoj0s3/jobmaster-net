@@ -6,6 +6,14 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Cache expiry: one default for the master resources, 8 h as the maximum (2026-12-21)
+Buckets, workers and the cluster configuration were cached for 8 h, hosts and agent connections for 5 min: commit
+`1fda7307` moved the first three to the new constant and missed the other two. All five now use
+`JobMasterConstants.DefaultCacheEntryExpiry`, now 45 min (was 8 h). The new `MaxCacheEntryExpiry` (8 h) is the longest
+an entry may live: `JobMasterInMemoryCache.ResolveExpiry` cuts longer times to it and gives the default when none is
+passed. The expiry is the safety net when the change sentinel misses a change (see the sentinel item in
+`ChangeLog/reminders.md`). The dashboard's caches use ASP.NET's `IMemoryCache` and aren't affected.
+
 #### `JobMaster.Api` on the Sdk only (2026-12-21)
 The Api referenced `JobMaster` and used its internals through `InternalsVisibleTo("JobMaster.Api")`. It now
 references `JobMaster.Sdk` only (compile-private, like the providers). The "API-only runtime" redesign (own selectors,

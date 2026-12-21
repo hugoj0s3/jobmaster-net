@@ -50,15 +50,14 @@ public static class JobMasterConstants
     
     public static readonly TimeSpan DurationToLockRecords = TimeSpan.FromMinutes(5);
 
-    public static readonly TimeSpan ClockSkewPadding = JobMasterClock.ClockSkewPadding;
     public static readonly TimeSpan SentinelNotifyPadding = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Shared "is this resource still alive" window used by agent connections,
     /// agent workers and hosts — a 30-second heartbeat threshold plus
-    /// <see cref="ClockSkewPadding"/> to tolerate clock drift between processes.
+    /// <see cref="JobMasterClock.MaxClockSkewPadding"/> to tolerate clock drift between processes.
     /// </summary>
-    public static readonly TimeSpan ResourceAliveThreshold = TimeSpan.FromSeconds(30).Add(ClockSkewPadding);
+    public static readonly TimeSpan ResourceAliveThreshold = TimeSpan.FromSeconds(30).Add(JobMasterClock.MaxClockSkewPadding);
     
     public static readonly TimeSpan BucketNoJobsBeforeReadyToDelete = TimeSpan.FromMinutes(10);
 
@@ -103,10 +102,10 @@ public static class JobMasterConstants
 
 /// <summary>
     /// Combined early-warning buffer used when evaluating whether a job's ProcessDeadline is approaching.
-    /// Incorporates <see cref="ClockSkewPadding"/> plus a 1-minute lead time so callers detect expiry
+    /// Incorporates <see cref="JobMasterClock.MaxClockSkewPadding"/> plus a 1-minute lead time so callers detect expiry
     /// before <c>HeldOnMasterDeadlineTimeoutJobsRunner</c> acquires the job, avoiding version conflicts.
     /// </summary>
-    public static readonly TimeSpan ProcessDeadlineEarlyWarning = ClockSkewPadding.Add(TimeSpan.FromMinutes(1));
+    public static readonly TimeSpan ProcessDeadlineEarlyWarning = JobMasterClock.MaxClockSkewPadding.Add(TimeSpan.FromMinutes(1));
     public static readonly TimeSpan OnBoardingWindow = TimeSpan.FromSeconds(30);
     
     /// <summary>
@@ -130,10 +129,14 @@ public static class JobMasterConstants
     public const int MaxSavePendingLeaseCount = 1000;
 
     /// <summary>
-    /// Default TTL for sentinel-backed cache entries. Sentinel invalidation handles freshness;
-    /// this is just a safety-net expiry to prevent stale entries if a notification is ever missed.
+    /// How long a cached entry lives when no other time is given, and the time every cached master resource uses
+    /// (buckets, workers, hosts, agent connections, cluster configuration). The change sentinel keeps them fresh; this
+    /// is the safety net when a change is missed.
     /// </summary>
-    public static readonly TimeSpan DefaultCacheEntryExpiry = TimeSpan.FromHours(8);
+    public static readonly TimeSpan DefaultCacheEntryExpiry = TimeSpan.FromMinutes(45);
+
+    /// <summary>The longest a cached entry may live: a longer time is cut to this.</summary>
+    public static readonly TimeSpan MaxCacheEntryExpiry = TimeSpan.FromHours(8);
 
     /// <summary>
     /// Prefix shared by every agent connection name reserved by the framework itself. Chosen to be

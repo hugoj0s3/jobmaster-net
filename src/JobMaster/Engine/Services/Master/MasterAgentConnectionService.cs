@@ -230,7 +230,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
             factory: FetchAllAgentConnectionsAsync,
             allowedDiscrepancy: JobMasterConstants.AgentConnectionsAllowDiscrepancy,
             valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: TimeSpan.FromMinutes(5)));
+            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
     }
 
     private async Task<IList<StoredAgentConnection>> FetchAllAgentConnectionsAsync()

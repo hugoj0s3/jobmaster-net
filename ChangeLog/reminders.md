@@ -223,6 +223,24 @@ agents off master. Not covered: the same setup per provider (e.g. a SQL agent on
 provider). Same-database setups can hide gaps that only show when master and agent state are independent (e.g.
 something provisioned only on "the one database"; plan item 24 was this kind of blind spot).
 
+## Change sentinel: 1 s clock tolerance, and reloads on every read after a change
+
+Found 2026-12-21 by reading the code (not reproduced). Two related problems in `MasterChangesSentinelService` /
+`SentinelCachedReader`:
+- **Clock tolerance is 1 s** (`SentinelNotifyPadding`), against 15 s (`JobMasterClock.MaxClockSkewPadding`) in the rest of the engine. A
+  reader compares the sentinel's time (the writer's clock) with when it loaded its copy (its own clock). A writer more
+  than 1 s behind can be missed, and its write can also move the sentinel back and hide a newer change from a writer
+  that's ahead. The copy then stays old until the next change or `DefaultCacheEntryExpiry` (now 45 min).
+- **Every read reloads while the padding lasts.** `HasChangesAfter` returns true from memory whenever the sentinel's
+  time is later than the copy's load time, before `allowedDiscrepancy` is looked at. The padding puts that time in the
+  future, so each read drops and reloads (and deep-clones) the copy until the clock passes it. With buckets, every job
+  scheduled reads the list. 1 s of this today; raising the padding without fixing it would make it last longer.
+
+Fix direction, in order: (1) inside the padding, reload at most once every few seconds; (2) `SentinelNotifyPadding` =
+`MaxClockSkewPadding` + 1 s; (3) check each process's clock against the master database at startup and periodically
+(within about ±5 s, so any two processes stay within 15 s), through an optional provider interface that reads the
+server's time. Signals (planned) depend on the sentinel and should follow the same rule.
+
 ---
 
 # Design follow-ups

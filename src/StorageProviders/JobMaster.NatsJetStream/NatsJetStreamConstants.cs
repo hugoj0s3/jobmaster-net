@@ -26,7 +26,7 @@ internal class NatsJetStreamConstants
     public const uint MaxMsgRetriesForNoLostRisk = 5;
 
     // Centralized timing configuration
-    public static readonly TimeSpan AckWaitSafetyMargin = JobMasterClock.ClockSkewPadding + TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan AckWaitSafetyMargin = JobMasterClock.MaxClockSkewPadding + TimeSpan.FromSeconds(30);
     public static readonly TimeSpan AckOperationTimeout = TimeSpan.FromSeconds(5);
     
     public const int MinMaxAckPending = 100;

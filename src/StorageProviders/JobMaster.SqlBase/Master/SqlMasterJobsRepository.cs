@@ -796,7 +796,7 @@ WHERE NOT EXISTS (SELECT 1 FROM {t} WHERE {cClusterId} = @ExistsClusterId_{i} AN
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
         if (queryCriteria == null) throw new ArgumentNullException(nameof(queryCriteria));
 
-        var nowUtcWithSkew = JobMasterClock.NowUtcWithSkewTolerance();
+        var nowUtcWithSkew = JobMasterClock.NowUtcWithMaxSkewTolerance();
         var expiresAtUtcKind = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
         
         var unlockedGuard = $"({Col(x => x.PartitionLockId)} IS NULL OR {Col(x => x.PartitionLockExpiresAt)} < @LockNowUtc)";
@@ -1061,7 +1061,7 @@ FROM jobs_page j
                 ? $"(j.{Col(x => x.PartitionLockId)} IS NOT NULL AND j.{Col(x => x.PartitionLockExpiresAt)} > @NowUtc)"
                 : $"(j.{Col(x => x.PartitionLockId)} IS NULL OR j.{Col(x => x.PartitionLockExpiresAt)} < @NowUtcWithSkewPadding)");
             args.Add("NowUtc", DateTime.UtcNow);
-            args.Add("NowUtcWithSkewPadding", JobMasterClock.NowUtcWithSkewTolerance());
+            args.Add("NowUtcWithSkewPadding", JobMasterClock.NowUtcWithMaxSkewTolerance());
         }
 
         if (partitionLockId.HasValue)

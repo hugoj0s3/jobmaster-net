@@ -82,7 +82,7 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
 
     public void Save(ClusterConfigurationRecord clusterConfiguration)
     {
-        masterChangesSentinelService.NotifyChanges(sentinelKeys.GetMasterConfiguration(), DateTime.UtcNow);
+        masterChangesSentinelService.NotifyChanges(sentinelKeys.GetMasterConfiguration());
         var record = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId,
             ClusterConfigurationMapper.ToModel(clusterConfiguration));
         repository.Upsert(record);

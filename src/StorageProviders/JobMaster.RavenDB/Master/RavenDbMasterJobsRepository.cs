@@ -352,7 +352,7 @@ internal sealed class RavenDbMasterJobsRepository : JobMasterClusterAwareReposit
     {
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must not be empty", nameof(partitionLockId));
 
-        var lockNow = JobMasterClock.NowUtcWithSkewTolerance();
+        var lockNow = JobMasterClock.NowUtcWithMaxSkewTolerance();
         var lockExpiresAt = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
 
         // Step 1: Select candidates to acquire
@@ -927,7 +927,7 @@ update {{
         if (isLocked == false)
         {
             where.Add("(e.PartitionLockId = null or e.PartitionLockExpiresAt < $lockNow)");
-            parameters["lockNow"] = JobMasterClock.NowUtcWithSkewTolerance();
+            parameters["lockNow"] = JobMasterClock.NowUtcWithMaxSkewTolerance();
         }
 
         return (string.Join(" and ", where), parameters);

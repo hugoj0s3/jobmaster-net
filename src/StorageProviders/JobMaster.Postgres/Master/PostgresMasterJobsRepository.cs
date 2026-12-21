@@ -37,7 +37,7 @@ internal class PostgresMasterJobsRepository : SqlMasterJobsRepository
         if (partitionLockId == Guid.Empty) throw new ArgumentException("partitionLockId must be a valid GUID", nameof(partitionLockId));
         if (queryCriteria == null) throw new ArgumentNullException(nameof(queryCriteria));
 
-        var nowUtcWithSkew = JobMasterClock.NowUtcWithSkewTolerance();
+        var nowUtcWithSkew = JobMasterClock.NowUtcWithMaxSkewTolerance();
         var expiresAtUtcKind = DateTime.SpecifyKind(expiresAtUtc, DateTimeKind.Utc);
         var unlockedGuard = $"({Col(x => x.PartitionLockId)} IS NULL OR {Col(x => x.PartitionLockExpiresAt)} < @LockNowUtc)";
 

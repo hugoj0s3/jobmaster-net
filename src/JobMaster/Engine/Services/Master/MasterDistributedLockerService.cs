@@ -40,7 +40,7 @@ internal class MasterDistributedLockerService : JobMasterClusterAwareComponent, 
             throw new ArgumentException($"Duration to lock cannot be longer than {MaxDurationToLock}");
         }
         
-        var safeLeaseDuration = leaseDuration.Add(JobMasterConstants.ClockSkewPadding);
+        var safeLeaseDuration = leaseDuration.Add(JobMasterClock.MaxClockSkewPadding);
         
         return masterDistributedLockerRepository.TryLock(key, safeLeaseDuration);
     }

@@ -146,7 +146,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
             factory: FetchAllHostRecordsAsync,
             allowedDiscrepancy: JobMasterConstants.HostsAllowDiscrepancy,
             valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: TimeSpan.FromMinutes(5)));
+            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
     }
 
     private async Task<IList<StoredHost>> FetchAllHostRecordsAsync()

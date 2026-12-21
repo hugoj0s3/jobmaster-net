@@ -62,7 +62,7 @@ public static class SdkJobRecordTransitions
 
     public static bool IsWithinOnboardingWindow(this JobRecord job, TimeSpan? extraWindow = null)
     {
-        var window = JobMasterConstants.ClockSkewPadding + JobMasterConstants.OnBoardingWindow;
+        var window = JobMasterClock.MaxClockSkewPadding + JobMasterConstants.OnBoardingWindow;
         if (extraWindow.HasValue)
         {
             window += extraWindow.Value;

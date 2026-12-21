@@ -103,7 +103,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner, IAssignJobsToBuckets
         var transientThreshold = configuration?.TransientThreshold ?? TimeSpan.FromMinutes(5);
         var startTimeUtc = DateTime.UtcNow;
         var durationToLock = JobMasterConstants.DurationToLockRecords;
-        var cutOffTime = startTimeUtc.Add(durationToLock).Subtract(JobMasterConstants.ClockSkewPadding);
+        var cutOffTime = startTimeUtc.Add(durationToLock).Subtract(JobMasterClock.MaxClockSkewPadding);
 
         // The actual claim lease is deliberately longer (50%) than cutOffTime above -- cutOffTime is
         // when THIS tick voluntarily stops doing more work, but a merely-slow tick that finishes just

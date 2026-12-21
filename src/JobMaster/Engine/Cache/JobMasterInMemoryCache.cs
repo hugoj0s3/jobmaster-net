@@ -41,9 +41,8 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
 
     public JobMasterInMemoryCacheItem<T> Set<T>(string key, T value, TimeSpan? durationToExpire = null)
     {
-        durationToExpire ??= JobMasterConstants.DefaultCacheEntryExpiry;
         var utcNow = DateTime.UtcNow;
-        var expiresAt = utcNow.Add(durationToExpire.Value);
+        var expiresAt = utcNow.Add(ResolveExpiry(durationToExpire));
 
         var snapshot = value.DeepCloneViaGenericEntry();
         var cacheItem = new JobMasterInMemoryCacheItem<T>(utcNow, expiresAt, snapshot);
@@ -95,7 +94,7 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
         var utcNow = DateTime.UtcNow;
         return new JobMasterInMemoryCacheItem<T>(
             utcNow,
-            utcNow.Add(durationToExpire ?? JobMasterConstants.DefaultCacheEntryExpiry),
+            utcNow.Add(ResolveExpiry(durationToExpire)),
             freshValue);
     }
 
@@ -139,7 +138,7 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
         var utcNow = DateTime.UtcNow;
         return new JobMasterInMemoryCacheItem<T>(
             utcNow,
-            utcNow.Add(durationToExpire ?? JobMasterConstants.DefaultCacheEntryExpiry),
+            utcNow.Add(ResolveExpiry(durationToExpire)),
             freshValue);
     }
     
@@ -153,6 +152,16 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
         memoryCache.TryRemove(key, out _);
     }
     
+    /// <summary>
+    /// <paramref name="durationToExpire"/>, or <see cref="JobMasterConstants.DefaultCacheEntryExpiry"/> when null,
+    /// cut to <see cref="JobMasterConstants.MaxCacheEntryExpiry"/>.
+    /// </summary>
+    internal static TimeSpan ResolveExpiry(TimeSpan? durationToExpire)
+    {
+        var duration = durationToExpire ?? JobMasterConstants.DefaultCacheEntryExpiry;
+        return duration > JobMasterConstants.MaxCacheEntryExpiry ? JobMasterConstants.MaxCacheEntryExpiry : duration;
+    }
+
     private static void CleanupExpiredItems(object? state)
     {
         var now = DateTime.UtcNow;

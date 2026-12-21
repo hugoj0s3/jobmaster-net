@@ -76,7 +76,7 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner, IHeldOnM
         var jobQueryCriteria = new JobQueryCriteria()
         {
             CountLimit = BackgroundAgentWorker.TransferBatchSize,
-            ProcessDeadlineTo = JobMasterClock.NowUtcWithSkewTolerance(),
+            ProcessDeadlineTo = JobMasterClock.NowUtcWithMaxSkewTolerance(),
             Offset = 0,
             ExcludeBucketIds = activeBucketIds,
             SortBy = new SortByCriteria()
