@@ -81,6 +81,7 @@
 
   Start the runtime (`StartJobMasterRuntimeAsync()`) as before.
 - **`JobMaster.Api` no longer depends on the `JobMaster` package.** Your storage provider still installs it, so most apps need no change.
+- **The runtime doesn't start when the machine's clock is more than 7.5 seconds from the master database's.** Workers on different machines compare times (locks, heartbeats, deadlines) and tolerate up to 15 seconds between any two of them; 7.5 seconds each way keeps them within it. The error says how far the clock is and for which cluster: synchronize the machine's clock (NTP). The clock is checked again every 5 minutes; if it drifts out later, an error is logged and the workers keep running.
 - **The API's models are no longer public** (`ApiJobModel`, `ApiClusterModel`, the query criteria, ... in the former `JobMaster.Api.ApiModels` namespace). They only describe the JSON the API returns, and that JSON and the OpenAPI document are unchanged. To call the API from .NET, generate a client from the OpenAPI document (`{basePath}/openapi/jobmaster/openapi.json`, served when `EnableSwagger` is on).
 
 ### Added

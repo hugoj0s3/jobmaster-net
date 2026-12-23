@@ -10,6 +10,7 @@ using JobMaster.SqlBase.Scripts;
 using JobMaster.Sdk.Models;
 
 using JobMaster.Postgres.Exceptions;
+using JobMaster.Sdk.Utils.Clock;
 
 namespace JobMaster.Postgres.Master;
 

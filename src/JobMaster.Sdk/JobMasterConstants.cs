@@ -1,4 +1,6 @@
 using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Utils.Clock;
+
 namespace JobMaster.Sdk;
 
 /// <summary>
@@ -49,8 +51,6 @@ public static class JobMasterConstants
     public static readonly TimeSpan MinBucketStatusTransitionInterval = BucketFastAllowDiscrepancy.Add(TimeSpan.FromSeconds(5));
     
     public static readonly TimeSpan DurationToLockRecords = TimeSpan.FromMinutes(5);
-
-    public static readonly TimeSpan SentinelNotifyPadding = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Shared "is this resource still alive" window used by agent connections,

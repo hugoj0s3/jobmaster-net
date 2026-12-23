@@ -20,6 +20,7 @@ internal sealed class RavenDbStorageProvider : IMasterStorageProvider, IAgentSto
         builder.AddMasterRepository<IMasterLogsRepository, RavenDbMasterLogsRepository>();
         builder.AddMasterRepository<IMasterJobsRepository, RavenDbMasterJobsRepository>();
         builder.AddMasterRepository<IMasterRecurringSchedulesRepository, RavenDbMasterRecurringSchedulesRepository>();
+        builder.AddMasterRepository<IMasterClockRepository, RavenDbMasterClockRepository>();
 
         builder.SetThrottling(maxBatchSize: RavenDbRepositoryConstants.MaxBatchSize, throttler: new OperationThrottlerSettingsTemplate(5, 5000));
     }

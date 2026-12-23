@@ -22,6 +22,7 @@ public class SqlServerRepositoryFixture : RepositoryFixtureBase
     internal override IMasterGenericRecordRepository MasterGenericRecords { get; set; } = null!;
     internal override IMasterDistributedLockerRepository MasterDistributedLocker { get; set; } = null!;
     internal override IMasterLogsRepository MasterLogs { get; set; } = null!;
+    internal override IMasterClockRepository MasterClock { get; set; } = null!;
     internal override IMasterJobsRepository OtherClusterMasterJobs { get; set; } = null!;
     internal override IMasterRecurringSchedulesRepository OtherClusterMasterRecurringSchedules { get; set; } = null!;
 
@@ -41,6 +42,7 @@ public class SqlServerRepositoryFixture : RepositoryFixtureBase
         MasterGenericRecords = factory.GetMasterRepository<IMasterGenericRecordRepository>();
         MasterDistributedLocker = factory.GetMasterRepository<IMasterDistributedLockerRepository>();
         MasterLogs = factory.GetMasterRepository<IMasterLogsRepository>();
+        MasterClock = factory.GetMasterRepository<IMasterClockRepository>();
 
         var otherFactory = JobMasterClusterAwareComponentFactories.GetFactory(RepoConformanceBootstrap.SqlServerOtherClusterId);
         OtherClusterMasterJobs = otherFactory.GetMasterRepository<IMasterJobsRepository>();

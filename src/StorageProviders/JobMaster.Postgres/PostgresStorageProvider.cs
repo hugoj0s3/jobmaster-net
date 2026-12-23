@@ -23,6 +23,7 @@ internal sealed class PostgresStorageProvider : IMasterStorageProvider, IAgentSt
         builder.AddMasterRepository<IMasterJobsRepository, PostgresMasterJobsRepository>();
         builder.AddMasterRepository<IMasterRecurringSchedulesRepository, PostgresMasterRecurringSchedulesRepository>();
         builder.AddMasterRepository<IMasterLogsRepository, PostgresMasterLogsRepository>();
+        builder.AddMasterRepository<IMasterClockRepository, PostgresMasterClockRepository>();
         builder.Services.AddSingleton<IStorageExceptionClassifier, PostgresStorageExceptionClassifier>();
 
         builder.SetThrottling(maxBatchSize: SqlRepositoryConstants.MaxBatchSize, throttler: new OperationThrottlerSettingsTemplate(3, 1000));

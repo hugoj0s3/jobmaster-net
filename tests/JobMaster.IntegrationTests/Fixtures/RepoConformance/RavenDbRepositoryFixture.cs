@@ -53,6 +53,7 @@ public sealed class RavenDbRepositoryFixture : RepositoryFixtureBase
     internal override IMasterDistributedLockerRepository MasterDistributedLocker { get; set; } = null!;
 
     internal override IMasterLogsRepository MasterLogs { get; set; } = null!;
+    internal override IMasterClockRepository MasterClock { get; set; } = null!;
 
     internal override IMasterJobsRepository OtherClusterMasterJobs { get; set; } = null!;
 
@@ -113,6 +114,7 @@ public sealed class RavenDbRepositoryFixture : RepositoryFixtureBase
         MasterDistributedLocker = factory.GetMasterRepository<IMasterDistributedLockerRepository>();
         MasterGenericRecords = factory.GetMasterRepository<IMasterGenericRecordRepository>();
         MasterLogs = factory.GetMasterRepository<IMasterLogsRepository>();
+        MasterClock = factory.GetMasterRepository<IMasterClockRepository>();
         MasterJobs = factory.GetMasterRepository<IMasterJobsRepository>();
         MasterRecurringSchedules = factory.GetMasterRepository<IMasterRecurringSchedulesRepository>();
 

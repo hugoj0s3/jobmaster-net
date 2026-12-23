@@ -21,6 +21,7 @@ public sealed class PostgresRepositoryFixture : RepositoryFixtureBase
     internal override IMasterGenericRecordRepository MasterGenericRecords { get; set; } = null!;
     internal override IMasterDistributedLockerRepository MasterDistributedLocker { get; set; } = null!;
     internal override IMasterLogsRepository MasterLogs { get; set; } = null!;
+    internal override IMasterClockRepository MasterClock { get; set; } = null!;
     internal override IMasterJobsRepository OtherClusterMasterJobs { get; set; } = null!;
     internal override IMasterRecurringSchedulesRepository OtherClusterMasterRecurringSchedules { get; set; } = null!;
     internal override IAgentRawMessagesDispatcherRepository AgentMessages { get; set; } = null!;
@@ -39,6 +40,7 @@ public sealed class PostgresRepositoryFixture : RepositoryFixtureBase
         MasterGenericRecords = factory.GetMasterRepository<IMasterGenericRecordRepository>();
         MasterDistributedLocker = factory.GetMasterRepository<IMasterDistributedLockerRepository>();
         MasterLogs = factory.GetMasterRepository<IMasterLogsRepository>();
+        MasterClock = factory.GetMasterRepository<IMasterClockRepository>();
 
         var otherFactory = JobMasterClusterAwareComponentFactories.GetFactory(RepoConformanceBootstrap.PostgresOtherClusterId);
         OtherClusterMasterJobs = otherFactory.GetMasterRepository<IMasterJobsRepository>();

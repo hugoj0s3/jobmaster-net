@@ -23,6 +23,7 @@ internal sealed class MySqlStorageProvider : IMasterStorageProvider, IAgentStora
         builder.AddMasterRepository<IMasterJobsRepository, MySqlMasterJobsRepository>();
         builder.AddMasterRepository<IMasterRecurringSchedulesRepository, MySqlMasterRecurringSchedulesRepository>();
         builder.AddMasterRepository<IMasterLogsRepository, MySqlMasterLogsRepository>();
+        builder.AddMasterRepository<IMasterClockRepository, MySqlMasterClockRepository>();
         builder.Services.AddSingleton<IStorageExceptionClassifier, MySqlStorageExceptionClassifier>();
 
         builder.SetThrottling(maxBatchSize: SqlRepositoryConstants.MaxBatchSize, throttler: new OperationThrottlerSettingsTemplate(3, 2000));

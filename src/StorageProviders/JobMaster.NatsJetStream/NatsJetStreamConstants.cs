@@ -1,5 +1,6 @@
 using JobMaster.Sdk.Utils;
 using System;
+using JobMaster.Sdk.Utils.Clock;
 
 namespace JobMaster.NatsJetStream;
 

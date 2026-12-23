@@ -9,6 +9,8 @@ using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
+using JobMaster.Sdk.Utils;
+using JobMaster.Sdk.Utils.Clock;
 
 namespace JobMaster.Engine.Services.Master;
 
@@ -36,6 +38,9 @@ internal class MasterChangesSentinelService : JobMasterClusterAwareComponent, IM
         {
             allowedDiscrepancy = JobMasterConstants.MaxAllowedDiscrepancy;
         }
+
+        // The sentinel is in database time; lastUpdate (e.g. when a cached copy was loaded) is this process's.
+        lastUpdate = lastUpdate.Add(JobMasterClock.GetDbClockSkew(ClusterConnConfig.ClusterId));
         
         var cacheItem = cache.Get<DateTime?>(sentinelKey);
         if (cacheItem?.Value != null)
@@ -66,13 +71,15 @@ internal class MasterChangesSentinelService : JobMasterClusterAwareComponent, IM
 
     public void NotifyChanges(string sentinelKey)
     {
-        this.NotifyChanges(sentinelKey, DateTime.UtcNow.Add(JobMasterConstants.SentinelNotifyPadding));
+        var lastUpdate =
+            JobMasterClock.DbNowUtcPlusMinSkewTolerance(ClusterConnConfig.ClusterId);
+
+        NotifyChanges(sentinelKey, lastUpdate);
     }
-    
-    public void NotifyChanges(string sentinelKey, DateTime lastUpdate)
+
+    // lastUpdate is in database time (JobMasterClock.DbNowUtcPlusMinSkewTolerance).
+    private void NotifyChanges(string sentinelKey, DateTime lastUpdate)
     {
-        lastUpdate = lastUpdate.ToUniversalTime();
-        
         sentinelKeys.ValidateKeyFormat(sentinelKey);
 
         cache.Remove(sentinelKey);

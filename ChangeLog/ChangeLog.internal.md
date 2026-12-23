@@ -6,6 +6,53 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### The runtime doesn't start when the machine's clock is too far from the master database (2026-12-22)
+The engine pads times compared across processes (locks, deadlines, record locks) by `MaxClockSkewPadding` (15 s),
+which only holds while any two processes are within 15 s of each other. Nothing checked it.
+- **Limit:** `JobMasterClock.MaxClockSkewFromDatabase` = half of `MaxClockSkewPadding` (7.5 s), so two processes on
+  opposite sides of the database are still within the padding.
+- **Where:** `JobMasterDbClockSkewUpdater` (Sdk, `JobMaster.Sdk.Utils`, next to `JobMasterClock`), one per cluster
+  with an `IMasterClockRepository`. It measures, checks (`Validate`) and logs; the runtime only creates one per cluster
+  (`CreateClockSkewUpdaters`), collects the startup errors and starts the periodic loops.
+- **At startup** (`UpdateOnStartupAsync`, right after `OnBeforeStartAsync`): a skew over the limit returns a validation
+  message (the difference, which way, the cluster, the limit, "Synchronize the machine's clock (NTP)") and the start
+  fails after provisioning, before any record is saved. A measurement that fails or takes longer than
+  `MaxClockSkewRoundTrip` (500 ms) is retried, 3 attempts 500 ms apart; with none, the runtime starts on its own clock
+  and logs a warning (an unknown skew isn't a bad clock; a database that's down fails elsewhere).
+- **While running** (`RunPeriodicallyAsync` → `UpdateAsync`, every 5 min, one attempt): over the limit logs an error
+  (category `Cluster`) and keeps running, since a clock jump (VM resume, NTP step) is usually corrected by the next
+  sync. The measured skew is still used. A failed read logs a warning; a slow one is skipped.
+- Agent databases aren't measured. No setting to turn it off.
+- **Tests:** `JobMasterDbClockSkewUpdaterTests`: the 7.5 s limit, the message direction both ways, measuring, startup (within limit, too far, retries then success, always
+  failing, always slow) and running (too far logs an error and keeps the skew, a failed read warns once).
+
+#### Clock skew measured against the master database; the change sentinel uses database time (2026-12-22)
+The sentinel compared the writer's clock with the reader's and tolerated 1 s, so a change could be missed when two
+processes' clocks differed by more (until the next change or the cache expiry).
+- **Sdk:** `IMasterClockRepository.GetUtcNowAsync()` (optional per provider). `JobMasterClock` keeps one skew per
+  cluster (static dictionary, cluster ID case ignored): `DbNowUtcPlusMinSkewTolerance(clusterId)` (own clock + skew +
+  `MinClockSkewPadding`), `GetDbClockSkew` / `TryGetDbClockSkew` (null when unknown) / `SetDbClockSkew` /
+  `ClearDbClockSkew`. Measuring lives in `JobMasterDbClockSkewUpdater`: `ComputeClockSkew` (database time minus the
+  middle of the call), `MeasureAsync` (discards a round trip over `MaxClockSkewRoundTrip`, half of
+  `MinClockSkewPadding`: 500 ms, so two processes' errors leave at least 500 ms of the padding for the save after a
+  notify). A measurement older than `ClockSkewMaxAge`
+  (16 min) is ignored, so a process falls back to its own clock. `MinClockSkewPadding` (1 s) replaces
+  `JobMasterConstants.SentinelNotifyPadding`. The draft `CurrentClockSkewPadding` / `UpdateCurrentClockSkewPadding`
+  were replaced by the per-cluster skew.
+- **Providers:** Postgres `clock_timestamp() AT TIME ZONE 'UTC'`, SQL Server `SYSUTCDATETIME()`, MySQL
+  `UTC_TIMESTAMP(6)` (shared `SqlMasterClockRepository`). RavenDB has no time query: it upserts one `ClockProbes`
+  document per process and cluster (expires after a day) and reads the server-stamped `@last-modified` from the save.
+- **Runtime:** measures every cluster (through `JobMasterDbClockSkewUpdater`) after `OnBeforeStartAsync` (providers ready, before anything writes a time) and
+  then every 5 min (`ClockSkewMeasureInterval`) plus up to 20 s at random (`ClockSkewMeasureJitter`, so processes
+  started together don't read at the same time) until it stops. Not a runner, so processes without workers (scheduling
+  only, API) measure too. A failure logs a warning (category `Cluster`) and keeps the previous measurement.
+- **Sentinel:** `NotifyChanges(key)` writes `JobMasterClock.DbNowUtcPlusMinSkewTolerance(clusterId)`; `HasChangesAfter`
+  adds this process's skew to `lastUpdate` before comparing. Each process corrects with its own skew, so any clock
+  difference is covered. `NotifyChanges(key, lastUpdate)` removed from `IMasterChangesSentinelService` (only tests
+  used it); it's private now and takes database time.
+- **Tests:** `JobMasterClockTests`, `JobMasterDbClockSkewUpdaterTests`, sentinel tests with a measured skew on each side, and `RepositoryClockConformanceTests`
+  for the four providers (12/12 against the Docker databases).
+
 #### Cache expiry: one default for the master resources, 8 h as the maximum (2026-12-21)
 Buckets, workers and the cluster configuration were cached for 8 h, hosts and agent connections for 5 min: commit
 `1fda7307` moved the first three to the new constant and missed the other two. All five now use

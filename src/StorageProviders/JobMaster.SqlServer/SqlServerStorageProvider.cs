@@ -23,6 +23,7 @@ internal sealed class SqlServerStorageProvider : IMasterStorageProvider, IAgentS
         builder.AddMasterRepository<IMasterJobsRepository, SqlServerMasterJobsRepository>();
         builder.AddMasterRepository<IMasterRecurringSchedulesRepository, SqlServerMasterRecurringSchedulesRepository>();
         builder.AddMasterRepository<IMasterLogsRepository, SqlServerMasterLogsRepository>();
+        builder.AddMasterRepository<IMasterClockRepository, SqlServerMasterClockRepository>();
         builder.Services.AddSingleton<IStorageExceptionClassifier, SqlServerStorageExceptionClassifier>();
 
         builder.SetThrottling(maxBatchSize: SqlRepositoryConstants.MaxBatchSize, throttler: new OperationThrottlerSettingsTemplate(5, 5000));

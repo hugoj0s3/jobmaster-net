@@ -223,23 +223,16 @@ agents off master. Not covered: the same setup per provider (e.g. a SQL agent on
 provider). Same-database setups can hide gaps that only show when master and agent state are independent (e.g.
 something provisioned only on "the one database"; plan item 24 was this kind of blind spot).
 
-## Change sentinel: 1 s clock tolerance, and reloads on every read after a change
+## Change sentinel: reloads on every read after a change
 
-Found 2026-12-21 by reading the code (not reproduced). Two related problems in `MasterChangesSentinelService` /
-`SentinelCachedReader`:
-- **Clock tolerance is 1 s** (`SentinelNotifyPadding`), against 15 s (`JobMasterClock.MaxClockSkewPadding`) in the rest of the engine. A
-  reader compares the sentinel's time (the writer's clock) with when it loaded its copy (its own clock). A writer more
-  than 1 s behind can be missed, and its write can also move the sentinel back and hide a newer change from a writer
-  that's ahead. The copy then stays old until the next change or `DefaultCacheEntryExpiry` (now 45 min).
-- **Every read reloads while the padding lasts.** `HasChangesAfter` returns true from memory whenever the sentinel's
-  time is later than the copy's load time, before `allowedDiscrepancy` is looked at. The padding puts that time in the
-  future, so each read drops and reloads (and deep-clones) the copy until the clock passes it. With buckets, every job
-  scheduled reads the list. 1 s of this today; raising the padding without fixing it would make it last longer.
+Found 2026-12-21 by reading the code (not reproduced). `HasChangesAfter` (`MasterChangesSentinelService`) returns true
+from memory whenever the sentinel's time is later than the cached copy's load time, before `allowedDiscrepancy` is
+looked at. `NotifyChanges` puts that time `JobMasterClock.MinClockSkewPadding` (1 s) in the future, so for that second
+each read drops and reloads (and deep-clones) the copy. With buckets, every job scheduled reads the list.
 
-Fix direction, in order: (1) inside the padding, reload at most once every few seconds; (2) `SentinelNotifyPadding` =
-`MaxClockSkewPadding` + 1 s; (3) check each process's clock against the master database at startup and periodically
-(within about ±5 s, so any two processes stay within 15 s), through an optional provider interface that reads the
-server's time. Signals (planned) depend on the sentinel and should follow the same rule.
+Fix direction: inside the padding, reload at most once every few seconds. Needed before raising the padding (e.g. to
+2 s). The clock difference between processes is handled since 2026-12-22 (database time, see `ChangeLog.internal.md`),
+and a clock more than 7.5 s from the database fails the start.
 
 ---
 
@@ -447,6 +440,12 @@ removed in 0.0.14. To document:
   `MapJobMasterApi()`).
 - `isDefault` on the cluster detail.
 - The models are internal: a .NET caller generates a client from the OpenAPI document (needs `EnableSwagger`).
+
+## Docs: machines' clocks must be synchronized (jobmaster-doc)
+
+Since 0.0.14 the runtime refuses to start when the machine's clock is more than 7.5 s from the master database's, and
+logs an error if it drifts out later. To document (deployment / best practices): keep every machine synchronized
+(NTP), what the startup error looks like, and why (workers tolerate 15 s between any two of them).
 
 ## Docs: cancel and reschedule are undocumented (jobmaster-doc)
 

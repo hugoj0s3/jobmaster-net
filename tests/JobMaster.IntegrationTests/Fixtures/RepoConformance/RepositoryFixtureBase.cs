@@ -15,6 +15,7 @@ public abstract class RepositoryFixtureBase : IAsyncLifetime
     internal abstract IMasterGenericRecordRepository MasterGenericRecords { get; set; }
     internal abstract IMasterDistributedLockerRepository MasterDistributedLocker { get; set; }
     internal abstract IMasterLogsRepository MasterLogs { get; set; }
+    internal abstract IMasterClockRepository MasterClock { get; set; }
 
     // A second cluster on the same database/tables (never started), to prove queries are scoped to their own cluster.
     internal abstract IMasterJobsRepository OtherClusterMasterJobs { get; set; }

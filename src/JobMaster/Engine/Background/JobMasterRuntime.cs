@@ -27,6 +27,7 @@ using JobMaster.Engine.Models;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Repositories;
 using JobMaster.Sdk;
+using JobMaster.Sdk.Utils.Clock;
 
 namespace JobMaster.Engine.Background;
 
@@ -123,6 +124,18 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         {
             await runtimeSetup.OnBeforeStartAsync(scope.ServiceProvider);
         }
+
+        // After provisioning (a provider may need its storage), before anything writes a time other processes read.
+        var clockSkewUpdaters = CreateClockSkewUpdaters();
+        foreach (var clockSkewUpdater in clockSkewUpdaters)
+        {
+            var clockSkewError = await clockSkewUpdater.UpdateAndValidateAsync();
+            if (clockSkewError != null)
+            {
+                State.ValidationMessages.Add(clockSkewError);
+            }
+        }
+        ThrowIfFailed(State.ValidationMessages);
 
         // After provisioning: it writes each agent's own fingerprint (get-or-create) and needs its tables. Still before
         // any save.
@@ -306,9 +319,34 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
         Started = true;
         StartedAt = DateTime.UtcNow;
 
+        foreach (var clockSkewUpdater in clockSkewUpdaters)
+        {
+            _ = Task.Run(() => clockSkewUpdater.RunPeriodicallyAsync(StopControl.StopToken));
+        }
+
         BootstrapBlueprintDefinitions.Clear();
 
         await Task.Delay(TimeSpan.FromSeconds(1));
+    }
+
+    // One per cluster whose master provider can read the database time (IMasterClockRepository).
+    private static List<JobMasterDbClockSkewUpdater> CreateClockSkewUpdaters()
+    {
+        var updaters = new List<JobMasterDbClockSkewUpdater>();
+        foreach (var clusterCnnCfg in JobMasterClusterConnectionConfig.GetAllConfigs())
+        {
+            var componentFactory = JobMasterClusterAwareComponentFactories.TryGetFactory(clusterCnnCfg.ClusterId);
+            var repository = componentFactory?.ClusterServiceProvider.GetService<IMasterClockRepository>();
+            if (componentFactory == null || repository == null)
+            {
+                continue;
+            }
+
+            updaters.Add(new JobMasterDbClockSkewUpdater(
+                clusterCnnCfg.ClusterId, repository, componentFactory.GetComponent<IJobMasterLogger>()));
+        }
+
+        return updaters;
     }
 
     private static void ThrowIfFailed(IList<string> validationMessages)
