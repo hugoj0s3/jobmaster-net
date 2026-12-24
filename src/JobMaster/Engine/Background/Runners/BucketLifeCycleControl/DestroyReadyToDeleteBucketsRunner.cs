@@ -67,7 +67,7 @@ internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner, IDestroyRead
 
                 try
                 {
-                    var freshBucket = masterBucketsService.Get(bucket.Id, JobMasterConstants.BucketFastAllowDiscrepancy);
+                    var freshBucket = masterBucketsService.Get(bucket.Id);
                     if (freshBucket is null || freshBucket.Status != BucketRecordStatus.ReadyToDelete)
                     {
                         continue;

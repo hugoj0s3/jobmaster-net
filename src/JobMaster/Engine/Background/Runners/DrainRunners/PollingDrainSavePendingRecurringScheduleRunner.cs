@@ -35,7 +35,7 @@ internal class PollingDrainSavePendingRecurringScheduleRunner : BucketRunner, ID
             return OnTickResult.Skipped(this);
         }
         
-        var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var bucket = masterBucketsService.Get(BucketId!);
         if (bucket == null || bucket.Status != BucketRecordStatus.Draining)
         {
             return OnTickResult.Skipped(this);

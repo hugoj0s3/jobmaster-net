@@ -47,7 +47,7 @@ internal abstract class NatsJetStreamRunnerBase<TPayload> : BucketRunner
             return OnTickResult.Skipped(TimeSpan.FromSeconds(1));
 
         // 1. Bucket State Validation: Don't start if the bucket isn't in a processing state
-        var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var bucket = masterBucketsService.Get(BucketId!);
         if (bucket == null || !ValidBucketStatuses().Contains(bucket.Status))
         {
             // If consumer is already running, stop it since bucket status is no longer valid

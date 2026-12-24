@@ -138,7 +138,7 @@ public class JobsExecutionEngineTests
         var job = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddSeconds(30));
         await f.Engine.TryOnBoardingJobAsync(job);
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -150,7 +150,7 @@ public class JobsExecutionEngineTests
     public async Task PulseAsync_WhenNoJobsStaged_ShouldNotCallBulkUpdate()
     {
         var f = JobsExecutionEngineFixture.Create();
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -171,7 +171,7 @@ public class JobsExecutionEngineTests
         foreach (var job in jobs)
             await f.Engine.TryOnBoardingJobAsync(job);
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -185,7 +185,7 @@ public class JobsExecutionEngineTests
     public async Task PulseAsync_WhenBucketNotActive_ShouldNotEnqueueJobsToTaskQueue()
     {
         var f = JobsExecutionEngineFixture.Create();
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(new BucketRecord { ClusterId = f.ClusterId, Id = f.BucketId, Status = BucketRecordStatus.Lost });
 
         await f.Engine.PulseAsync();
@@ -262,7 +262,7 @@ public class JobsExecutionEngineTests
         var job = JobsExecutionEngineFixture.CreateInBucketJob();
         await f.Engine.TryOnBoardingJobAsync(job);
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(new BucketRecord { ClusterId = f.ClusterId, Id = f.BucketId, Status = status });
 
         await f.Engine.PulseAsync();
@@ -317,7 +317,7 @@ public class JobsExecutionEngineTests
     /// </summary>
     private static async Task MoveNextFlushAheadAsync(EngineFixture f)
     {
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         var notDue = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddSeconds(30));
@@ -342,7 +342,7 @@ public class JobsExecutionEngineTests
         f.Engine.OnBoardingControl.Push(job1, job1.Id.ToString(), DateTime.UtcNow.AddMinutes(5));
         f.Engine.OnBoardingControl.Push(job2, job2.Id.ToString(), DateTime.UtcNow.AddMinutes(5));
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -373,7 +373,7 @@ public class JobsExecutionEngineTests
         f.Engine.OnBoardingControl.Push(expiredJob, expiredJob.Id.ToString(), DateTime.UtcNow.AddMinutes(5));
         f.Engine.OnBoardingControl.Push(validJob, validJob.Id.ToString(), DateTime.UtcNow.AddMinutes(5));
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -391,7 +391,7 @@ public class JobsExecutionEngineTests
         var f = JobsExecutionEngineFixture.Create();
         var job = JobsExecutionEngineFixture.CreateInBucketJob();
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId));
 
         var result = await f.Engine.TryOnBoardingJobAsync(job);
@@ -408,7 +408,7 @@ public class JobsExecutionEngineTests
         // Engine is idle: no staged, onboarded, waiting, or running jobs.
         var f = JobsExecutionEngineFixture.Create();
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -427,7 +427,7 @@ public class JobsExecutionEngineTests
         var job = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddMinutes(5));
         f.Engine.OnBoardingControl.Push(job, job.Id.ToString(), DateTime.UtcNow.AddMinutes(5));
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -494,7 +494,7 @@ public class JobsExecutionEngineTests
         // 5 jobs fit in one pulse and run concurrently — 1 s wait is ample.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         var jobs = JobsExecutionEngineFixture.CreateInBucketJobMany(count: 5);
@@ -528,7 +528,7 @@ public class JobsExecutionEngineTests
         // Batch B departs 300 ms later (needs pulse 2 after the wait).
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         var batchA = JobsExecutionEngineFixture.CreateInBucketJobMany(count: 3);
@@ -572,7 +572,7 @@ public class JobsExecutionEngineTests
         const int jobCount = 25;
         var f = JobsExecutionEngineFixture.Create(bufferSize: jobCount + 5);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         var jobs = JobsExecutionEngineFixture.CreateInBucketJobMany(count: jobCount);
@@ -601,7 +601,7 @@ public class JobsExecutionEngineTests
     {
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         f.MasterHandler.ShouldFail = _ => true;
@@ -634,7 +634,7 @@ public class JobsExecutionEngineTests
         // 6 jobs: first 3 fail, last 3 succeed.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         var failingJobs = JobsExecutionEngineFixture.CreateInBucketJobMany(count: 3);
@@ -670,7 +670,7 @@ public class JobsExecutionEngineTests
         // handler passing it on stops, and the attempt counts as timed out and is retried.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
         f.MasterHandler.RunUntilCancelled = true;
 
@@ -697,7 +697,7 @@ public class JobsExecutionEngineTests
         // 400 ms Timeout. The clock starts with the handler, so it succeeds.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
         f.Ops.Setup(x => x.UpdateAsync(It.Is<JobRecord>(j => j.Status == JobRecordStatus.Processing), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler>()))
             .Returns(() => Task.Delay(TimeSpan.FromMilliseconds(3200)));
@@ -723,7 +723,7 @@ public class JobsExecutionEngineTests
         // isn't the job's failure.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
         f.MasterHandler.RunUntilCancelled = true;
 
@@ -747,7 +747,7 @@ public class JobsExecutionEngineTests
         // The handler did its work; only the master write after it failed. Not the job's failure.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
         f.Ops.Setup(x => x.UpdateAsync(It.Is<JobRecord>(j => j.Status == JobRecordStatus.Succeeded), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler>()))
             .ThrowsAsync(new TimeoutException("master down"));
@@ -769,7 +769,7 @@ public class JobsExecutionEngineTests
     {
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         var job = JobsExecutionEngineFixture.CreateInBucketJob();
@@ -790,7 +790,7 @@ public class JobsExecutionEngineTests
         // Resolving the handler through the app's (disposed) container throws before the handler starts.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
         f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
         f.ScopeServices.Setup(x => x.GetService(typeof(FakeJobMasterHandler))).Throws(new ObjectDisposedException("IServiceProvider"));
 
@@ -819,7 +819,7 @@ public class JobsExecutionEngineTests
         f.Jobs.Setup(x => x.QueryAsync(It.IsAny<JobQueryCriteria>()))
             .ReturnsAsync(new List<JobRecord> { deadlineJob });
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();
@@ -843,7 +843,7 @@ public class JobsExecutionEngineTests
         f.Jobs.Setup(x => x.QueryAsync(It.IsAny<JobQueryCriteria>()))
             .ReturnsAsync(new List<JobRecord> { trackedJob });
 
-        f.Buckets.Setup(x => x.Get(f.BucketId, It.IsAny<TimeSpan?>()))
+        f.Buckets.Setup(x => x.Get(f.BucketId))
             .Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
 
         await f.Engine.PulseAsync();

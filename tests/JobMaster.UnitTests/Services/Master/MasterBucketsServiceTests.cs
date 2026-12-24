@@ -358,14 +358,14 @@ public class MasterBucketsServiceTests
     {
         var (sut, repo, selector) = NewSutWithBuckets(out _);
 
-        var selected = sut.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");
+        var selected = sut.SelectBucket(JobRecordPriority.High, "lane");
 
         selected.Should().NotBeNull();
         selected!.Id.Should().Be("b1");
         selector.Verify(x => x.Select(It.Is<IList<BucketRecord>>(lst => lst.Count == 1 && lst[0].Id == "b1")), Times.Once);
 
         // The second read comes from the snapshot.
-        sut.SelectBucket(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");
+        sut.SelectBucket(JobRecordPriority.High, "lane");
         repo.Verify(x => x.QueryAsync(MasterGenericRecordGroupIds.Bucket, It.IsAny<GenericRecordQueryCriteria?>()), Times.Once);
     }
 
@@ -374,13 +374,13 @@ public class MasterBucketsServiceTests
     {
         var (sut, repo, selector) = NewSutWithBuckets(out _);
 
-        var selected = await sut.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");
+        var selected = await sut.SelectBucketAsync(JobRecordPriority.High, "lane");
 
         selected.Should().NotBeNull();
         selected!.Id.Should().Be("b1");
         selector.Verify(x => x.Select(It.Is<IList<BucketRecord>>(lst => lst.Count == 1 && lst[0].Id == "b1")), Times.Once);
 
-        await sut.SelectBucketAsync(JobMasterConstants.BucketDefaultAllowDiscrepancy, JobRecordPriority.High, "lane");
+        await sut.SelectBucketAsync(JobRecordPriority.High, "lane");
         repo.Verify(x => x.QueryAsync(MasterGenericRecordGroupIds.Bucket, It.IsAny<GenericRecordQueryCriteria?>()), Times.Once);
     }
 
@@ -390,12 +390,12 @@ public class MasterBucketsServiceTests
     {
         var (sut, repo, _) = NewSutWithBuckets(out _);
 
-        var first = sut.Get("b1", JobMasterConstants.BucketFastAllowDiscrepancy);
+        var first = sut.Get("b1");
         first!.Status = BucketRecordStatus.Lost;
 
-        var second = sut.Get("b1", JobMasterConstants.BucketFastAllowDiscrepancy);
+        var second = sut.Get("b1");
         second!.Status.Should().Be(BucketRecordStatus.Active);
-        sut.Get("missing", JobMasterConstants.BucketFastAllowDiscrepancy).Should().BeNull();
+        sut.Get("missing").Should().BeNull();
         repo.Verify(x => x.QueryAsync(MasterGenericRecordGroupIds.Bucket, It.IsAny<GenericRecordQueryCriteria?>()), Times.Once);
     }
 
@@ -405,11 +405,11 @@ public class MasterBucketsServiceTests
     {
         var (sut, _, _) = NewSutWithBuckets(out var stored);
 
-        var bucket = sut.Get("b1", JobMasterConstants.BucketFastAllowDiscrepancy)!;
+        var bucket = sut.Get("b1")!;
         bucket.Status = BucketRecordStatus.Draining;
         await sut.UpdateAsync(bucket);
 
-        sut.Get("b1", JobMasterConstants.BucketFastAllowDiscrepancy)!.Status.Should().Be(BucketRecordStatus.Draining);
+        sut.Get("b1")!.Status.Should().Be(BucketRecordStatus.Draining);
         stored["b1"].ToObject<BucketModel>()!.Status.Should().Be(BucketStatus.Draining);
     }
 

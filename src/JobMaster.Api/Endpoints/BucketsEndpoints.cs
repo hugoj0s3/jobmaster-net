@@ -35,9 +35,7 @@ internal static class BucketsEndpoints
             return Results.NotFound();
         }
         
-        var buckets = await service.QueryAsync(
-            criteria.ToDomainCriteria(), 
-            allowedDiscrepancy: JobMasterConstants.BucketFastAllowDiscrepancy);
+        var buckets = await service.QueryAsync(criteria.ToDomainCriteria());
         
         var apiBuckets = buckets.Select(ApiBucketModel.FromDomain).ToList();
         
@@ -83,7 +81,7 @@ internal static class BucketsEndpoints
             return Results.NotFound();
         } 
         
-        var result = service.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var result = service.Get(bucketId);
         if (result == null)
         {
             return Results.NotFound();

@@ -66,7 +66,8 @@ public class MasterHostServiceTests
         statsProvider.Setup(x => x.GetStatsAsync()).ReturnsAsync(new HostStatsInfo());
 
         var sut = new MasterHostService(
-            clusterConfig, repo.Object, heartbeat.Object, cache, sentinel, exceptionClassifier.Object, statsProvider.Object);
+            clusterConfig, repo.Object, heartbeat.Object, sentinel, exceptionClassifier.Object, statsProvider.Object,
+            new SentinelRefreshedSnapshotFactory(cache, sentinel, Mock.Of<IJobMasterLogger>()));
 
         var host = await sut.RegisterNewHostAsync();
 

@@ -14,15 +14,15 @@ public interface IMasterBucketsService : IJobMasterClusterAwareService
         BucketRecordType type = BucketRecordType.Standard);
     void Update(BucketRecord bucket);
     Task UpdateAsync(BucketRecord bucket);
-    BucketRecord? SelectBucket(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null);
-    Task<BucketRecord?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null);
-    BucketRecord? Get(string bucketId, TimeSpan? allowedDiscrepancy);
+    BucketRecord? SelectBucket(JobRecordPriority? jobPriority = null, string? workerLane = null);
+    Task<BucketRecord?> SelectBucketAsync(JobRecordPriority? jobPriority = null, string? workerLane = null);
+    BucketRecord? Get(string bucketId);
     Task<BucketRecord?> GetNoCacheAsync(string bucketId);
     Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null);
     IList<BucketRecord> QueryAllNoCache(BucketRecordStatus? bucketStatus = null);
 
-    Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null);
-    IList<BucketRecord> Query(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null);
+    Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria);
+    IList<BucketRecord> Query(MasterBucketQueryCriteria criteria);
 
     Task<int> CountAsync(MasterBucketQueryCriteria criteria);
     int Count(MasterBucketQueryCriteria criteria);

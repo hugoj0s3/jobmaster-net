@@ -453,9 +453,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner, IAssignJobsToBuckets
             return (HandleJobBucketAssignmentResult.Canceled, null);
         }
 
-        var bucket = await masterBucketsService.SelectBucketAsync(
-            JobMasterConstants.BucketFastAllowDiscrepancy,
-            job.Priority,
+        var bucket = await masterBucketsService.SelectBucketAsync(job.Priority,
             job.WorkerLane);
 
         if (bucket is null)

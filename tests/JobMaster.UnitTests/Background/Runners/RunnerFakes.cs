@@ -292,13 +292,13 @@ internal static class RunnerFakes
         public List<string> DestroyedBucketIds { get; } = new();
         public List<BucketRecord> UpdatedBuckets { get; } = new();
 
-        public BucketRecord? Get(string bucketId, TimeSpan? allowedDiscrepancy)
+        public BucketRecord? Get(string bucketId)
             => Buckets.FirstOrDefault(b => b.Id == bucketId);
 
         public Task<BucketRecord?> GetNoCacheAsync(string bucketId)
             => Task.FromResult(Buckets.FirstOrDefault(b => b.Id == bucketId));
 
-        public IList<BucketRecord> Query(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
+        public IList<BucketRecord> Query(MasterBucketQueryCriteria criteria)
         {
             IEnumerable<BucketRecord> result = Buckets;
 
@@ -311,8 +311,8 @@ internal static class RunnerFakes
             return result.ToList();
         }
 
-        public Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
-            => Task.FromResult(Query(criteria, allowedDiscrepancy));
+        public Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria)
+            => Task.FromResult(Query(criteria));
 
         public Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null)
         {
@@ -346,11 +346,11 @@ internal static class RunnerFakes
             return Task.CompletedTask;
         }
 
-        public BucketRecord? SelectBucket(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
+        public BucketRecord? SelectBucket(JobRecordPriority? jobPriority = null, string? workerLane = null)
             => Buckets.FirstOrDefault(b => b.Status == BucketRecordStatus.Active);
 
-        public Task<BucketRecord?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
-            => Task.FromResult(SelectBucket(allowedDiscrepancy, jobPriority, workerLane));
+        public Task<BucketRecord?> SelectBucketAsync(JobRecordPriority? jobPriority = null, string? workerLane = null)
+            => Task.FromResult(SelectBucket(jobPriority, workerLane));
 
         public Task<BucketRecord> CreateAsync(
             string agentConnectionId, string workerId, JobRecordPriority priority, BucketRecordType type = BucketRecordType.Standard)

@@ -297,7 +297,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
 
     public async Task MarkBucketAsLostIfNotDrainingAsync(string bucketId)
     {
-       var bucket = masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
+       var bucket = masterBucketsService.Get(bucketId);
        if (bucket is null || IsExemptFromLostMarking(bucket.Status))
        {
            return;
@@ -334,7 +334,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
 
     public async Task MarkBucketAsReadyToDeleteAsync(string bucketId)
     {
-        var bucket = masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var bucket = masterBucketsService.Get(bucketId);
         if (bucket is null)
         {
             return;
@@ -346,7 +346,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
 
     public async Task MarkBucketAsReadyToDrainAsync(string bucketId)
     {
-        var bucket = masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var bucket = masterBucketsService.Get(bucketId);
         if (bucket is null)
         {
             return;

@@ -27,40 +27,40 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
     private readonly IMasterHeartbeatService masterHeartbeatService;
     private readonly IMasterChangesSentinelService masterChangesSentinelService;
     private readonly IHostStatsProvider hostStatsProvider;
-    private readonly JobMasterInMemoryKeys cacheKeys;
     private readonly JobMasterSentinelKeys sentinelKeys;
-    private readonly IJobMasterInMemoryCache jobMasterInMemoryCache;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
-    private readonly SentinelCachedReader sentinelCachedReader;
+    private readonly SentinelRefreshedSnapshot<StoredHost> allHostsSnapshot;
 
     public MasterHostService(
         JobMasterClusterConnectionConfig clusterConnConfig,
         IMasterGenericRecordRepository masterGenericRecordRepository,
         IMasterHeartbeatService masterHeartbeatService,
-        IJobMasterInMemoryCache jobMasterInMemoryCache,
         IMasterChangesSentinelService masterChangesSentinelService,
         IClusterStorageExceptionClassifier exceptionClassifier,
-        IHostStatsProvider hostStatsProvider) : base(clusterConnConfig)
+        IHostStatsProvider hostStatsProvider,
+        SentinelRefreshedSnapshotFactory snapshotFactory) : base(clusterConnConfig)
     {
         this.masterGenericRecordRepository = masterGenericRecordRepository;
         this.masterHeartbeatService = masterHeartbeatService;
-        this.jobMasterInMemoryCache = jobMasterInMemoryCache;
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.hostStatsProvider = hostStatsProvider;
 
-        cacheKeys = JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId);
         sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
             new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
-        this.sentinelCachedReader =
-            new SentinelCachedReader(jobMasterInMemoryCache, masterChangesSentinelService);
+        allHostsSnapshot = snapshotFactory.Create(
+            cacheKey: JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId).AllHosts(),
+            sentinelKey: sentinelKeys.Hosts(),
+            load: LoadAllHostsAsync,
+            checkInterval: JobMasterConstants.HostsAllowDiscrepancy,
+            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
     }
 
     public async Task<IList<HostRecord>> QueryAllAsync()
     {
-        var allHostRecords = await QueryAllRecordsAsync();
+        var allHostRecords = (await allHostsSnapshot.QueryAsync()).ToList();
 
         var resourceIds = allHostRecords.Select(x => x.Id).ToList();
         var allHeartbeats =
@@ -99,14 +99,14 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.InsertAsync(genericRecord);
+        await allHostsSnapshot.RefreshAfterWriteAsync();
 
         return ToRecord(record, lastHeartbeatAt: null);
     }
 
     public async Task UpdateStatsAsync(string hostId)
     {
-        var hosts = await QueryAllRecordsAsync();
-        var host = hosts.FirstOrDefault(x => x.Id == hostId);
+        var host = (await allHostsSnapshot.QueryAsync()).Where(x => x.Id == hostId).FirstOrDefault();
         if (host == null)
         {
             return;
@@ -124,6 +124,8 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
 
         masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.UpsertAsync(genericRecord);
+        // No refresh after this write: stats are only shown, and this runs for every host on a timer. The next check
+        // (within HostsAllowDiscrepancy) loads them.
 
         masterHeartbeatService.Heartbeat(ResourceHeartbeatType.Host, hostId);
     }
@@ -136,22 +138,14 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         {
             await this.masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.Host, hostId);
         }
+
+        await allHostsSnapshot.RefreshAfterWriteAsync();
     }
 
-    private async Task<IList<StoredHost>> QueryAllRecordsAsync()
+    private async Task<List<StoredHost>> LoadAllHostsAsync()
     {
-        return await retryDeadlockPolicy.ExecAsync(() => sentinelCachedReader.GetOrFetchAsync(
-            cacheKey: cacheKeys.AllHosts(),
-            sentinelKey: sentinelKeys.Hosts(),
-            factory: FetchAllHostRecordsAsync,
-            allowedDiscrepancy: JobMasterConstants.HostsAllowDiscrepancy,
-            valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
-    }
-
-    private async Task<IList<StoredHost>> FetchAllHostRecordsAsync()
-    {
-        var allHostRecords = await masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.Host);
+        var allHostRecords = await retryDeadlockPolicy.ExecAsync(
+            () => masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.Host));
         return allHostRecords.Select(x => x.ToObject<StoredHost>()).ToList();
     }
     

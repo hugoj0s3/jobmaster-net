@@ -22,32 +22,28 @@ namespace JobMaster.Engine.Services.Master;
 internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IMasterAgentConnectionService
 {
     private readonly IMasterGenericRecordRepository masterGenericRecordRepository;
-    private readonly JobMasterInMemoryKeys cacheKeys;
     private readonly JobMasterSentinelKeys sentinelKeys;
     private readonly JobMasterLockKeys lockKeys;
-    private readonly IJobMasterInMemoryCache jobMasterInMemoryCache;
     private readonly IMasterChangesSentinelService masterChangesSentinelService;
     private readonly IMasterHeartbeatService masterHeartbeatService;
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
-    private readonly SentinelCachedReader sentinelCachedReader;
+    private readonly SentinelRefreshedSnapshot<StoredAgentConnection> allConnectionsSnapshot;
 
     public MasterAgentConnectionService(
         JobMasterClusterConnectionConfig clusterConnConfig,
         IMasterGenericRecordRepository masterGenericRecordRepository,
-        IJobMasterInMemoryCache jobMasterInMemoryCache,
         IMasterChangesSentinelService masterChangesSentinelService,
         IClusterStorageExceptionClassifier exceptionClassifier,
         IMasterHeartbeatService masterHeartbeatService,
         IMasterBucketsService masterBucketsService,
-        IMasterDistributedLockerService masterDistributedLockerService) : base(clusterConnConfig)
+        IMasterDistributedLockerService masterDistributedLockerService,
+        SentinelRefreshedSnapshotFactory snapshotFactory) : base(clusterConnConfig)
     {
         this.masterGenericRecordRepository = masterGenericRecordRepository;
-        this.cacheKeys = JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId);
         this.sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
         this.lockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
-        this.jobMasterInMemoryCache = jobMasterInMemoryCache;
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.masterHeartbeatService = masterHeartbeatService;
         this.masterBucketsService = masterBucketsService;
@@ -56,8 +52,12 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         this.retryDeadlockPolicy =
             new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
-        this.sentinelCachedReader =
-            new SentinelCachedReader(jobMasterInMemoryCache, masterChangesSentinelService);
+        allConnectionsSnapshot = snapshotFactory.Create(
+            cacheKey: JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId).AgentConnections,
+            sentinelKey: sentinelKeys.AgentConnections(),
+            load: LoadAllAgentConnectionsAsync,
+            checkInterval: JobMasterConstants.AgentConnectionsAllowDiscrepancy,
+            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
     }
 
     public async Task<AgentConnectionRecord> SaveConnectionAsync(
@@ -99,6 +99,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
 
             masterChangesSentinelService.NotifyChanges(sentinelKeys.AgentConnections());
             await masterGenericRecordRepository.UpsertAsync(record);
+            await allConnectionsSnapshot.RefreshAfterWriteAsync();
 
             var lastHeartbeat =
                 masterHeartbeatService.GetLastHeartbeat(ResourceHeartbeatType.AgentConnection, agentConnectionId);
@@ -138,7 +139,9 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
 
     public async Task<IList<AgentConnectionRecord>> QueryAllAsync(bool useCache = true)
     {
-        var records = await GetAllAgentConnectionsAsync(useCache);
+        var records = (useCache
+            ? await allConnectionsSnapshot.QueryAsync()
+            : await allConnectionsSnapshot.QueryFreshAsync()).ToList();
 
         var heartbeats = masterHeartbeatService.GetLastHeartbeats(
             ResourceHeartbeatType.AgentConnection,
@@ -168,6 +171,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
 
             masterChangesSentinelService.NotifyChanges(sentinelKeys.AgentConnections());
             await this.masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, agentConnectionId);
+            await allConnectionsSnapshot.RefreshAfterWriteAsync();
 
             return true;
         }
@@ -179,29 +183,17 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
 
     public async Task<bool> HasBucketsAsync(string agentConnectionId)
     {
-        var buckets = await this.masterBucketsService.QueryAsync(new MasterBucketQueryCriteria()
-        {
-            AgentConnectionId = agentConnectionId
-        });
-
-        if (buckets.Any())
-        {
-            return true;
-        }
-
-        return false;
+        // From the database, not the snapshot: it decides whether the connection can be deleted.
+        var buckets = await this.masterBucketsService.QueryAllNoCacheAsync();
+        return buckets.Any(x => x.AgentConnectionId == agentConnectionId);
     }
 
     public async Task<AgentConnectionRecord?> GetConnectionAsync(string agentConnectionId,
         bool useCache = true)
     {
-        if (useCache)
-        {
-            var all = await this.QueryAllAsync(useCache);
-            return all.FirstOrDefault(x => x.Id == agentConnectionId);
-        }
-
-        var agentConnectionRecord = await GetRecordAsync(agentConnectionId);
+        var agentConnectionRecord = useCache
+            ? (await allConnectionsSnapshot.QueryAsync()).Where(x => x.Id == agentConnectionId).FirstOrDefault()
+            : await GetRecordAsync(agentConnectionId);
         if (agentConnectionRecord is null)
         {
             return null;
@@ -213,32 +205,12 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         return ToRecord(agentConnectionRecord, lastHeartbeatAt);
     }
 
-    private async Task<IList<StoredAgentConnection>> GetAllAgentConnectionsAsync(bool useCache = true)
+    private async Task<List<StoredAgentConnection>> LoadAllAgentConnectionsAsync()
     {
-        if (!useCache)
-        {
-            // Bypass the sentinel check but still warm the cache so subsequent cached
-            // reads don't double-fetch.
-            var fresh = await retryDeadlockPolicy.ExecAsync(FetchAllAgentConnectionsAsync);
-            jobMasterInMemoryCache.Set(cacheKeys.AgentConnections, fresh);
-            return fresh;
-        }
-
-        return await retryDeadlockPolicy.ExecAsync(() => sentinelCachedReader.GetOrFetchAsync(
-            cacheKey: cacheKeys.AgentConnections,
-            sentinelKey: sentinelKeys.AgentConnections(),
-            factory: FetchAllAgentConnectionsAsync,
-            allowedDiscrepancy: JobMasterConstants.AgentConnectionsAllowDiscrepancy,
-            valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
-    }
-
-    private async Task<IList<StoredAgentConnection>> FetchAllAgentConnectionsAsync()
-    {
-        var records = await masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentConnection);
+        var records = await retryDeadlockPolicy.ExecAsync(
+            () => masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentConnection));
         return records.Select(x => x.ToObject<StoredAgentConnection>()).ToList();
     }
-
 
     private AgentConnectionRecord ToRecord(StoredAgentConnection stored, DateTime? lastHeartbeatAt)
     {

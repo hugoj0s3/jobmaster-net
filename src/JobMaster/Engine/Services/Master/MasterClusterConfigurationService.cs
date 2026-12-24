@@ -17,67 +17,59 @@ namespace JobMaster.Engine.Services.Master;
 
 internal class MasterClusterConfigurationService : JobMasterClusterAwareComponent, IMasterClusterConfigurationService
 {
-    private IMasterGenericRecordRepository repository = null!;
-    private IMasterChangesSentinelService masterChangesSentinelService = null!;
+    private readonly IMasterGenericRecordRepository repository;
+    private readonly IMasterChangesSentinelService masterChangesSentinelService;
     private readonly IJobMasterLogger logger;
 
-    private readonly IJobMasterInMemoryCache cache;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
-    private readonly SentinelCachedReader sentinelCachedReader;
+    private readonly JobMasterSentinelKeys sentinelKeys;
 
-    private JobMasterSentinelKeys sentinelKeys = null!;
-    private JobMasterInMemoryKeys cacheKeys = null!;
+    // A list of one: the configuration, or the defaults when none is saved.
+    private readonly SentinelRefreshedSnapshot<ClusterConfigurationRecord> configurationSnapshot;
 
     public MasterClusterConfigurationService(
         JobMasterClusterConnectionConfig clusterConnConfig,
-        IJobMasterInMemoryCache cache,
         IMasterGenericRecordRepository repository,
         IMasterChangesSentinelService masterChangesSentinelService,
         IClusterStorageExceptionClassifier exceptionClassifier,
-        IJobMasterLogger logger) : base(clusterConnConfig)
+        IJobMasterLogger logger,
+        SentinelRefreshedSnapshotFactory snapshotFactory) : base(clusterConnConfig)
     {
-        this.cache = cache;
         this.repository = repository;
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.logger = logger;
 
         sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
-        cacheKeys = JobMasterInMemoryKeys.For(ClusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
             new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
-        this.sentinelCachedReader =
-            new SentinelCachedReader(cache, masterChangesSentinelService);
+        configurationSnapshot = snapshotFactory.Create(
+            cacheKey: JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId).MasterConfiguration(),
+            sentinelKey: sentinelKeys.GetMasterConfiguration(),
+            load: LoadAsync,
+            checkInterval: JobMasterConstants.ClusterConfigurationAllowDiscrepancy,
+            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
     }
 
     public ClusterConfigurationRecord? Get()
     {
-        return retryDeadlockPolicy.Exec(() => sentinelCachedReader.GetOrFetch(
-            cacheKey: cacheKeys.MasterConfiguration(),
-            sentinelKey: sentinelKeys.GetMasterConfiguration(),
-            factory: FetchFromRepo,
-            allowedDiscrepancy: JobMasterConstants.ClusterConfigurationAllowDiscrepancy,
-            valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
+        return configurationSnapshot.Query().FirstOrDefault();
     }
 
     public ClusterConfigurationRecord? GetFresh()
     {
-        // Bypass the sentinel check but still warm the cache so subsequent Get() calls
-        // don't double-fetch.
-        var configurationModel = retryDeadlockPolicy.Exec(FetchFromRepo);
-        cache.Set(cacheKeys.MasterConfiguration(), configurationModel);
-        return configurationModel;
+        return configurationSnapshot.QueryFresh().FirstOrDefault();
     }
 
-    private ClusterConfigurationRecord FetchFromRepo()
+    private async Task<List<ClusterConfigurationRecord>> LoadAsync()
     {
-        var configurationRecord = repository.Get(MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId);
+        var configurationRecord = await retryDeadlockPolicy.ExecAsync(
+            () => repository.GetAsync(MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId));
         // Read into the engine model so fields a stored configuration doesn't have keep their defaults.
         var model = configurationRecord?.ToObject<ClusterConfigurationModel>()
                     ?? new ClusterConfigurationModel(ClusterConnConfig.ClusterId);
-        return ClusterConfigurationMapper.ToRecord(model);
+        return new List<ClusterConfigurationRecord> { ClusterConfigurationMapper.ToRecord(model) };
     }
 
     public void Save(ClusterConfigurationRecord clusterConfiguration)
@@ -86,6 +78,7 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
         var record = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId,
             ClusterConfigurationMapper.ToModel(clusterConfiguration));
         repository.Upsert(record);
+        configurationSnapshot.RefreshAfterWrite();
     }
 
     public bool IsSaved()

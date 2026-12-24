@@ -55,7 +55,7 @@ internal sealed class NatsJetStreamSavePendingJobsRunner : NatsJetStreamRunnerBa
         
         DateTime cutOffDate = DateTime.UtcNow.Add(transientThreshold);
 
-        var currentRunnerBucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var currentRunnerBucket = masterBucketsService.Get(BucketId!);
         var targetBucket = await savePendingOperation.AssignAsync(currentRunnerBucket, job, cutOffDate);
 
         // Not on master: nak, so the message comes back.

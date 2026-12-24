@@ -56,7 +56,7 @@ internal class PollingSavePendingJobsRunner : BucketRunner, ISavePendingJobsRunn
             return OnTickResult.Skipped(this);
         }
 
-        var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var bucket = masterBucketsService.Get(BucketId!);
         if (bucket == null || (bucket.Status != BucketRecordStatus.Active && bucket.Status != BucketRecordStatus.Completing))
         {
             return OnTickResult.Skipped(this);

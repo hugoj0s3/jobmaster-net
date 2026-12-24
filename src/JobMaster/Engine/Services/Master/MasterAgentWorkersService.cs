@@ -22,74 +22,64 @@ namespace JobMaster.Engine.Services.Master;
 
 internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMasterAgentWorkersService
 {
-    private IMasterClusterConfigurationService masterClusterConfigurationService = null!;
-    private IMasterChangesSentinelService masterChangesSentinelService = null!;
-    private IMasterHeartbeatService masterHeartbeatService = null!;
-    private IMasterGenericRecordRepository masterGenericRecordRepository = null!;
+    private readonly IMasterChangesSentinelService masterChangesSentinelService;
+    private readonly IMasterHeartbeatService masterHeartbeatService;
+    private readonly IMasterGenericRecordRepository masterGenericRecordRepository;
     private readonly IMasterHostService masterHostService;
 
-    private IJobMasterInMemoryCache jobMasterInMemoryCache = null!;
-    private JobMasterInMemoryKeys cacheKeys = null!;
-    private JobMasterSentinelKeys sentinelKeys = null!;
+    private readonly JobMasterSentinelKeys sentinelKeys;
     private HostIdRecord? hostId;
 
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
-    private readonly SentinelCachedReader sentinelCachedReader;
+    private readonly SentinelRefreshedSnapshot<StoredAgentWorker> allWorkersSnapshot;
 
     public MasterAgentWorkersService(
         JobMasterClusterConnectionConfig clusterConnectionConfig,
-        IJobMasterInMemoryCache jobMasterInMemoryCache,
-        IMasterClusterConfigurationService masterClusterConfigurationService,
         IMasterChangesSentinelService masterChangesSentinelService,
         IMasterHeartbeatService masterHeartbeatService,
         IMasterGenericRecordRepository masterGenericRecordRepository,
         IClusterStorageExceptionClassifier exceptionClassifier,
-        IMasterHostService masterHostService) : base(clusterConnectionConfig)
+        IMasterHostService masterHostService,
+        SentinelRefreshedSnapshotFactory snapshotFactory) : base(clusterConnectionConfig)
     {
-        this.jobMasterInMemoryCache = jobMasterInMemoryCache;
-        this.masterClusterConfigurationService = masterClusterConfigurationService;
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.masterHeartbeatService = masterHeartbeatService;
         this.masterGenericRecordRepository = masterGenericRecordRepository;
         this.masterHostService = masterHostService;
 
-        cacheKeys = JobMasterInMemoryKeys.For(clusterConnectionConfig.ClusterId);
         sentinelKeys = JobMasterSentinelKeys.For(clusterConnectionConfig.ClusterId);
 
         this.retryDeadlockPolicy =
             new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
-        this.sentinelCachedReader =
-            new SentinelCachedReader(jobMasterInMemoryCache, masterChangesSentinelService);
+        allWorkersSnapshot = snapshotFactory.Create(
+            cacheKey: JobMasterInMemoryKeys.For(clusterConnectionConfig.ClusterId).AllAgentsWorkers(),
+            sentinelKey: sentinelKeys.AgentsAndWorkers(),
+            load: LoadAllAgentWorkersAsync,
+            checkInterval: JobMasterConstants.AgentWorkersAllowDiscrepancy,
+            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
     }
     
     public IList<AgentWorkerRecord> QueryWorkers(string? agentConnectionId = null, bool useCache = true)
     {
-        var all = GetAllAgentWorkers(useCache);
-        var agentWorkerRecords = all.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList();
-        return ToRecord(agentWorkerRecords);
+        var workers = useCache ? allWorkersSnapshot.Query() : allWorkersSnapshot.QueryFresh();
+        return ToRecord(workers.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList());
     }
 
     public async Task<IList<AgentWorkerRecord>> QueryWorkersAsync(string? agentConnectionId = null, bool useCache = true)
     {
-        var all = await GetAllAgentWorkersAsync(useCache);
-        var agentWorkerRecords = all.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList();
-        return ToRecord(agentWorkerRecords);
+        var workers = useCache ? await allWorkersSnapshot.QueryAsync() : await allWorkersSnapshot.QueryFreshAsync();
+        return ToRecord(workers.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList());
     }
 
     public AgentWorkerRecord? GetWorker(string workerId)
     {
-        var all = GetAllAgentWorkers(useCache: false);
-        var worker = all.FirstOrDefault(x => x.Id == workerId);
-        return ToRecord(worker);
+        return ToRecord(allWorkersSnapshot.QueryFresh().Where(x => x.Id == workerId).FirstOrDefault());
     }
 
     public async Task<AgentWorkerRecord?> GetWorkerAsync(string workerId)
     {
-        var all = await GetAllAgentWorkersAsync();
-        var worker = all.FirstOrDefault(x => x.Id == workerId);
-
-        return ToRecord(worker);
+        return ToRecord((await allWorkersSnapshot.QueryAsync()).Where(x => x.Id == workerId).FirstOrDefault());
     }
 
     public async Task<AgentWorkerRecord> RegisterWorkerAsync(string? agentConnectionId, string? workerName, string? workerLane,
@@ -99,6 +89,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         var workerRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.AgentWorker, worker.Id, worker);
         NotifyChanges();
         await masterGenericRecordRepository.InsertAsync(workerRecord);
+        await allWorkersSnapshot.RefreshAfterWriteAsync();
 
         return ToRecord(worker)!;
     }
@@ -118,6 +109,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         
         NotifyChanges();
         masterGenericRecordRepository.Delete(MasterGenericRecordGroupIds.AgentWorker, workerId);
+        allWorkersSnapshot.RefreshAfterWrite();
     }
 
     public async Task DeleteWorkerAsync(string workerId)
@@ -135,57 +127,13 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         
         NotifyChanges();
         await masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.AgentWorker, workerId);
+        await allWorkersSnapshot.RefreshAfterWriteAsync();
     }
 
-    private IList<StoredAgentWorker> GetAllAgentWorkers(bool useCache = true)
+    private async Task<List<StoredAgentWorker>> LoadAllAgentWorkersAsync()
     {
-        if (!useCache)
-        {
-            // Bypass the sentinel check but still warm the cache so subsequent cached
-            // reads don't double-fetch.
-            var fresh = retryDeadlockPolicy.Exec(FetchAllAgentWorkers);
-            jobMasterInMemoryCache.Set(cacheKeys.AllAgentsWorkers(), fresh);
-            return fresh;
-        }
-
-        return retryDeadlockPolicy.Exec(() => sentinelCachedReader.GetOrFetch(
-            cacheKey: cacheKeys.AllAgentsWorkers(),
-            sentinelKey: sentinelKeys.AgentsAndWorkers(),
-            factory: FetchAllAgentWorkers,
-            allowedDiscrepancy: JobMasterConstants.AgentWorkersAllowDiscrepancy,
-            valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
-    }
-
-    private async Task<IList<StoredAgentWorker>> GetAllAgentWorkersAsync(bool useCache = true)
-    {
-        if (!useCache)
-        {
-            // Bypass the sentinel check but still warm the cache so subsequent cached
-            // reads don't double-fetch.
-            var fresh = await retryDeadlockPolicy.ExecAsync(FetchAllAgentWorkersAsync);
-            jobMasterInMemoryCache.Set(cacheKeys.AllAgentsWorkers(), fresh);
-            return fresh;
-        }
-
-        return await retryDeadlockPolicy.ExecAsync(() => sentinelCachedReader.GetOrFetchAsync(
-            cacheKey: cacheKeys.AllAgentsWorkers(),
-            sentinelKey: sentinelKeys.AgentsAndWorkers(),
-            factory: FetchAllAgentWorkersAsync,
-            allowedDiscrepancy: JobMasterConstants.AgentWorkersAllowDiscrepancy,
-            valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
-    }
-
-    private IList<StoredAgentWorker> FetchAllAgentWorkers()
-    {
-        var allWorkerRecords = masterGenericRecordRepository.Query(MasterGenericRecordGroupIds.AgentWorker);
-        return allWorkerRecords.Select(x => x.ToObject<StoredAgentWorker>()).ToList();
-    }
-
-    private async Task<IList<StoredAgentWorker>> FetchAllAgentWorkersAsync()
-    {
-        var allWorkerRecords = await masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentWorker);
+        var allWorkerRecords = await retryDeadlockPolicy.ExecAsync(
+            () => masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentWorker));
         return allWorkerRecords.Select(x => x.ToObject<StoredAgentWorker>()).ToList();
     }
     
@@ -270,7 +218,6 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
     
     private void NotifyChanges()
     {
-        jobMasterInMemoryCache.Remove(cacheKeys.AllAgentsWorkers());
         masterChangesSentinelService.NotifyChanges(sentinelKeys.AgentsAndWorkers());
     }
     

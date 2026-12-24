@@ -4,7 +4,7 @@ using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
-using JobMaster.Engine.Abstractions.LocalCache;
+using JobMaster.Engine.Cache;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
@@ -42,7 +42,6 @@ public class MasterAgentConnectionServiceTests
         var locker = NewLockerMock(clusterConfig, tryLockReturns: LockToken);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var buckets = new Mock<IMasterBucketsService>(MockBehavior.Loose);
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         repo.Setup(x => x.GetAsync(MasterGenericRecordGroupIds.AgentConnection, It.IsAny<string>(), false))
@@ -54,8 +53,8 @@ public class MasterAgentConnectionServiceTests
             .Returns(Task.CompletedTask);
 
         var sut = new MasterAgentConnectionService(
-            clusterConfig, repo.Object, cache.Object, sentinel.Object, exceptionClassifier.Object,
-            heartbeat.Object, buckets.Object, locker.Object);
+            clusterConfig, repo.Object, sentinel.Object, exceptionClassifier.Object,
+            heartbeat.Object, buckets.Object, locker.Object, NewSnapshotFactory(sentinel));
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
         var model = await sut.SaveConnectionAsync(connId.IdValue, "repo", "fp1", protectChanges: true);
@@ -79,7 +78,6 @@ public class MasterAgentConnectionServiceTests
         var locker = NewLockerMock(clusterConfig, tryLockReturns: LockToken);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var buckets = new Mock<IMasterBucketsService>(MockBehavior.Loose);
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
@@ -100,8 +98,8 @@ public class MasterAgentConnectionServiceTests
         repo.Setup(x => x.UpsertAsync(It.IsAny<GenericRecordEntry>())).Returns(Task.CompletedTask);
 
         var sut = new MasterAgentConnectionService(
-            clusterConfig, repo.Object, cache.Object, sentinel.Object, exceptionClassifier.Object,
-            heartbeat.Object, buckets.Object, locker.Object);
+            clusterConfig, repo.Object, sentinel.Object, exceptionClassifier.Object,
+            heartbeat.Object, buckets.Object, locker.Object, NewSnapshotFactory(sentinel));
 
         var model = await sut.SaveConnectionAsync(connId.IdValue, "repo", "fp1", protectChanges: false);
 
@@ -119,7 +117,6 @@ public class MasterAgentConnectionServiceTests
         var locker = NewLockerMock(clusterConfig, tryLockReturns: LockToken);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var buckets = new Mock<IMasterBucketsService>(MockBehavior.Loose);
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
@@ -145,8 +142,8 @@ public class MasterAgentConnectionServiceTests
             .Returns(new Dictionary<string, DateTime?> { [connId.IdValue] = staleHeartbeat });
 
         var sut = new MasterAgentConnectionService(
-            clusterConfig, repo.Object, cache.Object, sentinel.Object, exceptionClassifier.Object,
-            heartbeat.Object, buckets.Object, locker.Object);
+            clusterConfig, repo.Object, sentinel.Object, exceptionClassifier.Object,
+            heartbeat.Object, buckets.Object, locker.Object, NewSnapshotFactory(sentinel));
 
         var all = await sut.QueryAllAsync(useCache: false);
 
@@ -166,19 +163,18 @@ public class MasterAgentConnectionServiceTests
         var locker = NewLockerMock(clusterConfig, tryLockReturns: null);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var buckets = new Mock<IMasterBucketsService>(MockBehavior.Loose);
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         var sut = new MasterAgentConnectionService(
-            clusterConfig, repo.Object, cache.Object, sentinel.Object, exceptionClassifier.Object,
-            heartbeat.Object, buckets.Object, locker.Object);
+            clusterConfig, repo.Object, sentinel.Object, exceptionClassifier.Object,
+            heartbeat.Object, buckets.Object, locker.Object, NewSnapshotFactory(sentinel));
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
         var result = await sut.SafeDeleteConnectionAsync(connId.IdValue);
 
         result.Should().BeFalse();
         repo.Verify(x => x.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        buckets.Verify(x => x.QueryAsync(It.IsAny<MasterBucketQueryCriteria>(), null), Times.Never);
+        buckets.Verify(x => x.QueryAllNoCacheAsync(It.IsAny<BucketRecordStatus?>()), Times.Never);
     }
 
     [Fact]
@@ -192,16 +188,15 @@ public class MasterAgentConnectionServiceTests
         var locker = NewLockerMock(clusterConfig, tryLockReturns: LockToken);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var buckets = new Mock<IMasterBucketsService>(MockBehavior.Loose);
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
-        buckets.Setup(x => x.QueryAsync(It.IsAny<MasterBucketQueryCriteria>(), null))
-            .ReturnsAsync(new List<BucketRecord> { new() { ClusterId = clusterId, Id = "b1" } });
+        buckets.Setup(x => x.QueryAllNoCacheAsync(It.IsAny<BucketRecordStatus?>()))
+            .ReturnsAsync(new List<BucketRecord> { new() { ClusterId = clusterId, Id = "b1", AgentConnectionId = connId.IdValue } });
 
         var sut = new MasterAgentConnectionService(
-            clusterConfig, repo.Object, cache.Object, sentinel.Object, exceptionClassifier.Object,
-            heartbeat.Object, buckets.Object, locker.Object);
+            clusterConfig, repo.Object, sentinel.Object, exceptionClassifier.Object,
+            heartbeat.Object, buckets.Object, locker.Object, NewSnapshotFactory(sentinel));
 
         var result = await sut.SafeDeleteConnectionAsync(connId.IdValue);
 
@@ -221,18 +216,17 @@ public class MasterAgentConnectionServiceTests
         var locker = NewLockerMock(clusterConfig, tryLockReturns: LockToken);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var buckets = new Mock<IMasterBucketsService>(MockBehavior.Loose);
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
-        buckets.Setup(x => x.QueryAsync(It.IsAny<MasterBucketQueryCriteria>(), null))
+        buckets.Setup(x => x.QueryAllNoCacheAsync(It.IsAny<BucketRecordStatus?>()))
             .ReturnsAsync(new List<BucketRecord>());
         repo.Setup(x => x.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, connId.IdValue))
             .Returns(Task.CompletedTask);
 
         var sut = new MasterAgentConnectionService(
-            clusterConfig, repo.Object, cache.Object, sentinel.Object, exceptionClassifier.Object,
-            heartbeat.Object, buckets.Object, locker.Object);
+            clusterConfig, repo.Object, sentinel.Object, exceptionClassifier.Object,
+            heartbeat.Object, buckets.Object, locker.Object, NewSnapshotFactory(sentinel));
 
         var result = await sut.SafeDeleteConnectionAsync(connId.IdValue);
 
@@ -259,6 +253,9 @@ public class MasterAgentConnectionServiceTests
 
     private static Mock<IMasterGenericRecordRepository> NewRepoMock()
         => new(MockBehavior.Loose);
+
+    private static SentinelRefreshedSnapshotFactory NewSnapshotFactory(Mock<IMasterChangesSentinelService> sentinel)
+        => new(new JobMasterInMemoryCache(), sentinel.Object, Mock.Of<IJobMasterLogger>());
 
     private static Mock<IMasterChangesSentinelService> NewSentinelMock(JobMasterClusterConnectionConfig cfg)
     {

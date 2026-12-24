@@ -130,9 +130,7 @@ internal class JobSavePendingOperation : IJobSavePendingOperation
             return currentRunnerBucket!;
         }
 
-        var selectedBucket = await masterBucketsService.SelectBucketAsync(
-            JobMasterConstants.BucketFastAllowDiscrepancy,
-            job.Priority,
+        var selectedBucket = await masterBucketsService.SelectBucketAsync(job.Priority,
             job.WorkerLane);
 
         if (selectedBucket is null)

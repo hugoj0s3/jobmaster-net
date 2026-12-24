@@ -40,7 +40,7 @@ internal class PollingDrainSavePendingJobsRunner : DrainJobsRunnerBase, IDrainSa
             savePendingOperation = BackgroundAgentWorker.CreateJobSavePendingOperation(BucketId!);
         }
         
-        var bucket = masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var bucket = masterBucketsService.Get(BucketId!);
         
         if (bucket == null || bucket.Status != BucketRecordStatus.Draining)
         {

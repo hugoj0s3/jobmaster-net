@@ -71,7 +71,7 @@ internal class DrainRunnersCoordinator : JobMasterRunner, IDrainRunnersCoordinat
             ct.ThrowIfCancellationRequested();
 
             var bucketId = runner.BucketId!;
-            var bucket = masterBucketsService.Get(bucketId, JobMasterConstants.BucketFastAllowDiscrepancy);
+            var bucket = masterBucketsService.Get(bucketId);
             if (bucket == null || (bucket.Status != BucketRecordStatus.Draining && bucket.Status != BucketRecordStatus.ReadyToDrain))
             {
                 await BackgroundAgentWorker.StopRunnerAsync(runner);

@@ -106,6 +106,29 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
         return new SnapshotQuery<T>(await LoadFreshAsync());
     }
 
+    /// <summary>
+    /// For a service right after it saved a change: reloads now, so this process sees the change at once (the others
+    /// within <c>checkInterval</c>). The change is already saved, so a failed reload is only logged: the next check
+    /// catches up.
+    /// </summary>
+    public async Task RefreshAfterWriteAsync()
+    {
+        try
+        {
+            await LoadFreshAsync();
+        }
+        catch (Exception e)
+        {
+            logger.Warn($"Couldn't refresh '{cacheKey}' after a change: {e.Message}", JobMasterLogCategory.Cluster, exception: e);
+        }
+    }
+
+    /// <inheritdoc cref="RefreshAfterWriteAsync"/>
+    public void RefreshAfterWrite()
+    {
+        Task.Run(RefreshAfterWriteAsync).GetAwaiter().GetResult();
+    }
+
     public void Dispose()
     {
         stop.Cancel();

@@ -5,7 +5,7 @@ using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Keys;
-using JobMaster.Engine.Abstractions.LocalCache;
+using JobMaster.Engine.Cache;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Master;
@@ -25,8 +25,6 @@ public class MasterAgentWorkersServiceTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
 
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
-        var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
@@ -35,13 +33,12 @@ public class MasterAgentWorkersServiceTests
 
         var sut = new MasterAgentWorkersService(
             clusterConfig,
-            cache.Object,
-            clusterCfg.Object,
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
             exceptionClassifier.Object,
-            hostService.Object);
+            hostService.Object,
+            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel.Object, Mock.Of<IJobMasterLogger>()));
 
         var act = async () =>
             await sut.RegisterWorkerAsync("agent", "invalid name", workerLane: null, mode: AgentWorkerRecordMode.Full, parallelismFactor: 1);
@@ -51,13 +48,11 @@ public class MasterAgentWorkersServiceTests
     }
 
     [Fact]
-    public async Task RegisterWorker_ShouldInsert_InvalidateCache_AndNotifySentinel()
+    public async Task RegisterWorker_ShouldInsert_AndNotifySentinel()
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
 
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
-        var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
@@ -66,9 +61,6 @@ public class MasterAgentWorkersServiceTests
 
         var expectedSentinelKey = JobMasterSentinelKeys.For(clusterId).AgentsAndWorkers();
         sentinel.Setup(x => x.NotifyChanges(expectedSentinelKey));
-
-        var expectedCacheKey = JobMasterInMemoryKeys.For(clusterId).AllAgentsWorkers();
-        cache.Setup(x => x.Remove(expectedCacheKey));
 
         // Host registration is now part of worker registration
         hostService
@@ -88,13 +80,12 @@ public class MasterAgentWorkersServiceTests
 
         var sut = new MasterAgentWorkersService(
             clusterConfig,
-            cache.Object,
-            clusterCfg.Object,
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
             exceptionClassifier.Object,
-            hostService.Object);
+            hostService.Object,
+            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel.Object, Mock.Of<IJobMasterLogger>()));
 
         var agentWorker = await sut.RegisterWorkerAsync(
             $"{clusterId}:agent",
@@ -109,7 +100,6 @@ public class MasterAgentWorkersServiceTests
         inserted!.GroupId.Should().Be(MasterGenericRecordGroupIds.AgentWorker);
         inserted.EntryId.Should().Be(agentWorker.Id);
 
-        cache.VerifyAll();
         sentinel.VerifyAll();
         repo.Verify(x => x.InsertAsync(It.IsAny<GenericRecordEntry>()), Times.Once);
         hostService.Verify(x => x.RegisterNewHostAsync(), Times.Once);
@@ -121,8 +111,6 @@ public class MasterAgentWorkersServiceTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
 
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
-        var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
@@ -144,13 +132,12 @@ public class MasterAgentWorkersServiceTests
 
         var sut = new MasterAgentWorkersService(
             clusterConfig,
-            cache.Object,
-            clusterCfg.Object,
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
             exceptionClassifier.Object,
-            hostService.Object);
+            hostService.Object,
+            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel.Object, Mock.Of<IJobMasterLogger>()));
 
         // Coordinators register without an AgentConnectionId.
         var agentWorker = await sut.RegisterWorkerAsync(
@@ -171,8 +158,6 @@ public class MasterAgentWorkersServiceTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
 
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
-        var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
@@ -197,8 +182,8 @@ public class MasterAgentWorkersServiceTests
                 HostDisplayName = "testhost"
             });
 
-        repo.Setup(x => x.Query(MasterGenericRecordGroupIds.AgentWorker, null))
-            .Returns(new List<GenericRecordEntry> { entry });
+        repo.Setup(x => x.QueryAsync(MasterGenericRecordGroupIds.AgentWorker, null))
+            .ReturnsAsync(new List<GenericRecordEntry> { entry });
 
         heartbeat.Setup(x => x.GetLastHeartbeats(ResourceHeartbeatType.AgentWorker,
                 It.Is<IList<string>>(ids => ids.Count == 1 && ids[0] == workerId)))
@@ -206,13 +191,12 @@ public class MasterAgentWorkersServiceTests
 
         var sut = new MasterAgentWorkersService(
             clusterConfig,
-            cache.Object,
-            clusterCfg.Object,
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
             exceptionClassifier.Object,
-            hostService.Object);
+            hostService.Object,
+            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel.Object, Mock.Of<IJobMasterLogger>()));
 
         var model = sut.GetWorker(workerId);
 
@@ -227,26 +211,23 @@ public class MasterAgentWorkersServiceTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
 
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
-        var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Loose);
 
-        repo.Setup(x => x.Query(MasterGenericRecordGroupIds.AgentWorker, null))
-            .Returns(new List<GenericRecordEntry>());
+        repo.Setup(x => x.QueryAsync(MasterGenericRecordGroupIds.AgentWorker, null))
+            .ReturnsAsync(new List<GenericRecordEntry>());
 
         var sut = new MasterAgentWorkersService(
             clusterConfig,
-            cache.Object,
-            clusterCfg.Object,
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
             exceptionClassifier.Object,
-            hostService.Object);
+            hostService.Object,
+            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel.Object, Mock.Of<IJobMasterLogger>()));
 
         sut.DeleteWorker("missing");
 
@@ -259,8 +240,6 @@ public class MasterAgentWorkersServiceTests
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
 
-        var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Loose);
-        var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);
         var sentinel = new Mock<IMasterChangesSentinelService>(MockBehavior.Loose);
         var heartbeat = new Mock<IMasterHeartbeatService>(MockBehavior.Loose);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Loose);
@@ -287,8 +266,8 @@ public class MasterAgentWorkersServiceTests
                 HostDisplayName = "testhost"
             });
 
-        repo.Setup(x => x.Query(MasterGenericRecordGroupIds.AgentWorker, null))
-            .Returns(new List<GenericRecordEntry> { entry });
+        repo.Setup(x => x.QueryAsync(MasterGenericRecordGroupIds.AgentWorker, null))
+            .ReturnsAsync(new List<GenericRecordEntry> { entry });
 
         heartbeat.Setup(x => x.GetLastHeartbeats(ResourceHeartbeatType.AgentWorker,
                 It.Is<IList<string>>(ids => ids.Count == 1 && ids[0] == workerId)))
@@ -296,13 +275,12 @@ public class MasterAgentWorkersServiceTests
 
         var sut = new MasterAgentWorkersService(
             clusterConfig,
-            cache.Object,
-            clusterCfg.Object,
             sentinel.Object,
             heartbeat.Object,
             repo.Object,
             exceptionClassifier.Object,
-            hostService.Object);
+            hostService.Object,
+            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel.Object, Mock.Of<IJobMasterLogger>()));
         var act = () => sut.DeleteWorker(workerId);
         act.Should().Throw<InvalidOperationException>();
 

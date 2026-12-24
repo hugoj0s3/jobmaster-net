@@ -54,7 +54,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
         
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucket(JobRecordPriority.Medium, null))
             .Returns(bucket);
 
         dispatcher
@@ -107,7 +107,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucket(JobRecordPriority.Medium, null))
             .Returns(() => null);
 
         jobs
@@ -187,7 +187,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucketAsync(JobRecordPriority.Medium, null))
             .ReturnsAsync(new BucketRecord
             {
                 ClusterId = clusterId,
@@ -241,7 +241,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucket(JobRecordPriority.Medium, null))
             .Returns(() => null);
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -279,7 +279,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucket(JobRecordPriority.Medium, null))
             .Returns(() => null);
 
         var sut = new JobMasterSchedulerClusterAware(
@@ -360,7 +360,7 @@ public class JobMasterSchedulerClusterAwareTests
         }));
 
         buckets
-            .Setup(x => x.SelectBucket(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucket(JobRecordPriority.Medium, null))
             .Returns(new BucketRecord
             {
                 ClusterId = clusterId,
@@ -400,7 +400,7 @@ public class JobMasterSchedulerClusterAwareTests
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var bucket = NewBucket(clusterId);
         mocks.Buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucketAsync(JobRecordPriority.Medium, null))
             .ReturnsAsync(bucket);
         mocks.Dispatcher
             .Setup(x => x.PushSavePendingRecurAsync(It.IsAny<RecurringScheduleRecord>(), It.IsAny<OperationThrottler>()))
@@ -417,7 +417,7 @@ public class JobMasterSchedulerClusterAwareTests
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         mocks.Buckets
-            .Setup(x => x.SelectBucketAsync(It.IsAny<TimeSpan?>(), JobRecordPriority.Medium, null))
+            .Setup(x => x.SelectBucketAsync(JobRecordPriority.Medium, null))
             .ReturnsAsync((BucketRecord?)null);
         mocks.Recurs
             .Setup(x => x.AddAsync(It.Is<RecurringScheduleRecord>(m => m.Status == RecurringScheduleRecordStatus.Active)))

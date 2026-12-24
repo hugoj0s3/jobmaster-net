@@ -44,7 +44,7 @@ internal class PollingJobsExecutionRunner : BucketRunner, IJobsExecutionRunner
             return await Task.FromResult(OnTickResult.Skipped(this));
         }
         
-        var bucket = this.masterBucketsService.Get(BucketId!, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var bucket = this.masterBucketsService.Get(BucketId!);
         if (bucket is null)
         {
             return await Task.FromResult(OnTickResult.Skipped(this));

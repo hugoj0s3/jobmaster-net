@@ -19,9 +19,11 @@ public static class JobMasterConstants
     
     public static readonly TimeSpan MaxAllowedDiscrepancy = TimeSpan.FromMinutes(5);
     
-    public static readonly TimeSpan BucketFastAllowDiscrepancy = TimeSpan.FromSeconds(10);
-
-    public static readonly TimeSpan BucketDefaultAllowDiscrepancy = TimeSpan.FromMinutes(2.5);
+    /// <summary>
+    /// How often the buckets kept in memory check their change sentinel: a change in another process is seen within
+    /// about this long.
+    /// </summary>
+    public static readonly TimeSpan BucketAllowDiscrepancy = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Cache freshness window for the hosts list. Host data is purely informational
@@ -48,7 +50,7 @@ public static class JobMasterConstants
     /// </summary>
     public static readonly TimeSpan AgentConnectionsAllowDiscrepancy = TimeSpan.FromSeconds(10);
     
-    public static readonly TimeSpan MinBucketStatusTransitionInterval = BucketFastAllowDiscrepancy.Add(TimeSpan.FromSeconds(5));
+    public static readonly TimeSpan MinBucketStatusTransitionInterval = BucketAllowDiscrepancy.Add(TimeSpan.FromSeconds(5));
     
     public static readonly TimeSpan DurationToLockRecords = TimeSpan.FromMinutes(5);
 
@@ -135,11 +137,6 @@ public static class JobMasterConstants
     /// </summary>
     public static readonly TimeSpan DefaultCacheEntryExpiry = TimeSpan.FromMinutes(45);
 
-    /// <summary>
-    /// How often a value kept up to date in the background (e.g. all buckets) checks its change sentinel: a change in
-    /// another process is seen within about this long.
-    /// </summary>
-    public static readonly TimeSpan SnapshotCheckInterval = TimeSpan.FromSeconds(5);
 
     /// <summary>The longest a cached entry may live: a longer time is cut to this.</summary>
     public static readonly TimeSpan MaxCacheEntryExpiry = TimeSpan.FromHours(8);

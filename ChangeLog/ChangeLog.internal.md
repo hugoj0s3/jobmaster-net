@@ -12,6 +12,27 @@ private constructor and a static `For(clusterId)`, which returns one shared inst
 cluster prefix). The 52 `new …Keys(clusterId)` calls were replaced; creating one no longer allocates and re-validates
 the cluster ID each time.
 
+#### Workers, connections, hosts and cluster configuration kept up to date in the background (2026-12-24)
+Same `SentinelRefreshedSnapshot` as the buckets. Each check interval is the resource's existing allowed discrepancy, so
+other processes' changes are seen as soon as before.
+- **`SentinelRefreshedSnapshot.RefreshAfterWrite` / `RefreshAfterWriteAsync`:** a forced load for a service right
+  after it saved a change; a failure is logged as a warning, not thrown. `MasterBucketsService` uses it instead of its
+  own pair.
+- **`MasterAgentWorkersService`** (`AgentWorkersAllowDiscrepancy` 10 s): `QueryWorkers` / `GetWorkerAsync` read the
+  snapshot, `useCache: false` and the sync `GetWorker` use `QueryFresh`. Refreshes after register and delete.
+  Constructor: in-memory cache and the unused cluster configuration service removed, factory added.
+- **`MasterAgentConnectionService`** (`AgentConnectionsAllowDiscrepancy` 10 s): `QueryAllAsync` and the cached
+  `GetConnectionAsync` read the snapshot (the latter now reads one heartbeat, not all). Refreshes after save and
+  delete. Constructor: in-memory cache replaced by the factory.
+- **`MasterHostService`** (`HostsAllowDiscrepancy` 30 s): refreshes after register and delete, not after
+  `UpdateStatsAsync` (stats are only shown, and every host writes them on a timer). Constructor: same change.
+- **`MasterClusterConfigurationService`** (`ClusterConfigurationAllowDiscrepancy` 2 min): a snapshot of a list of one
+  (the defaults when none is saved). `Get` reads it, `GetFresh` uses `QueryFresh`, `Save` refreshes it. Loads through
+  `repository.GetAsync` (was the sync `Get`). Constructor: same change.
+- Retries (`RetryDeadlockPolicy`) now wrap only the database query, not the sentinel check.
+- **Tests:** the three services' tests use a real `JobMasterInMemoryCache` through the factory; the workers' register
+  test no longer checks a cache removal.
+
 #### Buckets are kept up to date in the background (2026-12-24)
 `SelectBucket` ran for every scheduled job and, through the cache, deep-cloned the whole bucket list on every call;
 after a change, the next call reloaded all buckets inline (other callers waiting up to 2 s).
@@ -28,12 +49,16 @@ after a change, the next call reloaded all buckets inline (other callers waiting
   `QueryFresh` / `QueryFreshAsync` force a load; concurrent calls share one (a load that started after the call, by `Stopwatch` timestamp, is reused). A failed
   load in the loop keeps the previous list and logs a warning. `SentinelCachedReader.Invalidate(cacheKey)` added for
   the forced load.
-- **`MasterBucketsService`:** one snapshot of all buckets (`JobMasterConstants.SnapshotCheckInterval` 5 s,
-  `DefaultCacheEntryExpiry` 45 min). `Get(id)`, `SelectBucket` (only the selectable buckets are copied) and `Query`
-  with a discrepancy read it; `QueryAllNoCache` uses `QueryFresh`. The per-bucket cache entry is gone, and
-  `allowedDiscrepancy` is ignored by these reads. After its own create, update or destroy the service refreshes the
-  snapshot, so the process sees its change right away (a failed refresh is logged). Unused dependencies removed from
-  its constructor (distributed locker, cluster configuration service, in-memory cache).
+- **`MasterBucketsService`:** one snapshot of all buckets (checked every `JobMasterConstants.BucketAllowDiscrepancy`,
+  renamed from `BucketFastAllowDiscrepancy` and now 5 s instead of 10 s, so `MinBucketStatusTransitionInterval` is
+  10 s instead of 15 s; `DefaultCacheEntryExpiry` 45 min). The unused `BucketDefaultAllowDiscrepancy` was removed. `Get(id)`, `SelectBucket` (only the selectable buckets are copied) and `Query` read it; `QueryAllNoCache`
+  uses `QueryFresh`. The per-bucket cache entry is gone. `allowedDiscrepancy` was removed from `SelectBucket`,
+  `SelectBucketAsync`, `Get`, `Query` and `QueryAsync` (and their callers); without it, `Query` used to go to the
+  database, so the API's bucket list and count now read the snapshot, and
+  `MasterAgentConnectionService.HasBucketsAsync`, which decides a connection's delete, uses `QueryAllNoCacheAsync`.
+  After its own create, update or destroy the service refreshes the snapshot (`RefreshAfterWrite`), so the process
+  sees its change right away. Unused dependencies removed from its constructor (distributed locker, cluster
+  configuration service, in-memory cache). `JobMasterConstants.SnapshotCheckInterval` (added this release) removed.
 - **`GenericRecordEntries.DeepClone`** (used by `JobMasterInMemoryCache` on every set and get) now copies a
   `Dictionary<,>`; before, one came out empty.
 - **Tests:** `MasterBucketsServiceTests`: select (sync and async) loads once, `Get` returns copies, an update is seen

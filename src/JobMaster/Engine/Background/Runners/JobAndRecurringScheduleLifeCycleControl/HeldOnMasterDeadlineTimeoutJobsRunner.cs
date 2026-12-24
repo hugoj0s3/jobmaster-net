@@ -71,7 +71,7 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner, IHeldOnM
             }
         };
 
-        var activeBuckets = await masterBucketsService.QueryAsync(bucketQueryCriteria, JobMasterConstants.BucketFastAllowDiscrepancy);
+        var activeBuckets = await masterBucketsService.QueryAsync(bucketQueryCriteria);
         var activeBucketIds = activeBuckets.Select(b => b.Id).ToList();
         
         var jobQueryCriteria = new JobQueryCriteria()
