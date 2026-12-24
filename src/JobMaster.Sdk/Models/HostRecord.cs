@@ -1,6 +1,9 @@
 namespace JobMaster.Sdk.Models;
 
-/// <summary>A process running JobMaster in a cluster, with its last captured resource statistics.</summary>
+/// <summary>
+/// A process running JobMaster in a cluster, with its last captured resource statistics. Saved as it is in a generic
+/// record entry: renaming or retyping a property changes what is stored.
+/// </summary>
 public class HostRecord : IJobMasterCloneable<HostRecord>
 {
     public string ClusterId { get; set; } = string.Empty;
@@ -10,7 +13,8 @@ public class HostRecord : IJobMasterCloneable<HostRecord>
     public int? ProcessorCount { get; set; }
     public string? OsDescription { get; set; }
 
-    /// <summary>The last heartbeat, or <see cref="CreatedAt"/> when none was sent after it.</summary>
+    /// <summary>The last heartbeat, or <see cref="CreatedAt"/> when none was sent after it. Filled in on every read.</summary>
+    [GenericRecordIgnore]
     public DateTime LastHeartbeat { get; set; }
 
     public DateTime CreatedAt { get; set; }

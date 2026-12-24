@@ -24,7 +24,9 @@ internal class BucketModel : JobMasterBaseModel
     public HostIdRecord HostIdRecord { get; internal set; } = null!;
     
     public string? AgentWorkerId { get; internal set; }
-    public string RepositoryTypeId { get; internal set; } = string.Empty;
+    // Saved as RepositoryTypeId before 0.0.14.
+    [OptionalRecordKeyNames("RepositoryTypeId")]
+    public string RepoType { get; internal set; } = string.Empty;
     public JobPriority Priority { get; internal set; }
     public BucketStatus Status { get; internal set; }
     public DateTime CreatedAt { get; internal set; }

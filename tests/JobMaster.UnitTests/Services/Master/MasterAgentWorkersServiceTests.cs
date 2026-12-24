@@ -106,7 +106,7 @@ public class MasterAgentWorkersServiceTests
     }
 
     [Fact]
-    public async Task RegisterWorker_WithNullAgentConnectionId_ShouldPersistEmptyConnectionId()
+    public async Task RegisterWorker_WithNullAgentConnectionId_ShouldPersistNull_AndNoHeartbeat()
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
@@ -149,7 +149,9 @@ public class MasterAgentWorkersServiceTests
 
         agentWorker.Id.Should().NotBeNullOrWhiteSpace();
         inserted.Should().NotBeNull();
-        inserted!.ToObject<AgentWorkerRecordDto>()!.AgentConnectionId.Should().BeEmpty();
+        inserted!.Values[nameof(AgentWorkerRecord.AgentConnectionId)].Should().BeNull();
+        // Filled in on every read, never stored ([GenericRecordIgnore]).
+        inserted.Values.Should().NotContainKey(nameof(AgentWorkerRecord.LastHeartbeat));
     }
 
     [Fact]

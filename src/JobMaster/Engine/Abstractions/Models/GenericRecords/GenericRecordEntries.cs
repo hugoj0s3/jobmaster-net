@@ -21,10 +21,31 @@ internal static class GenericRecordEntries
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> PropsCache =
         new();
 
+    // Per property: its own name, then its [OptionalRecordKeyNames] in order.
+    private static readonly ConcurrentDictionary<PropertyInfo, string[]> ReadKeyNamesCache = new();
+
+    private static string[] GetReadKeyNames(PropertyInfo p) =>
+        ReadKeyNamesCache.GetOrAdd(p, prop =>
+            new[] { prop.Name }
+                .Concat(prop.GetCustomAttribute<OptionalRecordKeyNamesAttribute>()?.KeyNames ?? Array.Empty<string>())
+                .ToArray());
+
+    private static bool TryGetStoredValue(GenericRecordEntry entry, PropertyInfo p, out object? stored)
+    {
+        foreach (var keyName in GetReadKeyNames(p))
+        {
+            if (entry.Values.TryGetValue(keyName, out stored)) return true;
+        }
+
+        stored = null;
+        return false;
+    }
+
     private static PropertyInfo[] GetUsableProps(Type t) =>
         PropsCache.GetOrAdd(t, tp =>
             tp.GetProperties(BindingFlags.Instance | BindingFlags.Public)
                 .Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0)
+                .Where(p => p.GetCustomAttribute<GenericRecordIgnoreAttribute>() == null)
                 .ToArray()
         );
     
@@ -116,7 +137,7 @@ internal static class GenericRecordEntries
 
         foreach (var p in props)
         {
-            if (!entry.Values.TryGetValue(p.Name, out var stored)) continue;
+            if (!TryGetStoredValue(entry, p, out var stored)) continue;
             
             if (!p.CanWrite) continue;
             

@@ -1,6 +1,9 @@
 namespace JobMaster.Sdk.Models;
 
-/// <summary>A worker registered on master.</summary>
+/// <summary>
+/// A worker registered on master. Saved as it is in a generic record entry: renaming or retyping a property changes
+/// what is stored.
+/// </summary>
 public class AgentWorkerRecord : IJobMasterCloneable<AgentWorkerRecord>
 {
     public string ClusterId { get; set; } = string.Empty;
@@ -14,7 +17,8 @@ public class AgentWorkerRecord : IJobMasterCloneable<AgentWorkerRecord>
 
     public DateTime CreatedAt { get; set; }
 
-    /// <summary>The last heartbeat, or <see cref="CreatedAt"/> when none was sent after it.</summary>
+    /// <summary>The last heartbeat, or <see cref="CreatedAt"/> when none was sent after it. Filled in on every read.</summary>
+    [GenericRecordIgnore]
     public DateTime LastHeartbeat { get; set; }
 
     public AgentWorkerRecordMode Mode { get; set; } = AgentWorkerRecordMode.Full;

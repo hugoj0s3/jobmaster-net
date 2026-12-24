@@ -91,7 +91,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         await masterGenericRecordRepository.InsertAsync(workerRecord);
         await allWorkersSnapshot.RefreshAfterWriteAsync();
 
-        return WithLastHeartbeat(worker.ToRecord(worker.CreatedAt))!;
+        return WithLastHeartbeat(worker)!;
     }
 
     public void DeleteWorker(string workerId)
@@ -130,16 +130,24 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         await allWorkersSnapshot.RefreshAfterWriteAsync();
     }
 
-    // The snapshot holds the records with LastHeartbeat left at CreatedAt: heartbeats change all the time, so each
-    // read fills them in (WithLastHeartbeat[s]).
+    // LastHeartbeat isn't stored: heartbeats change all the time, so each read fills it in (WithLastHeartbeat[s]).
     private async Task<List<AgentWorkerRecord>> LoadAllAgentWorkersAsync()
     {
         var allWorkerRecords = await retryDeadlockPolicy.ExecAsync(
             () => masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentWorker));
-        return allWorkerRecords
-            .Select(x => x.ToObject<StoredAgentWorker>())
-            .Select(x => x.ToRecord(x.CreatedAt))
-            .ToList();
+        return allWorkerRecords.Select(ToWorker).ToList();
+    }
+
+    private static AgentWorkerRecord ToWorker(GenericRecordEntry entry)
+    {
+        var worker = entry.ToObject<AgentWorkerRecord>();
+        // Workers saved before 0.0.14 stored a missing connection as an empty string.
+        if (string.IsNullOrEmpty(worker.AgentConnectionId))
+        {
+            worker.AgentConnectionId = null;
+        }
+
+        return worker;
     }
 
     private AgentWorkerRecord? WithLastHeartbeat(AgentWorkerRecord? worker)
@@ -170,7 +178,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
     private static DateTime ResolveLastHeartbeat(DateTime? rawHeartbeat, DateTime createdAt)
         => rawHeartbeat.HasValue && rawHeartbeat.Value > createdAt ? rawHeartbeat.Value : createdAt;
     
-    private async Task<StoredAgentWorker> CreateValidatedWorkerAsync(
+    private async Task<AgentWorkerRecord> CreateValidatedWorkerAsync(
         string? agentConnectionId,
         string? workerName,
         string? workerLane, 
@@ -200,12 +208,13 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         if (!JobMasterStringUtils.IsValidForId(workerId))
             throw new ArgumentException($"Invalid worker ID format. Only letters, numbers, underscore (_), hyphen (-), dot(.), and colon (:) are allowed. Received: '{workerId}'", nameof(workerName));
         
-        var worker = new StoredAgentWorker(ClusterConnConfig.ClusterId)
+        var worker = new AgentWorkerRecord
         {
-            AgentConnectionId = agentConnectionId ?? string.Empty,
+            ClusterId = ClusterConnConfig.ClusterId,
+            AgentConnectionId = string.IsNullOrEmpty(agentConnectionId) ? null : agentConnectionId,
             Name = workerName,
             Id = workerId,
-            Mode = mode.ToPublic(),
+            Mode = mode,
             WorkerLane = workerLane,
             CreatedAt = DateTime.UtcNow,
             HostId = hostId.IdValue,
@@ -213,7 +222,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
             ParallelismFactor = parallelismFactor
         };
         
-        if (!worker.ToRecord(DateTime.UtcNow).IsValid())
+        if (!worker.IsValid())
             throw new ArgumentException($"Worker configuration is invalid. WorkerName='{workerName}'", nameof(workerName));
         
         return worker;
@@ -222,48 +231,5 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
     private void NotifyChanges()
     {
         masterChangesSentinelService.NotifyChanges(sentinelKeys.AgentsAndWorkers());
-    }
-    
-    /// <summary>The worker as saved in generic records. Renaming or retyping a property changes what is stored.</summary>
-    private class StoredAgentWorker : JobMasterBaseModel
-    {
-        public StoredAgentWorker(string clusterId) : base(clusterId)
-        {
-        }
-        
-        protected StoredAgentWorker() {}
-
-        public string Id { get; set; } = string.Empty;
-        public string AgentConnectionId { get; set; } = string.Empty;
-        public string Name { get; set; } = string.Empty;
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        
-        public AgentWorkerMode Mode { get; set; } = AgentWorkerMode.Full;
-        
-        public string? WorkerLane { get; set; }
-        
-        public double ParallelismFactor { get; set; } = 1;
-
-        public string HostId { get; set; } = null!;
-        
-        public string HostDisplayName { get; set; } = null!;
-
-        public AgentWorkerRecord ToRecord(DateTime lastHeartbeat)
-        {
-            return new AgentWorkerRecord
-            {
-                ClusterId = ClusterId,
-                Id = Id,
-                AgentConnectionId = string.IsNullOrEmpty(AgentConnectionId) ? null : AgentConnectionId,
-                Name = Name,
-                LastHeartbeat = lastHeartbeat,
-                CreatedAt = CreatedAt,
-                WorkerLane = WorkerLane,
-                Mode = Mode.ToRecord(),
-                ParallelismFactor = ParallelismFactor,
-                HostId = HostId,
-                HostDisplayName = HostDisplayName,
-            };
-        }
     }
 }

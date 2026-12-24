@@ -22,7 +22,7 @@ public class BucketMapperTests
             AgentConnectionId = new AgentConnectionIdRecord(ClusterId, "agent-1"),
             HostIdRecord = hostId,
             AgentWorkerId = "w1",
-            RepositoryTypeId = "Postgres",
+            RepoType = "Postgres",
             Priority = JobPriority.High,
             Status = BucketStatus.Draining,
             CreatedAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc),

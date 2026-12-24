@@ -303,7 +303,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             Status = BucketStatus.Active,
             CreatedAt = DateTime.UtcNow,
             WorkerLane = workerLane,
-            RepositoryTypeId = repositoryTypeId,
+            RepoType = repositoryTypeId,
             BucketType = type,
         };
 

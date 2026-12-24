@@ -6,6 +6,30 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Workers, connections and hosts saved as their Sdk records (2026-12-24)
+`StoredAgentWorker`, `StoredAgentConnection` and `StoredHost` only left the heartbeat out of what's saved; they're
+removed, and the services save and read `AgentWorkerRecord`, `AgentConnectionRecord` and `HostRecord` directly. Rows
+saved by earlier versions read the same.
+- **`[GenericRecordIgnore]`** (Sdk, public): a property `GenericRecordEntries.Create` doesn't save and `ToObject`
+  doesn't read. On `AgentWorkerRecord.LastHeartbeat`, `HostRecord.LastHeartbeat` and
+  `AgentConnectionRecord.LastHeartbeatAt`, which every read fills in from the heartbeats.
+- **`AgentConnectionRecord.RepoType`** is now stored as `RepoType`, the name used by the record, the JSON config and
+  the API (it was `RepositoryTypeId`), with `[OptionalRecordKeyNames("RepositoryTypeId")]` so connections saved
+  before read the same.
+- **`[OptionalRecordKeyNames(...)]`** (Sdk, public): other keys `ToObject` reads a property from when the entry has no
+  value under its own name, in the given order; it's always saved under its own name. For renames that keep old
+  entries readable.
+- **`BucketModel.RepositoryTypeId` renamed `RepoType`** (as on `BucketRecord`), with
+  `[OptionalRecordKeyNames("RepositoryTypeId")]`: buckets saved before read the same and are saved under `RepoType`
+  from their next update.
+- **Workers:** a coordinator's missing connection is saved as `null` (it was `""`); one saved as `""` reads as `null`.
+  The mode is saved as `AgentWorkerRecordMode`, with the same numbers as `AgentWorkerMode`.
+- **Hosts:** `LastStatsId` (never set) is no longer saved; a stored one is ignored.
+- The three records' doc comments say they're saved as they are: renaming or retyping a property changes what's stored.
+- **Tests:** the workers' register test checks the `null` connection and that `LastHeartbeat` isn't saved.
+  `GenericRecordEntriesKeyNamesTests`: optional keys are read in order and only without the property's own key, and
+  only the own key is saved.
+
 #### Copies made by Mapperly; the in-memory cache no longer copies (2026-12-24)
 `DeepCloneViaGenericEntry` copied through the generic record storage conversion (reflection, about 2.4 µs per
 bucket), and the cache ran it on every set and get: each snapshot check copied the whole list only to read its age.
@@ -18,9 +42,7 @@ bucket), and the cache ran it on every set and get: each snapshot check copied t
   `T : IJobMasterCloneable<T>`; `SnapshotQuery.ToList()` / `FirstOrDefault()` call `Clone()`.
 - **`JobMasterInMemoryCache`** keeps and returns values as they are (documented on `IJobMasterInMemoryCache`): its
   users don't change them (the snapshot's list, the sentinel times).
-- **Workers, connections and hosts:** their snapshots hold the Sdk records, not the `Stored*` classes (which only
-  shape what's saved). The heartbeat is filled in on every read, as before. `MasterHostService.UpdateStatsAsync` maps
-  the record back to `StoredHost` to save it (`StoredHost.LastStatsId`, never set, is saved empty).
+- **Workers, connections and hosts:** their snapshots hold the Sdk records (see the entry above for how they're saved).
 - **Removed:** `GenericRecordEntries.DeepClone` and `DeepCloneViaGenericEntry`.
 - **Tests:** `ClusterConfigurationRecordCloneTests`: `AdditionalConfig` is copied as its own dictionary.
 

@@ -89,7 +89,7 @@ public class MasterAgentConnectionServiceTests
                 Fingerprint = "fp1",
                 CreatedAt = DateTime.UtcNow.AddDays(-1),
                 FingerprintCreatedAt = DateTime.UtcNow.AddDays(-1),
-                RepositoryTypeId = "repo",
+                RepoType = "repo",
                 ProtectConnectionChanges = true,
             });
 
@@ -133,7 +133,7 @@ public class MasterAgentConnectionServiceTests
                 Fingerprint = "fp1",
                 CreatedAt = freshCreatedAt,
                 FingerprintCreatedAt = freshCreatedAt,
-                RepositoryTypeId = "repo",
+                RepoType = "repo",
             });
 
         repo.Setup(x => x.QueryAsync(MasterGenericRecordGroupIds.AgentConnection, null))
@@ -242,7 +242,7 @@ public class MasterAgentConnectionServiceTests
         public string Fingerprint { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
         public DateTime FingerprintCreatedAt { get; set; }
-        public string RepositoryTypeId { get; set; } = string.Empty;
+        public string RepoType { get; set; } = string.Empty;
         public bool ProtectConnectionChanges { get; set; }
     }
 

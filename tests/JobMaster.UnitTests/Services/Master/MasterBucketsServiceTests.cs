@@ -224,7 +224,7 @@ public class MasterBucketsServiceTests
             Priority = JobPriority.High,
             Status = BucketStatus.ReadyToDelete,
             CreatedAt = DateTime.UtcNow,
-            RepositoryTypeId = "repo",
+            RepoType = "repo",
             WorkerLane = "lane"
         };
 
@@ -276,7 +276,7 @@ public class MasterBucketsServiceTests
             Status = BucketStatus.ReadyToDelete,
             BucketType = BucketType.Standard,
             CreatedAt = DateTime.UtcNow,
-            RepositoryTypeId = "repo",
+            RepoType = "repo",
             WorkerLane = "lane"
         };
 
@@ -326,7 +326,7 @@ public class MasterBucketsServiceTests
             Status = BucketStatus.ReadyToDelete,
             BucketType = BucketType.Fallback,
             CreatedAt = DateTime.UtcNow,
-            RepositoryTypeId = "repo",
+            RepoType = "repo",
         };
 
         var entry = GenericRecordEntries.Create(clusterId, MasterGenericRecordGroupIds.Bucket, bucket.Id, bucket);
