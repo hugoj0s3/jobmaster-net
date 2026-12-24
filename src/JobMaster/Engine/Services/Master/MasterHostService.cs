@@ -29,7 +29,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
     private readonly IHostStatsProvider hostStatsProvider;
     private readonly JobMasterSentinelKeys sentinelKeys;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
-    private readonly SentinelRefreshedSnapshot<StoredHost> allHostsSnapshot;
+    private readonly SentinelRefreshedSnapshot<HostRecord> allHostsSnapshot;
 
     public MasterHostService(
         JobMasterClusterConnectionConfig clusterConnConfig,
@@ -66,11 +66,12 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         var allHeartbeats =
             masterHeartbeatService.GetLastHeartbeats(ResourceHeartbeatType.Host, resourceIds);
 
-        return allHostRecords.Select(x =>
+        foreach (var host in allHostRecords)
         {
-            var lastHeartbeat = allHeartbeats.GetOrDefault(x.Id);
-            return ToRecord(x, lastHeartbeat);
-        }).ToList();
+            host.LastHeartbeat = ResolveLastHeartbeat(allHeartbeats.GetOrDefault(host.Id), host.CreatedAt);
+        }
+
+        return allHostRecords;
     }
 
     public async Task<HostRecord> RegisterNewHostAsync()
@@ -120,7 +121,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         host.StatisticsAt = hostStats.StatisticsAt;
         
         var genericRecord =
-            GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Host, host.Id, host);
+            GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Host, host.Id, ToStored(host));
 
         masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.UpsertAsync(genericRecord);
@@ -142,11 +143,34 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         await allHostsSnapshot.RefreshAfterWriteAsync();
     }
 
-    private async Task<List<StoredHost>> LoadAllHostsAsync()
+    // The snapshot holds the records with LastHeartbeat left at CreatedAt: heartbeats change all the time, so each
+    // read fills them in.
+    private async Task<List<HostRecord>> LoadAllHostsAsync()
     {
         var allHostRecords = await retryDeadlockPolicy.ExecAsync(
             () => masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.Host));
-        return allHostRecords.Select(x => x.ToObject<StoredHost>()).ToList();
+        return allHostRecords.Select(x => ToRecord(x.ToObject<StoredHost>(), lastHeartbeatAt: null)).ToList();
+    }
+
+    private static DateTime ResolveLastHeartbeat(DateTime? lastHeartbeatAt, DateTime createdAt)
+        => lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > createdAt ? lastHeartbeatAt.Value : createdAt;
+
+    private static StoredHost ToStored(HostRecord host)
+    {
+        return new StoredHost(host.ClusterId)
+        {
+            Id = host.Id,
+            HostDisplayName = host.HostDisplayName,
+            ProcessId = host.ProcessId,
+            ProcessorCount = host.ProcessorCount,
+            OsDescription = host.OsDescription,
+            CreatedAt = host.CreatedAt,
+            StatisticsAt = host.StatisticsAt,
+            CpuUsagePercent = host.CpuUsagePercent,
+            DiskAvailableBytes = host.DiskAvailableBytes,
+            MemoryTotalBytes = host.MemoryTotalBytes,
+            MemoryUsedBytes = host.MemoryUsedBytes,
+        };
     }
     
     private async Task<HostStatsInfo> CaptureStatsAsync(HostIdRecord hostId, Process? process = null)
@@ -170,7 +194,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
             MemoryTotalBytes = stored.MemoryTotalBytes,
             MemoryUsedBytes = stored.MemoryUsedBytes,
             ProcessorCount = stored.ProcessorCount,
-            LastHeartbeat = lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > stored.CreatedAt ? lastHeartbeatAt.Value : stored.CreatedAt,
+            LastHeartbeat = ResolveLastHeartbeat(lastHeartbeatAt, stored.CreatedAt),
         };
     }
 

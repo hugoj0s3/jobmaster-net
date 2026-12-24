@@ -1,4 +1,4 @@
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Sdk.Models;
 
 namespace JobMaster.Engine.Cache;
 
@@ -7,7 +7,7 @@ namespace JobMaster.Engine.Cache;
 /// <see cref="ToList"/> and <see cref="FirstOrDefault"/> return copies of what's left, so callers never get (or change)
 /// the shared items. It reads the list it was created from: a reload installs a new list and doesn't change this one.
 /// </summary>
-internal sealed class SnapshotQuery<T>
+internal sealed class SnapshotQuery<T> where T : IJobMasterCloneable<T>
 {
     private readonly IEnumerable<T> items;
 
@@ -34,7 +34,7 @@ internal sealed class SnapshotQuery<T>
     /// <summary>Copies of the items left.</summary>
     public IList<T> ToList()
     {
-        return items.Select(x => x.DeepCloneViaGenericEntry()!).ToList();
+        return items.Select(x => x.Clone()).ToList();
     }
 
     /// <summary>A copy of the first item left, or the default when none is.</summary>
@@ -42,7 +42,7 @@ internal sealed class SnapshotQuery<T>
     {
         foreach (var item in items)
         {
-            return item.DeepCloneViaGenericEntry();
+            return item.Clone();
         }
 
         return default;

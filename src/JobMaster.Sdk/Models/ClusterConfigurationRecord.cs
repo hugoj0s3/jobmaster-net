@@ -1,7 +1,7 @@
 namespace JobMaster.Sdk.Models;
 
 /// <summary>A cluster's configuration as saved on master.</summary>
-public class ClusterConfigurationRecord
+public class ClusterConfigurationRecord : IJobMasterCloneable<ClusterConfigurationRecord>
 {
     public string ClusterId { get; set; } = string.Empty;
     public TimeSpan DefaultJobTimeout { get; set; }
@@ -35,6 +35,8 @@ public class ClusterConfigurationRecord
 
     public bool IsStandalone { get; set; }
     public JobMasterConfigDictionary AdditionalConfig { get; set; } = new();
+
+    public ClusterConfigurationRecord Clone() => RecordCloneMapper.Clone(this);
 }
 
 /// <summary>A cluster's operational mode. Same values as JobMaster's public <c>ClusterMode</c>.</summary>

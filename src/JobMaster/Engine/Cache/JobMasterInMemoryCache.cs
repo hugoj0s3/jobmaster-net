@@ -2,7 +2,6 @@ using JobMaster.Sdk;
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.LocalCache;
-using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Utils.Extensions;
 
 namespace JobMaster.Engine.Cache;
@@ -32,11 +31,7 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
             return null;
         }
 
-        var typedItem = cacheItem as JobMasterInMemoryCacheItem<T>;
-        if (typedItem is null) return null;
-
-        var clone = typedItem.Value.DeepCloneViaGenericEntry();
-        return new JobMasterInMemoryCacheItem<T>(typedItem.CreatedAt, typedItem.ExpiresAt, clone);
+        return cacheItem as JobMasterInMemoryCacheItem<T>;
     }
 
     public JobMasterInMemoryCacheItem<T> Set<T>(string key, T value, TimeSpan? durationToExpire = null)
@@ -48,8 +43,7 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
     {
         var expiresAt = createdAt.Add(ResolveExpiry(durationToExpire));
 
-        var snapshot = value.DeepCloneViaGenericEntry();
-        var cacheItem = new JobMasterInMemoryCacheItem<T>(createdAt, expiresAt, snapshot);
+        var cacheItem = new JobMasterInMemoryCacheItem<T>(createdAt, expiresAt, value);
 
         memoryCache[key] = cacheItem;
 

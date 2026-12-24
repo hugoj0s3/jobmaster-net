@@ -1,7 +1,7 @@
 namespace JobMaster.Sdk.Models;
 
 /// <summary>A bucket: a queue of jobs owned by one worker on one agent connection.</summary>
-public class BucketRecord
+public class BucketRecord : IJobMasterCloneable<BucketRecord>
 {
     public string ClusterId { get; set; } = string.Empty;
     public string Id { get; set; } = string.Empty;
@@ -21,6 +21,8 @@ public class BucketRecord
     public string? WorkerLane { get; set; }
     public DateTime LastStatusChangeAt { get; set; }
     public DateTime? DeletesAt { get; set; }
+
+    public BucketRecord Clone() => RecordCloneMapper.Clone(this);
 }
 
 /// <summary>Where a bucket is in its life cycle. Same values as JobMaster's public <c>BucketStatus</c>.</summary>

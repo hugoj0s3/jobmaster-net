@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using JobMaster.Engine.Abstractions.LocalCache;
 using JobMaster.Sdk;
+using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Services;
 
 namespace JobMaster.Engine.Cache;
@@ -37,7 +38,7 @@ internal sealed class SentinelRefreshedSnapshotFactory : IDisposable
         string sentinelKey,
         Func<Task<List<T>>> load,
         TimeSpan checkInterval,
-        TimeSpan maxAge)
+        TimeSpan maxAge) where T : IJobMasterCloneable<T>
     {
         var snapshot = new SentinelRefreshedSnapshot<T>(
             sentinelCachedReader, cacheKey, sentinelKey, load, checkInterval, maxAge, logger);

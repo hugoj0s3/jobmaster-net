@@ -20,7 +20,7 @@ namespace JobMaster.Engine.Cache;
 /// is tried again on the next check. <see cref="Dispose"/> stops the loop. Create it with
 /// <see cref="SentinelRefreshedSnapshotFactory"/>.
 /// </remarks>
-internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
+internal sealed class SentinelRefreshedSnapshot<T> : IDisposable where T : IJobMasterCloneable<T>
 {
     private const int MaxCheckJitterMs = 250;
 

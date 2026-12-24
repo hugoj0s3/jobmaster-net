@@ -1,7 +1,7 @@
 namespace JobMaster.Sdk.Models;
 
 /// <summary>A process running JobMaster in a cluster, with its last captured resource statistics.</summary>
-public class HostRecord
+public class HostRecord : IJobMasterCloneable<HostRecord>
 {
     public string ClusterId { get; set; } = string.Empty;
     public string Id { get; set; } = string.Empty;
@@ -19,4 +19,6 @@ public class HostRecord
     public long? DiskAvailableBytes { get; set; }
     public long? MemoryTotalBytes { get; set; }
     public long? MemoryUsedBytes { get; set; }
+
+    public HostRecord Clone() => RecordCloneMapper.Clone(this);
 }

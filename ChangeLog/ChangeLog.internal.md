@@ -6,6 +6,24 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Copies made by Mapperly; the in-memory cache no longer copies (2026-12-24)
+`DeepCloneViaGenericEntry` copied through the generic record storage conversion (reflection, about 2.4 µs per
+bucket), and the cache ran it on every set and get: each snapshot check copied the whole list only to read its age.
+- **`IJobMasterCloneable<T>`** (Sdk, public): `T Clone()`, a deep copy. `BucketRecord`, `ClusterConfigurationRecord`,
+  `AgentWorkerRecord`, `AgentConnectionRecord` and `HostRecord` implement it through `RecordCloneMapper` (Sdk,
+  internal, Mapperly with `UseDeepCloning` and `RequiredMappingStrategy.Both`): a new property is copied without
+  changes there. `ClusterConfigurationRecord.AdditionalConfig` is copied by hand after the generated clone, since
+  Mapperly can't see `JobMasterConfigDictionary`'s private dictionary (the copy starts unlocked).
+- **`SentinelRefreshedSnapshot<T>`**, `SnapshotQuery<T>` and `SentinelRefreshedSnapshotFactory.Create<T>` require
+  `T : IJobMasterCloneable<T>`; `SnapshotQuery.ToList()` / `FirstOrDefault()` call `Clone()`.
+- **`JobMasterInMemoryCache`** keeps and returns values as they are (documented on `IJobMasterInMemoryCache`): its
+  users don't change them (the snapshot's list, the sentinel times).
+- **Workers, connections and hosts:** their snapshots hold the Sdk records, not the `Stored*` classes (which only
+  shape what's saved). The heartbeat is filled in on every read, as before. `MasterHostService.UpdateStatsAsync` maps
+  the record back to `StoredHost` to save it (`StoredHost.LastStatsId`, never set, is saved empty).
+- **Removed:** `GenericRecordEntries.DeepClone` and `DeepCloneViaGenericEntry`.
+- **Tests:** `ClusterConfigurationRecordCloneTests`: `AdditionalConfig` is copied as its own dictionary.
+
 #### Key classes: `For(clusterId)` instead of `new` (2026-12-24)
 `JobMasterLockKeys` (Sdk), `JobMasterSentinelKeys`, `JobMasterInMemoryKeys` and `JobMasterNatsJetStreamLockKeys` have a
 private constructor and a static `For(clusterId)`, which returns one shared instance per cluster (they only hold the
@@ -45,7 +63,7 @@ after a change, the next call reloaded all buckets inline (other callers waiting
   plus 0–250 ms of jitter (`allowedDiscrepancy` = the interval), so it reloads on a sentinel change or after `maxAge`.
   `Query()` / `QueryAsync()` read without a database query and return a `SnapshotQuery<T>`: `Where` and
   `OrderBy(Descending)` run on the shared items, and `ToList()` / `FirstOrDefault()` return copies
-  (`DeepCloneViaGenericEntry`) of only what's left, so callers can change them and the held list never changes.
+  (`IJobMasterCloneable<T>.Clone()`, see the entry above) of only what's left, so callers can change them and the held list never changes.
   `QueryFresh` / `QueryFreshAsync` force a load; concurrent calls share one (a load that started after the call, by `Stopwatch` timestamp, is reused). A failed
   load in the loop keeps the previous list and logs a warning. `SentinelCachedReader.Invalidate(cacheKey)` added for
   the forced load.
@@ -63,8 +81,6 @@ after a change, the next call reloaded all buckets inline (other callers waiting
   and no longer read: one database write less per change), the per-bucket cache key
   (`JobMasterInMemoryKeys.Bucket(id)`) and the sync `SentinelCachedReader.GetOrFetch` (the snapshot uses only
   `GetOrFetchAsync`).
-- **`GenericRecordEntries.DeepClone`** (used by `JobMasterInMemoryCache` on every set and get) now copies a
-  `Dictionary<,>`; before, one came out empty.
 - **Tests:** `MasterBucketsServiceTests`: select (sync and async) loads once, `Get` returns copies, an update is seen
   by the next `Get`.
 

@@ -1,7 +1,7 @@
 namespace JobMaster.Sdk.Models;
 
 /// <summary>A worker registered on master.</summary>
-public class AgentWorkerRecord
+public class AgentWorkerRecord : IJobMasterCloneable<AgentWorkerRecord>
 {
     public string ClusterId { get; set; } = string.Empty;
     public string Id { get; set; } = string.Empty;
@@ -20,6 +20,8 @@ public class AgentWorkerRecord
     public AgentWorkerRecordMode Mode { get; set; } = AgentWorkerRecordMode.Full;
     public string? WorkerLane { get; set; }
     public double ParallelismFactor { get; set; } = 1;
+
+    public AgentWorkerRecord Clone() => RecordCloneMapper.Clone(this);
 }
 
 /// <summary>What a worker does. Same values as JobMaster's public <c>AgentWorkerMode</c>.</summary>

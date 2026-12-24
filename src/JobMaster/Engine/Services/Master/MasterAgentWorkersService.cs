@@ -31,7 +31,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
     private HostIdRecord? hostId;
 
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
-    private readonly SentinelRefreshedSnapshot<StoredAgentWorker> allWorkersSnapshot;
+    private readonly SentinelRefreshedSnapshot<AgentWorkerRecord> allWorkersSnapshot;
 
     public MasterAgentWorkersService(
         JobMasterClusterConnectionConfig clusterConnectionConfig,
@@ -63,23 +63,23 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
     public IList<AgentWorkerRecord> QueryWorkers(string? agentConnectionId = null, bool useCache = true)
     {
         var workers = useCache ? allWorkersSnapshot.Query() : allWorkersSnapshot.QueryFresh();
-        return ToRecord(workers.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList());
+        return WithLastHeartbeats(workers.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList());
     }
 
     public async Task<IList<AgentWorkerRecord>> QueryWorkersAsync(string? agentConnectionId = null, bool useCache = true)
     {
         var workers = useCache ? await allWorkersSnapshot.QueryAsync() : await allWorkersSnapshot.QueryFreshAsync();
-        return ToRecord(workers.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList());
+        return WithLastHeartbeats(workers.Where(x => agentConnectionId == null || x.AgentConnectionId == agentConnectionId).ToList());
     }
 
     public AgentWorkerRecord? GetWorker(string workerId)
     {
-        return ToRecord(allWorkersSnapshot.QueryFresh().Where(x => x.Id == workerId).FirstOrDefault());
+        return WithLastHeartbeat(allWorkersSnapshot.QueryFresh().Where(x => x.Id == workerId).FirstOrDefault());
     }
 
     public async Task<AgentWorkerRecord?> GetWorkerAsync(string workerId)
     {
-        return ToRecord((await allWorkersSnapshot.QueryAsync()).Where(x => x.Id == workerId).FirstOrDefault());
+        return WithLastHeartbeat((await allWorkersSnapshot.QueryAsync()).Where(x => x.Id == workerId).FirstOrDefault());
     }
 
     public async Task<AgentWorkerRecord> RegisterWorkerAsync(string? agentConnectionId, string? workerName, string? workerLane,
@@ -91,7 +91,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         await masterGenericRecordRepository.InsertAsync(workerRecord);
         await allWorkersSnapshot.RefreshAfterWriteAsync();
 
-        return ToRecord(worker)!;
+        return WithLastHeartbeat(worker.ToRecord(worker.CreatedAt))!;
     }
 
     public void DeleteWorker(string workerId)
@@ -130,32 +130,35 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         await allWorkersSnapshot.RefreshAfterWriteAsync();
     }
 
-    private async Task<List<StoredAgentWorker>> LoadAllAgentWorkersAsync()
+    // The snapshot holds the records with LastHeartbeat left at CreatedAt: heartbeats change all the time, so each
+    // read fills them in (WithLastHeartbeat[s]).
+    private async Task<List<AgentWorkerRecord>> LoadAllAgentWorkersAsync()
     {
         var allWorkerRecords = await retryDeadlockPolicy.ExecAsync(
             () => masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentWorker));
-        return allWorkerRecords.Select(x => x.ToObject<StoredAgentWorker>()).ToList();
+        return allWorkerRecords
+            .Select(x => x.ToObject<StoredAgentWorker>())
+            .Select(x => x.ToRecord(x.CreatedAt))
+            .ToList();
     }
-    
-    private AgentWorkerRecord? ToRecord(StoredAgentWorker? worker)
+
+    private AgentWorkerRecord? WithLastHeartbeat(AgentWorkerRecord? worker)
     {
         if (worker == null) return null;
 
-        var heartbeats = masterHeartbeatService.GetLastHeartbeats(
-            ResourceHeartbeatType.AgentWorker, new List<string> { worker.Id });
-        var lastHeartbeat = ResolveLastHeartbeat(heartbeats.GetOrDefault<DateTime?>(worker.Id), worker.CreatedAt);
-        return worker.ToRecord(lastHeartbeat);
+        return WithLastHeartbeats(new List<AgentWorkerRecord> { worker })[0];
     }
 
-    private IList<AgentWorkerRecord> ToRecord(IList<StoredAgentWorker> workers)
+    private IList<AgentWorkerRecord> WithLastHeartbeats(IList<AgentWorkerRecord> workers)
     {
         var heartbeats = masterHeartbeatService.GetLastHeartbeats(ResourceHeartbeatType.AgentWorker, workers.Select(x => x.Id).ToList());
 
-        return workers.Select(x =>
+        foreach (var worker in workers)
         {
-            var lastHeartbeat = ResolveLastHeartbeat(heartbeats.GetOrDefault<DateTime?>(x.Id), x.CreatedAt);
-            return x.ToRecord(lastHeartbeat);
-        }).ToList();
+            worker.LastHeartbeat = ResolveLastHeartbeat(heartbeats.GetOrDefault<DateTime?>(worker.Id), worker.CreatedAt);
+        }
+
+        return workers;
     }
 
     /// <summary>

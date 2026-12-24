@@ -29,7 +29,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
     private readonly IMasterBucketsService masterBucketsService;
     private readonly IMasterDistributedLockerService masterDistributedLockerService;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
-    private readonly SentinelRefreshedSnapshot<StoredAgentConnection> allConnectionsSnapshot;
+    private readonly SentinelRefreshedSnapshot<AgentConnectionRecord> allConnectionsSnapshot;
 
     public MasterAgentConnectionService(
         JobMasterClusterConnectionConfig clusterConnConfig,
@@ -147,7 +147,12 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
             ResourceHeartbeatType.AgentConnection,
             records.Select(x => x.Id).ToList());
 
-        return records.Select(x => ToRecord(x, heartbeats.GetOrDefault(x.Id))).ToList();
+        foreach (var record in records)
+        {
+            record.LastHeartbeatAt = ResolveLastHeartbeatAt(heartbeats.GetOrDefault(record.Id), record.FingerprintCreatedAt);
+        }
+
+        return records;
     }
 
     public async Task<bool> SafeDeleteConnectionAsync(string agentConnectionId)
@@ -191,9 +196,19 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
     public async Task<AgentConnectionRecord?> GetConnectionAsync(string agentConnectionId,
         bool useCache = true)
     {
-        var agentConnectionRecord = useCache
-            ? (await allConnectionsSnapshot.QueryAsync()).Where(x => x.Id == agentConnectionId).FirstOrDefault()
-            : await GetRecordAsync(agentConnectionId);
+        AgentConnectionRecord? agentConnectionRecord;
+        if (useCache)
+        {
+            agentConnectionRecord = (await allConnectionsSnapshot.QueryAsync())
+                .Where(x => x.Id == agentConnectionId)
+                .FirstOrDefault();
+        }
+        else
+        {
+            var stored = await GetRecordAsync(agentConnectionId);
+            agentConnectionRecord = stored is null ? null : ToRecord(stored, lastHeartbeatAt: null);
+        }
+
         if (agentConnectionRecord is null)
         {
             return null;
@@ -201,22 +216,27 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
 
         var lastHeartbeatAt =
             masterHeartbeatService.GetLastHeartbeat(ResourceHeartbeatType.AgentConnection, agentConnectionId);
+        agentConnectionRecord.LastHeartbeatAt = ResolveLastHeartbeatAt(lastHeartbeatAt, agentConnectionRecord.FingerprintCreatedAt);
 
-        return ToRecord(agentConnectionRecord, lastHeartbeatAt);
+        return agentConnectionRecord;
     }
 
-    private async Task<List<StoredAgentConnection>> LoadAllAgentConnectionsAsync()
+    // The snapshot holds the records with LastHeartbeatAt left at FingerprintCreatedAt: heartbeats change all the
+    // time, so each read fills them in.
+    private async Task<List<AgentConnectionRecord>> LoadAllAgentConnectionsAsync()
     {
         var records = await retryDeadlockPolicy.ExecAsync(
             () => masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.AgentConnection));
-        return records.Select(x => x.ToObject<StoredAgentConnection>()).ToList();
+        return records.Select(x => ToRecord(x.ToObject<StoredAgentConnection>(), lastHeartbeatAt: null)).ToList();
     }
+
+    // Whichever is more recent, so a heartbeat left over from a deleted connection doesn't make a recreated one look older.
+    private static DateTime ResolveLastHeartbeatAt(DateTime? lastHeartbeatAt, DateTime fingerprintCreatedAt)
+        => lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > fingerprintCreatedAt ? lastHeartbeatAt.Value : fingerprintCreatedAt;
 
     private AgentConnectionRecord ToRecord(StoredAgentConnection stored, DateTime? lastHeartbeatAt)
     {
-        var resolvedLastHeartbeatAt = lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > stored.FingerprintCreatedAt
-            ? lastHeartbeatAt.Value
-            : stored.FingerprintCreatedAt;
+        var resolvedLastHeartbeatAt = ResolveLastHeartbeatAt(lastHeartbeatAt, stored.FingerprintCreatedAt);
 
         return new AgentConnectionRecord
         {

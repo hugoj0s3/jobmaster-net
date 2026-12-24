@@ -1,7 +1,7 @@
 namespace JobMaster.Sdk.Models;
 
 /// <summary>A cluster's connection to an agent store, registered on master.</summary>
-public class AgentConnectionRecord
+public class AgentConnectionRecord : IJobMasterCloneable<AgentConnectionRecord>
 {
     public string ClusterId { get; set; } = string.Empty;
 
@@ -17,4 +17,6 @@ public class AgentConnectionRecord
 
     public string RepoType { get; set; } = string.Empty;
     public bool ProtectConnectionChanges { get; set; }
+
+    public AgentConnectionRecord Clone() => RecordCloneMapper.Clone(this);
 }
