@@ -40,15 +40,19 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
     }
 
     public JobMasterInMemoryCacheItem<T> Set<T>(string key, T value, TimeSpan? durationToExpire = null)
+        => SetCore(key, value, DateTime.UtcNow, durationToExpire);
+
+    // createdAt is when the value was read: for a loaded value, before the load started, so a change saved during
+    // the load is newer than the entry and the sentinel catches it.
+    private JobMasterInMemoryCacheItem<T> SetCore<T>(string key, T value, DateTime createdAt, TimeSpan? durationToExpire)
     {
-        var utcNow = DateTime.UtcNow;
-        var expiresAt = utcNow.Add(ResolveExpiry(durationToExpire));
+        var expiresAt = createdAt.Add(ResolveExpiry(durationToExpire));
 
         var snapshot = value.DeepCloneViaGenericEntry();
-        var cacheItem = new JobMasterInMemoryCacheItem<T>(utcNow, expiresAt, snapshot);
+        var cacheItem = new JobMasterInMemoryCacheItem<T>(createdAt, expiresAt, snapshot);
 
         memoryCache[key] = cacheItem;
-        
+
         return cacheItem;
     }
 
@@ -73,7 +77,9 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
                 cacheItem = Get<T>(key);
                 if (cacheItem is not null) return cacheItem;
 
-                return Set(key, valueFactory(), durationToExpire);
+                var loadStartedAt = DateTime.UtcNow;
+                var value = valueFactory();
+                return SetCore(key, value, loadStartedAt, durationToExpire);
             }
             finally
             {
@@ -87,14 +93,14 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
         cacheItem = Get<T>(key);
         if (cacheItem is not null) return cacheItem;
 
+        var freshLoadStartedAt = DateTime.UtcNow;
         var freshValue = valueFactory();
         cacheItem = Get<T>(key);
         if (cacheItem is not null) return cacheItem;
 
-        var utcNow = DateTime.UtcNow;
         return new JobMasterInMemoryCacheItem<T>(
-            utcNow,
-            utcNow.Add(ResolveExpiry(durationToExpire)),
+            freshLoadStartedAt,
+            freshLoadStartedAt.Add(ResolveExpiry(durationToExpire)),
             freshValue);
     }
 
@@ -117,7 +123,10 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
             {
                 cacheItem = Get<T>(key);
                 if (cacheItem is not null) return cacheItem;
-                return Set(key, await valueFactory(), durationToExpire);
+
+                var loadStartedAt = DateTime.UtcNow;
+                var value = await valueFactory();
+                return SetCore(key, value, loadStartedAt, durationToExpire);
             }
             finally
             {
@@ -131,14 +140,14 @@ internal class JobMasterInMemoryCache : IJobMasterInMemoryCache
         cacheItem = Get<T>(key);
         if (cacheItem is not null) return cacheItem;
 
+        var freshLoadStartedAt = DateTime.UtcNow;
         var freshValue = await valueFactory();
         cacheItem = Get<T>(key);
         if (cacheItem is not null) return cacheItem;
 
-        var utcNow = DateTime.UtcNow;
         return new JobMasterInMemoryCacheItem<T>(
-            utcNow,
-            utcNow.Add(ResolveExpiry(durationToExpire)),
+            freshLoadStartedAt,
+            freshLoadStartedAt.Add(ResolveExpiry(durationToExpire)),
             freshValue);
     }
     

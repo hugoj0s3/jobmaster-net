@@ -35,4 +35,43 @@ public class JobMasterInMemoryCacheTests
         (item.ExpiresAt - item.CreatedAt).Should().Be(JobMasterConstants.MaxCacheEntryExpiry);
         cache.Remove(key);
     }
+
+    // A change saved while the value was loading must be newer than the entry, or the sentinel misses it.
+    [Fact]
+    public void GetOrSet_CreatedAt_IsBeforeTheLoad()
+    {
+        var cache = new JobMasterInMemoryCache();
+        var key = $"test:{Guid.NewGuid():N}";
+        var loadStartedAt = DateTime.MaxValue;
+
+        var item = cache.GetOrSet(key, () =>
+        {
+            loadStartedAt = DateTime.UtcNow;
+            Thread.Sleep(200);
+            return "value";
+        });
+
+        item.CreatedAt.Should().BeOnOrBefore(loadStartedAt);
+        cache.Get<string>(key)!.CreatedAt.Should().Be(item.CreatedAt);
+        cache.Remove(key);
+    }
+
+    [Fact]
+    public async Task GetOrSetAsync_CreatedAt_IsBeforeTheLoad()
+    {
+        var cache = new JobMasterInMemoryCache();
+        var key = $"test:{Guid.NewGuid():N}";
+        var loadStartedAt = DateTime.MaxValue;
+
+        var item = await cache.GetOrSetAsync(key, async () =>
+        {
+            loadStartedAt = DateTime.UtcNow;
+            await Task.Delay(200);
+            return "value";
+        });
+
+        item.CreatedAt.Should().BeOnOrBefore(loadStartedAt);
+        cache.Get<string>(key)!.CreatedAt.Should().Be(item.CreatedAt);
+        cache.Remove(key);
+    }
 }

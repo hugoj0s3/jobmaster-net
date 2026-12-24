@@ -6,6 +6,15 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Fix: a change saved during a slow cache load could be missed (2026-12-23)
+`JobMasterInMemoryCache.GetOrSet` / `GetOrSetAsync` stamped the entry's `CreatedAt` after the factory returned. The
+sentinel check compares the sentinel against `CreatedAt`, so a change notified and saved while the load was running
+(and read before the save) looked already loaded once the load took longer than the 1 s sentinel padding: the stale
+value stayed until the next change or the entry's expiry.
+- **Fix:** `CreatedAt` is the time before the factory runs (private `SetCore`); the public `Set` is unchanged.
+- **Cost:** a load that started just before a change but read the new row is reloaded once more.
+- **Tests:** `JobMasterInMemoryCacheTests` (`GetOrSet` and `GetOrSetAsync`: `CreatedAt` is before the load).
+
 #### The runtime doesn't start when the machine's clock is too far from the master database (2026-12-22)
 The engine pads times compared across processes (locks, deadlines, record locks) by `MaxClockSkewPadding` (15 s),
 which only holds while any two processes are within 15 s of each other. Nothing checked it.

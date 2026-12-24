@@ -135,6 +135,15 @@ internal class SentinelCachedReader
     }
 
     /// <summary>
+    /// Removes the cached value, so the next <see cref="GetOrFetch{T}"/> or <see cref="GetOrFetchAsync{T}"/> for
+    /// <paramref name="cacheKey"/> calls its factory.
+    /// </summary>
+    public void Invalidate(string cacheKey)
+    {
+        cache.Remove(cacheKey);
+    }
+
+    /// <summary>
     /// Inspects the cache and sentinel to decide whether a fresh value is already available.
     /// Returns <c>(true, value)</c> when the cached entry is still fresh; returns
     /// <c>(false, default)</c> when the entry is missing or stale. Stale entries are removed
