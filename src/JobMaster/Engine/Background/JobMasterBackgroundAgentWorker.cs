@@ -376,7 +376,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
     // their drain restarts elsewhere) instead of waiting for the dead-worker detection.
     private async Task MarkOwnedBucketsAsLostAsync()
     {
-        var buckets = await this.masterBucketsService.QueryAllNoCacheAsync();
+        var buckets = await this.masterBucketsService.QueryAllFreshAsync();
         foreach (var bucket in SelectBucketsToHandOver(buckets, this.AgentWorkerId))
         {
             await WorkerClusterOperations.MarkBucketAsLostAsync(bucket);

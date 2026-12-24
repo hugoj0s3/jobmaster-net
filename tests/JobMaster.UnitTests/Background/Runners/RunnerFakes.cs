@@ -295,7 +295,7 @@ internal static class RunnerFakes
         public BucketRecord? Get(string bucketId)
             => Buckets.FirstOrDefault(b => b.Id == bucketId);
 
-        public Task<BucketRecord?> GetNoCacheAsync(string bucketId)
+        public Task<BucketRecord?> GetFreshAsync(string bucketId)
             => Task.FromResult(Buckets.FirstOrDefault(b => b.Id == bucketId));
 
         public IList<BucketRecord> Query(MasterBucketQueryCriteria criteria)
@@ -314,7 +314,7 @@ internal static class RunnerFakes
         public Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria)
             => Task.FromResult(Query(criteria));
 
-        public Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null)
+        public Task<IList<BucketRecord>> QueryAllFreshAsync(BucketRecordStatus? bucketStatus = null)
         {
             IEnumerable<BucketRecord> result = Buckets;
             if (bucketStatus.HasValue)
@@ -322,7 +322,7 @@ internal static class RunnerFakes
             return Task.FromResult<IList<BucketRecord>>(result.ToList());
         }
 
-        public IList<BucketRecord> QueryAllNoCache(BucketRecordStatus? bucketStatus = null)
+        public IList<BucketRecord> QueryAllFresh(BucketRecordStatus? bucketStatus = null)
         {
             IEnumerable<BucketRecord> result = Buckets;
             if (bucketStatus.HasValue)

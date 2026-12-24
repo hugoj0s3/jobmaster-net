@@ -260,7 +260,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             if (!isStandalone)
             {
                 var bucketService = componentFactory.GetComponent<IMasterBucketsService>();
-                var existingBuckets = await bucketService.QueryAllNoCacheAsync();
+                var existingBuckets = await bucketService.QueryAllFreshAsync();
 
                 // Create a drainer for standalone buckets. It can happen when a standalone cluster transitions to a non-standalone cluster.
                 // workerDefinitions.Any() is to not add in publisher only app instance.

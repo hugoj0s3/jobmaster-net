@@ -49,7 +49,7 @@ internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner, IDestroyRead
 
         try
         {
-            var buckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.ReadyToDelete);
+            var buckets = await masterBucketsService.QueryAllFreshAsync(BucketRecordStatus.ReadyToDelete);
             var nowUtc = DateTime.UtcNow;
 
             foreach (var bucket in buckets)

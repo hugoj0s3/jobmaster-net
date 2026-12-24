@@ -184,7 +184,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
     public async Task<bool> HasBucketsAsync(string agentConnectionId)
     {
         // From the database, not the snapshot: it decides whether the connection can be deleted.
-        var buckets = await this.masterBucketsService.QueryAllNoCacheAsync();
+        var buckets = await this.masterBucketsService.QueryAllFreshAsync();
         return buckets.Any(x => x.AgentConnectionId == agentConnectionId);
     }
 

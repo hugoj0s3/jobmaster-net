@@ -174,7 +174,7 @@ public class MasterAgentConnectionServiceTests
 
         result.Should().BeFalse();
         repo.Verify(x => x.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        buckets.Verify(x => x.QueryAllNoCacheAsync(It.IsAny<BucketRecordStatus?>()), Times.Never);
+        buckets.Verify(x => x.QueryAllFreshAsync(It.IsAny<BucketRecordStatus?>()), Times.Never);
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public class MasterAgentConnectionServiceTests
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
-        buckets.Setup(x => x.QueryAllNoCacheAsync(It.IsAny<BucketRecordStatus?>()))
+        buckets.Setup(x => x.QueryAllFreshAsync(It.IsAny<BucketRecordStatus?>()))
             .ReturnsAsync(new List<BucketRecord> { new() { ClusterId = clusterId, Id = "b1", AgentConnectionId = connId.IdValue } });
 
         var sut = new MasterAgentConnectionService(
@@ -219,7 +219,7 @@ public class MasterAgentConnectionServiceTests
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
 
         var connId = new AgentConnectionIdRecord(clusterId, "agent");
-        buckets.Setup(x => x.QueryAllNoCacheAsync(It.IsAny<BucketRecordStatus?>()))
+        buckets.Setup(x => x.QueryAllFreshAsync(It.IsAny<BucketRecordStatus?>()))
             .ReturnsAsync(new List<BucketRecord>());
         repo.Setup(x => x.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, connId.IdValue))
             .Returns(Task.CompletedTask);

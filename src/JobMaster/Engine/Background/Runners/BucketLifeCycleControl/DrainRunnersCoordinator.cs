@@ -81,7 +81,7 @@ internal class DrainRunnersCoordinator : JobMasterRunner, IDrainRunnersCoordinat
 
     private async Task CreateDrainRunners(CancellationToken ct)
     {
-        var readyToDrainBuckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.ReadyToDrain);
+        var readyToDrainBuckets = await masterBucketsService.QueryAllFreshAsync(BucketRecordStatus.ReadyToDrain);
 
         var bucketToDrain = readyToDrainBuckets
             .Where(b => b.Status == BucketRecordStatus.ReadyToDrain)
@@ -126,7 +126,7 @@ internal class DrainRunnersCoordinator : JobMasterRunner, IDrainRunnersCoordinat
 
     private async Task RecoverDrainRunnersAsync(CancellationToken ct)
     {
-        var drainingBuckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.Draining);
+        var drainingBuckets = await masterBucketsService.QueryAllFreshAsync(BucketRecordStatus.Draining);
 
         var bucketsToRecover = drainingBuckets
             .Where(b => b.Status == BucketRecordStatus.Draining)

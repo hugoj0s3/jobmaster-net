@@ -17,9 +17,9 @@ public interface IMasterBucketsService : IJobMasterClusterAwareService
     BucketRecord? SelectBucket(JobRecordPriority? jobPriority = null, string? workerLane = null);
     Task<BucketRecord?> SelectBucketAsync(JobRecordPriority? jobPriority = null, string? workerLane = null);
     BucketRecord? Get(string bucketId);
-    Task<BucketRecord?> GetNoCacheAsync(string bucketId);
-    Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null);
-    IList<BucketRecord> QueryAllNoCache(BucketRecordStatus? bucketStatus = null);
+    Task<BucketRecord?> GetFreshAsync(string bucketId);
+    Task<IList<BucketRecord>> QueryAllFreshAsync(BucketRecordStatus? bucketStatus = null);
+    IList<BucketRecord> QueryAllFresh(BucketRecordStatus? bucketStatus = null);
 
     Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria);
     IList<BucketRecord> Query(MasterBucketQueryCriteria criteria);

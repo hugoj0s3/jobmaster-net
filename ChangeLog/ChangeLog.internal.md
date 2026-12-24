@@ -51,11 +51,11 @@ after a change, the next call reloaded all buckets inline (other callers waiting
   the forced load.
 - **`MasterBucketsService`:** one snapshot of all buckets (checked every `JobMasterConstants.BucketAllowDiscrepancy`,
   renamed from `BucketFastAllowDiscrepancy` and now 5 s instead of 10 s, so `MinBucketStatusTransitionInterval` is
-  10 s instead of 15 s; `DefaultCacheEntryExpiry` 45 min). The unused `BucketDefaultAllowDiscrepancy` was removed. `Get(id)`, `SelectBucket` (only the selectable buckets are copied) and `Query` read it; `QueryAllNoCache`
-  uses `QueryFresh`. The per-bucket cache entry is gone. `allowedDiscrepancy` was removed from `SelectBucket`,
+  10 s instead of 15 s; `DefaultCacheEntryExpiry` 45 min). The unused `BucketDefaultAllowDiscrepancy` was removed. `Get(id)`, `SelectBucket` (only the selectable buckets are copied) and `Query` read it; `QueryAllFresh` (was
+  `QueryAllNoCache`) uses `QueryFresh`, and `GetNoCacheAsync` is now `GetFreshAsync`. The per-bucket cache entry is gone. `allowedDiscrepancy` was removed from `SelectBucket`,
   `SelectBucketAsync`, `Get`, `Query` and `QueryAsync` (and their callers); without it, `Query` used to go to the
   database, so the API's bucket list and count now read the snapshot, and
-  `MasterAgentConnectionService.HasBucketsAsync`, which decides a connection's delete, uses `QueryAllNoCacheAsync`.
+  `MasterAgentConnectionService.HasBucketsAsync`, which decides a connection's delete, uses `QueryAllFreshAsync`.
   After its own create, update or destroy the service refreshes the snapshot (`RefreshAfterWrite`), so the process
   sees its change right away. Unused dependencies removed from its constructor (distributed locker, cluster
   configuration service, in-memory cache). `JobMasterConstants.SnapshotCheckInterval` (added this release) removed.

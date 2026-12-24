@@ -58,7 +58,7 @@ internal class AssignedLostBucketsRunner : JobMasterRunner, IAssignedLostBuckets
 
         try
         {
-            var buckets = await masterBucketsService.QueryAllNoCacheAsync(BucketRecordStatus.Lost);
+            var buckets = await masterBucketsService.QueryAllFreshAsync(BucketRecordStatus.Lost);
             var lostBuckets = buckets.Where(b => b.Status == BucketRecordStatus.Lost);
 
             var workers = await masterAgentWorkersService.QueryWorkersAsync(useCache: false);

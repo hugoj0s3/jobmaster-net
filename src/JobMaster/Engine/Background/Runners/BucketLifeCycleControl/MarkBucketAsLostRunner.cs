@@ -43,7 +43,7 @@ internal class MarkBucketAsLostRunner : JobMasterRunner, IMarkBucketAsLostRunner
 
         try
         {
-            var buckets = await masterBucketsService.QueryAllNoCacheAsync();
+            var buckets = await masterBucketsService.QueryAllFreshAsync();
             var bucketsToEvaluate = buckets.Where(
                 b => b.AgentWorkerId != BackgroundAgentWorker.AgentWorkerId
                 && b.Status != BucketRecordStatus.Lost
@@ -76,7 +76,7 @@ internal class MarkBucketAsLostRunner : JobMasterRunner, IMarkBucketAsLostRunner
 
             foreach (var bucket in bucketsToMarkAsLost)
             {
-                // Pass the already-fresh bucket (from QueryAllNoCacheAsync above) directly, avoiding a
+                // Pass the already-fresh bucket (from QueryAllFreshAsync above) directly, avoiding a
                 // redundant re-fetch.
                 await BackgroundAgentWorker.WorkerClusterOperations.MarkBucketAsLostAsync(bucket);
             }

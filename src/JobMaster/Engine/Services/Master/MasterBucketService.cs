@@ -191,24 +191,24 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         return allBucketsSnapshot.Query().Where(b => b.Id == id).FirstOrDefault();
     }
 
-    public async Task<BucketRecord?> GetNoCacheAsync(string bucketId)
+    public async Task<BucketRecord?> GetFreshAsync(string bucketId)
     {
         var record = await masterGenericRecordRepository.GetAsync(MasterGenericRecordGroupIds.Bucket, bucketId);
         return ToRecord(record);
     }
 
     // Loads all buckets (shared with concurrent callers) and refreshes the snapshot with them.
-    public async Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null)
+    public async Task<IList<BucketRecord>> QueryAllFreshAsync(BucketRecordStatus? bucketStatus = null)
     {
         return ApplyCriteria(await allBucketsSnapshot.QueryFreshAsync(), new MasterBucketQueryCriteria { Status = bucketStatus });
     }
 
-    public IList<BucketRecord> QueryAllNoCache(BucketRecordStatus? bucketStatus = null)
+    public IList<BucketRecord> QueryAllFresh(BucketRecordStatus? bucketStatus = null)
     {
         return ApplyCriteria(allBucketsSnapshot.QueryFresh(), new MasterBucketQueryCriteria { Status = bucketStatus });
     }
 
-    // For the database's current state use QueryAllNoCache.
+    // For the database's current state use QueryAllFresh.
     public async Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria)
     {
         return ApplyCriteria(await allBucketsSnapshot.QueryAsync(), criteria);
