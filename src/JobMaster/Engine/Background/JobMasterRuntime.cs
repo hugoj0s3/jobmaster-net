@@ -238,6 +238,10 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             // Archived without a target holding unfinished data already failed in ValidateArchivedStorageAsync.
             masterConfigService.Save(modelToSave);
 
+            // Startup never relies on the cached configuration: reading it fresh also updates the copy that the workers
+            // and the scheduler read with Get().
+            masterConfigService.GetFresh();
+
             if (modelToSave.ClusterMode == ClusterConfigurationRecordMode.Archived && !string.IsNullOrEmpty(modelToSave.TargetActiveClusterId))
             {
                 // Every worker allowed on an Archived cluster acts as its Coordinator.

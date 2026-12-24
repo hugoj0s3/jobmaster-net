@@ -92,6 +92,9 @@ internal static class RunnerFakes
         public Task<AgentWorkerRecord?> GetWorkerAsync(string workerId)
             => Task.FromResult(GetWorker(workerId));
 
+        public Task<AgentWorkerRecord?> GetWorkerFreshAsync(string workerId)
+            => Task.FromResult(GetWorker(workerId));
+
         public Task<AgentWorkerRecord> RegisterWorkerAsync(
             string? agentConnectionId, string? workerName, string? workerLane, AgentWorkerRecordMode mode, double parallelismFactor)
             => throw new NotImplementedException();

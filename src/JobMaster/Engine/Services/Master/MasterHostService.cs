@@ -101,7 +101,6 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.InsertAsync(genericRecord);
-        await allHostsSnapshot.RefreshAfterWriteAsync();
 
         record.LastHeartbeat = record.CreatedAt;
         return record;
@@ -127,8 +126,6 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
 
         masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
         await masterGenericRecordRepository.UpsertAsync(genericRecord);
-        // No refresh after this write: stats are only shown, and this runs for every host on a timer. The next check
-        // (within HostsAllowDiscrepancy) loads them.
 
         masterHeartbeatService.Heartbeat(ResourceHeartbeatType.Host, hostId);
     }
@@ -141,8 +138,6 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         {
             await this.masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.Host, hostId);
         }
-
-        await allHostsSnapshot.RefreshAfterWriteAsync();
     }
 
     // LastHeartbeat isn't stored: heartbeats change all the time, so each read fills it in.

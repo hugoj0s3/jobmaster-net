@@ -74,12 +74,17 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
 
     public AgentWorkerRecord? GetWorker(string workerId)
     {
-        return WithLastHeartbeat(allWorkersSnapshot.QueryFresh().Where(x => x.Id == workerId).FirstOrDefault());
+        return WithLastHeartbeat(allWorkersSnapshot.Query().Where(x => x.Id == workerId).FirstOrDefault());
     }
 
     public async Task<AgentWorkerRecord?> GetWorkerAsync(string workerId)
     {
         return WithLastHeartbeat((await allWorkersSnapshot.QueryAsync()).Where(x => x.Id == workerId).FirstOrDefault());
+    }
+
+    public async Task<AgentWorkerRecord?> GetWorkerFreshAsync(string workerId)
+    {
+        return WithLastHeartbeat((await allWorkersSnapshot.QueryFreshAsync()).Where(x => x.Id == workerId).FirstOrDefault());
     }
 
     public async Task<AgentWorkerRecord> RegisterWorkerAsync(string? agentConnectionId, string? workerName, string? workerLane,
@@ -89,7 +94,6 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         var workerRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.AgentWorker, worker.Id, worker);
         NotifyChanges();
         await masterGenericRecordRepository.InsertAsync(workerRecord);
-        await allWorkersSnapshot.RefreshAfterWriteAsync();
 
         return WithLastHeartbeat(worker)!;
     }
@@ -109,7 +113,6 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         
         NotifyChanges();
         masterGenericRecordRepository.Delete(MasterGenericRecordGroupIds.AgentWorker, workerId);
-        allWorkersSnapshot.RefreshAfterWrite();
     }
 
     public async Task DeleteWorkerAsync(string workerId)
@@ -127,7 +130,6 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         
         NotifyChanges();
         await masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.AgentWorker, workerId);
-        await allWorkersSnapshot.RefreshAfterWriteAsync();
     }
 
     // LastHeartbeat isn't stored: heartbeats change all the time, so each read fills it in (WithLastHeartbeat[s]).

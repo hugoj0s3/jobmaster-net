@@ -100,7 +100,6 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
 
             masterChangesSentinelService.NotifyChanges(sentinelKeys.AgentConnections());
             await masterGenericRecordRepository.UpsertAsync(record);
-            await allConnectionsSnapshot.RefreshAfterWriteAsync();
 
             var lastHeartbeat =
                 masterHeartbeatService.GetLastHeartbeat(ResourceHeartbeatType.AgentConnection, agentConnectionId);
@@ -178,7 +177,6 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
 
             masterChangesSentinelService.NotifyChanges(sentinelKeys.AgentConnections());
             await this.masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.AgentConnection, agentConnectionId);
-            await allConnectionsSnapshot.RefreshAfterWriteAsync();
 
             return true;
         }

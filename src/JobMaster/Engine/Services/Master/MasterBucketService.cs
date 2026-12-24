@@ -97,7 +97,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
 
         await masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.Bucket, bucketId);
-        await allBucketsSnapshot.RefreshAfterWriteAsync();
         await this.masterAgentsDispatcherService.DestroyBucketAsync(bucketModel.GetAgentConnectionId(), bucketId);
     }
 
@@ -108,7 +107,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         BucketRecordType type = BucketRecordType.Standard)
     {
         var agentConnectionId = new AgentConnectionIdRecord(agentConnectionIdValue);
-        var worker = await this.masterAgentWorkersService.GetWorkerAsync(workerId);
+        var worker = await this.masterAgentWorkersService.GetWorkerFreshAsync(workerId);
         var agentConfiguration = clusterConnectionConfig.GetAgentConnectionConfig(agentConnectionId.IdValue);
 
         ValidateAgentAndWorker(agentConnectionId, workerId, worker, agentConfiguration);
@@ -127,7 +126,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
 
         var genericRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Bucket, bucketModel.Id, bucketModel);
         await masterGenericRecordRepository.InsertAsync(genericRecord);
-        await allBucketsSnapshot.RefreshAfterWriteAsync();
         await this.masterAgentsDispatcherService.CreateBucketAsync(agentConnectionId, bucketModel.Id);
 
         return BucketMapper.ToRecord(bucketModel);
@@ -148,7 +146,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             model.Id,
             model);
         masterGenericRecordRepository.Upsert(genericRecord);
-        allBucketsSnapshot.RefreshAfterWrite();
     }
 
     public async Task UpdateAsync(BucketRecord bucket)
@@ -167,8 +164,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             model.Id,
             model);
         await masterGenericRecordRepository.UpsertAsync(genericRecord);
-        
-        await allBucketsSnapshot.RefreshAfterWriteAsync();
     }
 
     // SelectBucket, Get and Query read the snapshot: as fresh as BucketAllowDiscrepancy.

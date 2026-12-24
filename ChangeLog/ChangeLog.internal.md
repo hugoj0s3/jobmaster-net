@@ -6,33 +6,54 @@
 
 ### JobMaster 0.0.14-alpha
 
-#### Workers, connections and hosts saved as their Sdk records (2026-12-24)
-`StoredAgentWorker`, `StoredAgentConnection` and `StoredHost` only left the heartbeat out of what's saved; they're
-removed, and the services save and read `AgentWorkerRecord`, `AgentConnectionRecord` and `HostRecord` directly. Rows
-saved by earlier versions read the same.
-- **`[GenericRecordIgnore]`** (Sdk, public): a property `GenericRecordEntries.Create` doesn't save and `ToObject`
-  doesn't read. On `AgentWorkerRecord.LastHeartbeat`, `HostRecord.LastHeartbeat` and
-  `AgentConnectionRecord.LastHeartbeatAt`, which every read fills in from the heartbeats.
-- **`AgentConnectionRecord.RepoType`** is now stored as `RepoType`, the name used by the record, the JSON config and
-  the API (it was `RepositoryTypeId`), with `[OptionalRecordKeyNames("RepositoryTypeId")]` so connections saved
-  before read the same.
-- **`[OptionalRecordKeyNames(...)]`** (Sdk, public): other keys `ToObject` reads a property from when the entry has no
-  value under its own name, in the given order; it's always saved under its own name. For renames that keep old
-  entries readable.
-- **`BucketModel.RepositoryTypeId` renamed `RepoType`** (as on `BucketRecord`), with
-  `[OptionalRecordKeyNames("RepositoryTypeId")]`: buckets saved before read the same and are saved under `RepoType`
-  from their next update.
-- **Workers:** a coordinator's missing connection is saved as `null` (it was `""`); one saved as `""` reads as `null`.
-  The mode is saved as `AgentWorkerRecordMode`, with the same numbers as `AgentWorkerMode`.
-- **Hosts:** `LastStatsId` (never set) is no longer saved; a stored one is ignored.
-- The three records' doc comments say they're saved as they are: renaming or retyping a property changes what's stored.
-- **Tests:** the workers' register test checks the `null` connection and that `LastHeartbeat` isn't saved.
-  `GenericRecordEntriesKeyNamesTests`: optional keys are read in order and only without the property's own key, and
-  only the own key is saved.
+#### Master resources kept in memory and refreshed in the background (2026-12-24)
+In 0.0.12 buckets, workers, agent connections, hosts and the cluster configuration were read through
+`SentinelCachedReader`, with an `allowedDiscrepancy` per call. `SelectBucket` ran for every scheduled job and, through
+the cache, copied the whole bucket list on every call; after a change, the next call reloaded inline while other
+callers waited (up to 2 s). A write cleared the writer's cached sentinel, so the same process reloaded on its next read.
+- **`SentinelRefreshedSnapshot<T>`** (engine, `Engine/Cache`): holds a `List<T>` loaded by a delegate. A loop started
+  by the first read asks `SentinelCachedReader` every `checkInterval` plus 0–250 ms of jitter (`allowedDiscrepancy` =
+  the interval), so it reloads on a sentinel change or after `maxAge`; a failed load keeps the previous list and logs a
+  warning. `Query()` / `QueryAsync()` read without a database query and return a `SnapshotQuery<T>`: `Where` and
+  `OrderBy(Descending)` run on the shared items, and `ToList()` / `FirstOrDefault()` return copies of only what's left.
+  `QueryFresh` / `QueryFreshAsync` load now (concurrent calls share a load that started after them, by `Stopwatch`
+  timestamp) and replace the list every reader uses.
+- **`SentinelRefreshedSnapshotFactory`:** registered once per cluster (`ClusterConfigBuilder`); services inject it and
+  call `Create`. Its `Dispose` stops the loops of the snapshots it created. The clusters' service providers are never
+  disposed, so `JobMasterRuntime.Dispose` / `DisposeAsync` dispose each cluster's factory after stopping the workers.
+- **Check intervals** are the resources' allowed discrepancies: workers and connections 10 s, hosts 30 s, cluster
+  configuration 2 min, buckets `JobMasterConstants.BucketAllowDiscrepancy` 5 s (was `BucketFastAllowDiscrepancy`,
+  10 s; `MinBucketStatusTransitionInterval` is 10 s instead of 15 s). `BucketDefaultAllowDiscrepancy` removed. Max
+  age: `DefaultCacheEntryExpiry`.
+- **A process's own changes** are seen within the check interval, as in the other processes. Startup never relies
+  on the in-memory copy, it reads fresh: `MasterBucketsService.CreateAsync` reads the worker with
+  `GetWorkerFreshAsync`, `JobMasterRuntime` calls `GetFresh()` after saving the cluster configuration, and a worker
+  calls `QueryAllFreshAsync()` once after creating its buckets, so the bucket runners find them on the first tick.
+- **`IMasterBucketsService`:** `allowedDiscrepancy` removed from `SelectBucket`, `SelectBucketAsync`, `Get`, `Query`
+  and `QueryAsync`. `QueryAllNoCache(Async)` renamed `QueryAllFresh(Async)`, `GetNoCacheAsync` renamed
+  `GetFreshAsync`. `Query` went to the database; it reads memory now, and so do the API's bucket list and count.
+  `MasterAgentConnectionService.HasBucketsAsync`, which decides a connection's delete, uses `QueryAllFreshAsync`.
+  The per-bucket sentinel (written on every bucket change) and cache entry are removed.
+- **`IMasterAgentWorkersService`:** the sync `GetWorker` read the database; it reads memory now, like
+  `GetWorkerAsync`, so only the `Fresh` names go to the database. `GetWorkerFreshAsync` added. `QueryWorkers` with
+  `useCache: false` loads fresh.
+- **Connections:** `QueryAllAsync` and the cached `GetConnectionAsync` read memory (the latter reads one heartbeat,
+  not all). **Hosts:** `QueryAllAsync` reads memory. **Cluster configuration:** a list of one (the defaults when none
+  is saved); `Get` reads memory, `GetFresh` loads fresh, loads go through `repository.GetAsync` (was the sync `Get`).
+- **`SentinelCachedReader`:** `Invalidate(cacheKey)` added; the sync `GetOrFetch` removed. Retries
+  (`RetryDeadlockPolicy`) wrap only the database query, not the sentinel check.
+- **Constructors:** the five services take the factory instead of the in-memory cache; unused dependencies removed
+  (buckets: distributed locker, cluster configuration service; workers: cluster configuration service).
+- **Tests:** `SentinelRefreshedSnapshotTests`: forced loads arriving during a load share the next one; a failed forced
+  load is never reused by a call waiting for it; the loop keeps the last list after a failed load and tries again
+  (every wait limited to 10 s, so a broken snapshot fails instead of hanging the run). `MasterBucketsServiceTests`:
+  select (sync and async) loads once, `Get` returns copies, after an update `QueryAllFresh` makes `Get` see it.
+  `MasterHostServiceTests`: a reader whose copy predates a delete doesn't return the deleted host. The services'
+  tests use a real `JobMasterInMemoryCache` through the factory.
 
 #### Copies made by Mapperly; the in-memory cache no longer copies (2026-12-24)
-`DeepCloneViaGenericEntry` copied through the generic record storage conversion (reflection, about 2.4 µs per
-bucket), and the cache ran it on every set and get: each snapshot check copied the whole list only to read its age.
+In 0.0.12 the cache copied every value on set and get through the generic record storage conversion
+(`DeepCloneViaGenericEntry`, reflection, about 2.4 µs per bucket).
 - **`IJobMasterCloneable<T>`** (Sdk, public): `T Clone()`, a deep copy. `BucketRecord`, `ClusterConfigurationRecord`,
   `AgentWorkerRecord`, `AgentConnectionRecord` and `HostRecord` implement it through `RecordCloneMapper` (Sdk,
   internal, Mapperly with `UseDeepCloning` and `RequiredMappingStrategy.Both`): a new property is copied without
@@ -41,70 +62,38 @@ bucket), and the cache ran it on every set and get: each snapshot check copied t
 - **`SentinelRefreshedSnapshot<T>`**, `SnapshotQuery<T>` and `SentinelRefreshedSnapshotFactory.Create<T>` require
   `T : IJobMasterCloneable<T>`; `SnapshotQuery.ToList()` / `FirstOrDefault()` call `Clone()`.
 - **`JobMasterInMemoryCache`** keeps and returns values as they are (documented on `IJobMasterInMemoryCache`): its
-  users don't change them (the snapshot's list, the sentinel times).
-- **Workers, connections and hosts:** their snapshots hold the Sdk records (see the entry above for how they're saved).
+  users don't change them.
 - **Removed:** `GenericRecordEntries.DeepClone` and `DeepCloneViaGenericEntry`.
 - **Tests:** `ClusterConfigurationRecordCloneTests`: `AdditionalConfig` is copied as its own dictionary.
+
+#### Workers, connections and hosts saved as their Sdk records (2026-12-24)
+In 0.0.12 each service saved its own private class (`AgentWorkerRecord`, `AgentConnectionRecord`, `HostRecord`) that
+left the heartbeat out. Those classes are removed, and the services save and read the Sdk records of the same names
+directly. Rows saved by 0.0.12 read the same.
+- **`[GenericRecordIgnore]`** (Sdk, public): a property `GenericRecordEntries.Create` doesn't save and `ToObject`
+  doesn't read. On `AgentWorkerRecord.LastHeartbeat`, `HostRecord.LastHeartbeat` and
+  `AgentConnectionRecord.LastHeartbeatAt`, which every read fills in from the heartbeats.
+- **`[OptionalRecordKeyNames(...)]`** (Sdk, public): other keys `ToObject` reads a property from when the entry has no
+  value under its own name, in the given order; it's always saved under its own name. For renames that keep old
+  entries readable.
+- **Connections:** the repository type is stored as `RepoType`, the name used by the record, the JSON config and the
+  API (0.0.12: `RepositoryTypeId`), with `[OptionalRecordKeyNames("RepositoryTypeId")]`.
+- **Buckets:** `BucketModel.RepositoryTypeId` renamed `RepoType` (as on `BucketRecord`), with
+  `[OptionalRecordKeyNames("RepositoryTypeId")]`: buckets saved by 0.0.12 read the same and are saved under
+  `RepoType` from their next update.
+- **Workers:** a coordinator's missing connection is saved as `null` (0.0.12: `""`); one saved as `""` reads as
+  `null`. The mode is saved as `AgentWorkerRecordMode`, with the same numbers as `AgentWorkerMode`.
+- **Hosts:** `LastStatsId` (never set) is no longer saved; a stored one is ignored.
+- The three records' doc comments say they're saved as they are: renaming or retyping a property changes what's stored.
+- **Tests:** the workers' register test checks the `null` connection and that `LastHeartbeat` isn't saved.
+  `GenericRecordEntriesKeyNamesTests`: optional keys are read in order and only without the property's own key, and
+  only the own key is saved.
 
 #### Key classes: `For(clusterId)` instead of `new` (2026-12-24)
 `JobMasterLockKeys` (Sdk), `JobMasterSentinelKeys`, `JobMasterInMemoryKeys` and `JobMasterNatsJetStreamLockKeys` have a
 private constructor and a static `For(clusterId)`, which returns one shared instance per cluster (they only hold the
 cluster prefix). The 52 `new …Keys(clusterId)` calls were replaced; creating one no longer allocates and re-validates
 the cluster ID each time.
-
-#### Workers, connections, hosts and cluster configuration kept up to date in the background (2026-12-24)
-Same `SentinelRefreshedSnapshot` as the buckets. Each check interval is the resource's existing allowed discrepancy, so
-other processes' changes are seen as soon as before.
-- **`SentinelRefreshedSnapshot.RefreshAfterWrite` / `RefreshAfterWriteAsync`:** a forced load for a service right
-  after it saved a change; a failure is logged as a warning, not thrown. `MasterBucketsService` uses it instead of its
-  own pair.
-- **`MasterAgentWorkersService`** (`AgentWorkersAllowDiscrepancy` 10 s): `QueryWorkers` / `GetWorkerAsync` read the
-  snapshot, `useCache: false` and the sync `GetWorker` use `QueryFresh`. Refreshes after register and delete.
-  Constructor: in-memory cache and the unused cluster configuration service removed, factory added.
-- **`MasterAgentConnectionService`** (`AgentConnectionsAllowDiscrepancy` 10 s): `QueryAllAsync` and the cached
-  `GetConnectionAsync` read the snapshot (the latter now reads one heartbeat, not all). Refreshes after save and
-  delete. Constructor: in-memory cache replaced by the factory.
-- **`MasterHostService`** (`HostsAllowDiscrepancy` 30 s): refreshes after register and delete, not after
-  `UpdateStatsAsync` (stats are only shown, and every host writes them on a timer). Constructor: same change.
-- **`MasterClusterConfigurationService`** (`ClusterConfigurationAllowDiscrepancy` 2 min): a snapshot of a list of one
-  (the defaults when none is saved). `Get` reads it, `GetFresh` uses `QueryFresh`, `Save` refreshes it. Loads through
-  `repository.GetAsync` (was the sync `Get`). Constructor: same change.
-- Retries (`RetryDeadlockPolicy`) now wrap only the database query, not the sentinel check.
-- **Tests:** the three services' tests use a real `JobMasterInMemoryCache` through the factory; the workers' register
-  test no longer checks a cache removal.
-
-#### Buckets are kept up to date in the background (2026-12-24)
-`SelectBucket` ran for every scheduled job and, through the cache, deep-cloned the whole bucket list on every call;
-after a change, the next call reloaded all buckets inline (other callers waiting up to 2 s).
-- **`SentinelRefreshedSnapshotFactory`:** registered once per cluster (`ClusterConfigBuilder`); services inject it and
-  call `Create`. It keeps the snapshots it created and its `Dispose` stops their loops. The clusters' service
-  providers are never disposed, so `JobMasterRuntime.Dispose` / `DisposeAsync` dispose each cluster's factory after
-  stopping the workers.
-- **`SentinelRefreshedSnapshot<T>`** (engine, `Engine/Cache`, created with `SentinelRefreshedSnapshotFactory`): holds a
-  `List<T>` loaded by a delegate. A loop started by the first read asks `SentinelCachedReader` every `checkInterval`
-  plus 0–250 ms of jitter (`allowedDiscrepancy` = the interval), so it reloads on a sentinel change or after `maxAge`.
-  `Query()` / `QueryAsync()` read without a database query and return a `SnapshotQuery<T>`: `Where` and
-  `OrderBy(Descending)` run on the shared items, and `ToList()` / `FirstOrDefault()` return copies
-  (`IJobMasterCloneable<T>.Clone()`, see the entry above) of only what's left, so callers can change them and the held list never changes.
-  `QueryFresh` / `QueryFreshAsync` force a load; concurrent calls share one (a load that started after the call, by `Stopwatch` timestamp, is reused). A failed
-  load in the loop keeps the previous list and logs a warning. `SentinelCachedReader.Invalidate(cacheKey)` added for
-  the forced load.
-- **`MasterBucketsService`:** one snapshot of all buckets (checked every `JobMasterConstants.BucketAllowDiscrepancy`,
-  renamed from `BucketFastAllowDiscrepancy` and now 5 s instead of 10 s, so `MinBucketStatusTransitionInterval` is
-  10 s instead of 15 s; `DefaultCacheEntryExpiry` 45 min). The unused `BucketDefaultAllowDiscrepancy` was removed. `Get(id)`, `SelectBucket` (only the selectable buckets are copied) and `Query` read it; `QueryAllFresh` (was
-  `QueryAllNoCache`) uses `QueryFresh`, and `GetNoCacheAsync` is now `GetFreshAsync`. The per-bucket cache entry is gone. `allowedDiscrepancy` was removed from `SelectBucket`,
-  `SelectBucketAsync`, `Get`, `Query` and `QueryAsync` (and their callers); without it, `Query` used to go to the
-  database, so the API's bucket list and count now read the snapshot, and
-  `MasterAgentConnectionService.HasBucketsAsync`, which decides a connection's delete, uses `QueryAllFreshAsync`.
-  After its own create, update or destroy the service refreshes the snapshot (`RefreshAfterWrite`), so the process
-  sees its change right away. Unused dependencies removed from its constructor (distributed locker, cluster
-  configuration service, in-memory cache). `JobMasterConstants.SnapshotCheckInterval` (added this release) removed.
-- **Leftovers removed:** the per-bucket sentinel (`JobMasterSentinelKeys.Bucket(id)`, written on every bucket change
-  and no longer read: one database write less per change), the per-bucket cache key
-  (`JobMasterInMemoryKeys.Bucket(id)`) and the sync `SentinelCachedReader.GetOrFetch` (the snapshot uses only
-  `GetOrFetchAsync`).
-- **Tests:** `MasterBucketsServiceTests`: select (sync and async) loads once, `Get` returns copies, an update is seen
-  by the next `Get`.
 
 #### Fix: a change saved during a slow cache load could be missed (2026-12-23)
 `JobMasterInMemoryCache.GetOrSet` / `GetOrSetAsync` stamped the entry's `CreatedAt` after the factory returned. The
@@ -146,8 +135,7 @@ processes' clocks differed by more (until the next change or the cache expiry).
   `MinClockSkewPadding`: 500 ms, so two processes' errors leave at least 500 ms of the padding for the save after a
   notify). A measurement older than `ClockSkewMaxAge`
   (16 min) is ignored, so a process falls back to its own clock. `MinClockSkewPadding` (1 s) replaces
-  `JobMasterConstants.SentinelNotifyPadding`. The draft `CurrentClockSkewPadding` / `UpdateCurrentClockSkewPadding`
-  were replaced by the per-cluster skew.
+  `JobMasterConstants.SentinelNotifyPadding`.
 - **Providers:** Postgres `clock_timestamp() AT TIME ZONE 'UTC'`, SQL Server `SYSUTCDATETIME()`, MySQL
   `UTC_TIMESTAMP(6)` (shared `SqlMasterClockRepository`). RavenDB has no time query: it upserts one `ClockProbes`
   document per process and cluster (expires after a day) and reads the server-stamped `@last-modified` from the save.

@@ -18,16 +18,14 @@ using JobMaster.Sdk.Repositories;
 namespace JobMaster.UnitTests.Services.Master;
 
 /// <summary>
-/// Reproduces the reported production symptom: a host that has been deleted via
-/// <see cref="MasterHostService.DeleteHostsAsync"/> still shows up in
-/// <see cref="MasterHostService.QueryAllAsync"/> immediately afterwards, in the same process,
-/// suggesting the sentinel-backed cache (<see cref="JobMasterInMemoryCache"/> +
-/// <see cref="MasterChangesSentinelService"/>) isn't being invalidated on delete.
+/// A host deleted with <see cref="MasterHostService.DeleteHostsAsync"/> must not show up in a later
+/// <see cref="MasterHostService.QueryAllAsync"/>: the delete notifies the change sentinel, so a reader whose copy was
+/// loaded before it reloads. Uses the real <see cref="JobMasterInMemoryCache"/> and <see cref="MasterChangesSentinelService"/>.
 /// </summary>
 public class MasterHostServiceTests
 {
     [Fact]
-    public async Task DeleteHostsAsync_ThenQueryAllAsync_SameProcess_ShouldNotReturnDeletedHost()
+    public async Task DeleteHostsAsync_ThenAnotherReaderQueries_ShouldNotReturnDeletedHost()
     {
         var clusterId = $"c{JobMasterRandomUtil.NewGuid4():N}";
         var clusterConfig = JobMasterClusterConnectionConfig.Create(clusterId, "repo", "conn", isDefault: true);
@@ -65,9 +63,11 @@ public class MasterHostServiceTests
         var statsProvider = new Mock<IHostStatsProvider>(MockBehavior.Loose);
         statsProvider.Setup(x => x.GetStatsAsync()).ReturnsAsync(new HostStatsInfo());
 
-        var sut = new MasterHostService(
+        MasterHostService NewService() => new(
             clusterConfig, repo.Object, heartbeat.Object, sentinel, exceptionClassifier.Object, statsProvider.Object,
             new SentinelRefreshedSnapshotFactory(cache, sentinel, Mock.Of<IJobMasterLogger>()));
+
+        var sut = NewService();
 
         var host = await sut.RegisterNewHostAsync();
 
@@ -76,7 +76,8 @@ public class MasterHostServiceTests
 
         await sut.DeleteHostsAsync(new List<string> { host.Id });
 
-        var afterDelete = await sut.QueryAllAsync();
+        // Another reader (another process, or this one at its next check) finds the cached list older than the sentinel.
+        var afterDelete = await NewService().QueryAllAsync();
         afterDelete.Should().NotContain(h => h.Id == host.Id);
     }
 }

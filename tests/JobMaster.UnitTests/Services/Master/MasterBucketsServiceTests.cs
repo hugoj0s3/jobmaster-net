@@ -40,7 +40,7 @@ public class MasterBucketsServiceTests
         var selector = NewSelectorMock();
         var logger = new Mock<IJobMasterLogger>();
 
-        workers.Setup(x => x.GetWorkerAsync("w")).ReturnsAsync((AgentWorkerRecord?)null);
+        workers.Setup(x => x.GetWorkerFreshAsync("w")).ReturnsAsync((AgentWorkerRecord?)null);
 
         var sut = new MasterBucketsService(
             clusterConfig,
@@ -81,7 +81,7 @@ public class MasterBucketsServiceTests
             WorkerLane = "lane"
         };
 
-        workers.Setup(x => x.GetWorkerAsync("w")).ReturnsAsync(worker);
+        workers.Setup(x => x.GetWorkerFreshAsync("w")).ReturnsAsync(worker);
 
         var sut = new MasterBucketsService(
             clusterConfig,
@@ -128,7 +128,7 @@ public class MasterBucketsServiceTests
             WorkerLane = "lane"
         };
 
-        workers.Setup(x => x.GetWorkerAsync("w")).ReturnsAsync(worker);
+        workers.Setup(x => x.GetWorkerFreshAsync("w")).ReturnsAsync(worker);
         workers.Setup(x => x.GetWorker("w")).Returns(worker);
 
         GenericRecordEntry? inserted = null;
@@ -398,15 +398,17 @@ public class MasterBucketsServiceTests
         repo.Verify(x => x.QueryAsync(MasterGenericRecordGroupIds.Bucket, It.IsAny<GenericRecordQueryCriteria?>()), Times.Once);
     }
 
-    // The process that changes a bucket sees the change right away, not at the next check.
+    // A fresh read also updates the copy Get reads: startup relies on it to see what it just wrote.
     [Fact]
-    public async Task UpdateAsync_ThenGet_SeesTheChange()
+    public async Task UpdateAsync_ThenQueryAllFresh_GetSeesTheChange()
     {
         var (sut, _, _) = NewSutWithBuckets(out var stored);
 
         var bucket = sut.Get("b1")!;
         bucket.Status = BucketRecordStatus.Draining;
         await sut.UpdateAsync(bucket);
+
+        await sut.QueryAllFreshAsync();
 
         sut.Get("b1")!.Status.Should().Be(BucketRecordStatus.Draining);
         stored["b1"].ToObject<BucketModel>()!.Status.Should().Be(BucketStatus.Draining);

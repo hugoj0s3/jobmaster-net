@@ -10,6 +10,9 @@ public interface IMasterAgentWorkersService : IJobMasterClusterAwareService
     AgentWorkerRecord? GetWorker(string workerId);
     Task<AgentWorkerRecord?> GetWorkerAsync(string workerId);
 
+    /// <summary>Reads the worker from the database, for a caller that needs it right after it was registered.</summary>
+    Task<AgentWorkerRecord?> GetWorkerFreshAsync(string workerId);
+
     /// <summary>Registers a new worker, registering the current process as a host first, and returns it.</summary>
     Task<AgentWorkerRecord> RegisterWorkerAsync(
         string? agentConnectionId,

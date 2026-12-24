@@ -78,7 +78,6 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
         var record = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.ClusterConfiguration, ClusterConnConfig.ClusterId,
             ClusterConfigurationMapper.ToModel(clusterConfiguration));
         repository.Upsert(record);
-        configurationSnapshot.RefreshAfterWrite();
     }
 
     public bool IsSaved()

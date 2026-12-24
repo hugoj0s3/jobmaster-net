@@ -168,6 +168,10 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
             }
         }
 
+        // Startup never relies on cached buckets: reading them fresh also updates the copy that the bucket runners read
+        // with Get(BucketId), so they find their buckets on the first tick.
+        await this.masterBucketsService.QueryAllFreshAsync();
+
         Buckets = buckets.AsReadOnly();
     }
 
