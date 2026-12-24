@@ -46,7 +46,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         this.logger = logger;
         this.exceptionClassifier = exceptionClassifier;
 
-        jobMasterLockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
+        jobMasterLockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
         operationThrottler = OperationThrottlerSettingsFactory.GetMasterThrottler(clusterConnConfig.ClusterId);
         retryDeadlockPolicy = new RetryDeadlockPolicy(this.exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
     }

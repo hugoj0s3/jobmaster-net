@@ -33,7 +33,7 @@ internal class DestroyReadyToDeleteBucketsRunner : JobMasterRunner, IDestroyRead
     public DestroyReadyToDeleteBucketsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker)
         : base(backgroundAgentWorker)
     {
-        lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         agentJobsDispatcherService = backgroundAgentWorker.GetClusterAwareService<IAgentJobsDispatcherService>();

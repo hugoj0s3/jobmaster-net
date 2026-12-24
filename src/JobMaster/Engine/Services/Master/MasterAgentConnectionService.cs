@@ -44,9 +44,9 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
         IMasterDistributedLockerService masterDistributedLockerService) : base(clusterConnConfig)
     {
         this.masterGenericRecordRepository = masterGenericRecordRepository;
-        this.cacheKeys = new JobMasterInMemoryKeys(clusterConnConfig.ClusterId);
-        this.sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
-        this.lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
+        this.cacheKeys = JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId);
+        this.sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
+        this.lockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
         this.jobMasterInMemoryCache = jobMasterInMemoryCache;
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.masterHeartbeatService = masterHeartbeatService;

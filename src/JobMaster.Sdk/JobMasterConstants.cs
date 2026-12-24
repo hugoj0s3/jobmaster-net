@@ -135,6 +135,12 @@ public static class JobMasterConstants
     /// </summary>
     public static readonly TimeSpan DefaultCacheEntryExpiry = TimeSpan.FromMinutes(45);
 
+    /// <summary>
+    /// How often a value kept up to date in the background (e.g. all buckets) checks its change sentinel: a change in
+    /// another process is seen within about this long.
+    /// </summary>
+    public static readonly TimeSpan SnapshotCheckInterval = TimeSpan.FromSeconds(5);
+
     /// <summary>The longest a cached entry may live: a longer time is cut to this.</summary>
     public static readonly TimeSpan MaxCacheEntryExpiry = TimeSpan.FromHours(8);
 

@@ -41,8 +41,8 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.logger = logger;
 
-        sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
-        cacheKeys = new JobMasterInMemoryKeys(ClusterConnConfig.ClusterId);
+        sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
+        cacheKeys = JobMasterInMemoryKeys.For(ClusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
             new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);

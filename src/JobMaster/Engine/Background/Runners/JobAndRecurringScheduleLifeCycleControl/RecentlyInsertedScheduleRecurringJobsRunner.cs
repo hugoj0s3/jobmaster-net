@@ -41,7 +41,7 @@ internal class RecentlyInsertedScheduleRecurringJobsRunner : JobMasterRunner, IR
         recurringSchedulePlanner = backgroundAgentWorker.GetClusterAwareService<IRecurringSchedulePlanner>();
         queue = backgroundAgentWorker.GetClusterAwareService<IRecentlyInsertedRecurringScheduleQueue>();
         distributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
-        lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

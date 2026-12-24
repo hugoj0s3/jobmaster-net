@@ -19,7 +19,7 @@ internal class NatsJetStreamSaveRecurringScheduleRunner : NatsJetStreamRunnerBas
     {
         masterRecurringSchedulesService = BackgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         distributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
-        lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
         savePendingOperation = backgroundAgentWorker.CreateRecurringScheduleSavePendingOperation();
     }
 

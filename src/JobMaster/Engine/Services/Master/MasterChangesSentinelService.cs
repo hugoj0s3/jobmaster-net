@@ -29,7 +29,7 @@ internal class MasterChangesSentinelService : JobMasterClusterAwareComponent, IM
     {
         this.cache = cache;
         this.repository = repository;
-        sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
+        sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
     }
     
     public bool HasChangesAfter(string sentinelKey, DateTime lastUpdate, TimeSpan? allowedDiscrepancy = null)

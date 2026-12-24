@@ -32,7 +32,7 @@ internal sealed class RavenDbMasterDistributedLockerRepository : JobMasterCluste
     {
         store = storeManager.GetOrCreateStore(clusterConnectionConfig.ConnectionString, clusterConnectionConfig.GetCertificate(), clusterConnectionConfig.GetRequestTimeout(), clusterConnectionConfig.GetPooledConnectionLifetime(), clusterConnectionConfig.GetPooledConnectionIdleTimeout());
         this.logger = logger;
-        lockKeys = new JobMasterLockKeys(clusterConnectionConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(clusterConnectionConfig.ClusterId);
 
         // Same cadence as SqlMasterDistributedLockerRepository's CleanupTimers -- periodic backstop for
         // locks whose holder crashed without releasing them, independent of the @expires metadata below.

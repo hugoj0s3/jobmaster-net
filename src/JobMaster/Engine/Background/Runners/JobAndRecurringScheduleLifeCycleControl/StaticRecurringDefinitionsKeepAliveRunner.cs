@@ -28,7 +28,7 @@ internal class StaticRecurringDefinitionsKeepAliveRunner : JobMasterRunner, ISta
     {
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
-        lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

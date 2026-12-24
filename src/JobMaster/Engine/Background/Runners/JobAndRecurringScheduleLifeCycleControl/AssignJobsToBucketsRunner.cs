@@ -77,7 +77,7 @@ internal class AssignJobsToBucketsRunner : JobMasterRunner, IAssignJobsToBuckets
         masterClusterConfigurationService =
             backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
         masterHeartbeatService = backgroundAgentWorker.GetClusterAwareService<IMasterHeartbeatService>();
-        lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

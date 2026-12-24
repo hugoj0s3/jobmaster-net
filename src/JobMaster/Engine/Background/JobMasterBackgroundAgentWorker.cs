@@ -308,7 +308,7 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
             SkipWarmUpTime = workerDefinition.SkipWarmUpTime,
         };
         background.agentWorkerSnapshot = agentWorker;
-        background.lockKeys = new JobMasterLockKeys(clusterConfig.ClusterId);
+        background.lockKeys = JobMasterLockKeys.For(clusterConfig.ClusterId);
 
         background.InitializeDependencies();
 

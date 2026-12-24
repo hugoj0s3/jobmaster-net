@@ -41,7 +41,7 @@ internal sealed class DeleteOldFinalJobsRunner : JobMasterRunner, IDeleteOldFina
         jobsRepo = backgroundAgentWorker.GetClusterAwareRepository<IMasterJobsRepository>();
         logsRepo = backgroundAgentWorker.GetClusterAwareRepository<IMasterLogsRepository>();
         locker = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
-        lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
         burstLimiter = new ConsecutiveBurstLimiter(10, BackgroundAgentWorker.TransferBatchSize);
     }
 

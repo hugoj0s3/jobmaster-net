@@ -33,7 +33,7 @@ internal class CleanupDeadWorkerRunner : JobMasterRunner, ICleanupDeadWorkerRunn
     {
         masterAgentWorkersService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentWorkersService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
-        lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
     
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

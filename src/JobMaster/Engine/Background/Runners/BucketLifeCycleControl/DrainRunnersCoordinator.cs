@@ -35,7 +35,7 @@ internal class DrainRunnersCoordinator : JobMasterRunner, IDrainRunnersCoordinat
     {
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
-        lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
     
     // No BucketRunnerLock needed at this level: cleanup/recovery only touch runners this worker

@@ -57,7 +57,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         this.masterAgentWorkersService = masterAgentWorkersService;
         this.masterRecurringSchedulesService = masterRecurringSchedulesService;
         this.logger = logger;
-        this.lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
+        this.lockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
     }
 
     // Same-worker short-circuit still happens per job (cheap, in-memory), but everything that needs

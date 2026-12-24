@@ -48,7 +48,7 @@ internal class HeldOnMasterDeadlineTimeoutJobsRunner : JobMasterRunner, IHeldOnM
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         
-        lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
     
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

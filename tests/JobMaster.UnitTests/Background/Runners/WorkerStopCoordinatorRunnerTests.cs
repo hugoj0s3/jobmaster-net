@@ -37,7 +37,7 @@ public class WorkerStopCoordinatorRunnerTests
     public async Task OnTickAsync_WhenImmediateStopLockIsHeld_ShouldCallStopImmediately()
     {
         var f = RunnerFixture.Create();
-        var lockKeys = new JobMasterLockKeys(f.ClusterId);
+        var lockKeys = JobMasterLockKeys.For(f.ClusterId);
 
         // Pre-lock the immediate-stop key for this worker.
         f.Locker.ForceAddLock(lockKeys.WorkerImmediateStopLock(f.WorkerId), TimeSpan.FromMinutes(5));
@@ -55,7 +55,7 @@ public class WorkerStopCoordinatorRunnerTests
     public async Task OnTickAsync_WhenGracefulStopLockIsHeld_ShouldRequestStop()
     {
         var f = RunnerFixture.Create();
-        var lockKeys = new JobMasterLockKeys(f.ClusterId);
+        var lockKeys = JobMasterLockKeys.For(f.ClusterId);
 
         // Pre-lock the graceful-stop key for this worker.
         f.Locker.ForceAddLock(lockKeys.WorkerGracefulStopLock(f.WorkerId), TimeSpan.FromMinutes(5));

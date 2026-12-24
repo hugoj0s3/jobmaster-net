@@ -364,6 +364,20 @@ internal static class GenericRecordEntries
             return (T)dst;
         }
 
+        // Without this a dictionary would go through CloneViaStorage (its properties) and come out empty. The copy
+        // uses the default key comparer.
+        if (runtimeType.IsGenericType && runtimeType.GetGenericTypeDefinition() == typeof(Dictionary<,>))
+        {
+            var typeArgs = runtimeType.GetGenericArguments();
+            var src = (System.Collections.IDictionary)value;
+            var dst = (System.Collections.IDictionary)Activator.CreateInstance(runtimeType, src.Count)!;
+            foreach (System.Collections.DictionaryEntry entry in src)
+            {
+                dst.Add(CloneViaStorage(entry.Key, typeArgs[0])!, CloneViaStorage(entry.Value, typeArgs[1]));
+            }
+            return (T)dst;
+        }
+
         return (T)CloneViaStorage(value, runtimeType)!;
     }
 

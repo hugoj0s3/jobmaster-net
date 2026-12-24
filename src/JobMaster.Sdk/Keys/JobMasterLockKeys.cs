@@ -1,10 +1,16 @@
+using System.Collections.Concurrent;
 namespace JobMaster.Sdk.Keys;
 
 public class JobMasterLockKeys : JobMasterKeyManager
 {
-    public JobMasterLockKeys(string clusterId) : base("Lock", clusterId)
+    // The keys only hold the cluster prefix and never change, so one instance per cluster is shared.
+    private static readonly ConcurrentDictionary<string, JobMasterLockKeys> ByClusterId = new();
+
+    private JobMasterLockKeys(string clusterId) : base("Lock", clusterId)
     {
     }
+
+    public static JobMasterLockKeys For(string clusterId) => ByClusterId.GetOrAdd(clusterId, id => new JobMasterLockKeys(id));
 
     public string BucketAssignerLock(int lockId) => CreateKey($"BucketAssignerLock:{lockId}");
     public string BucketAssignerImminentLock(string windowKey) => CreateKey($"BucketAssignerImminent:{windowKey}");

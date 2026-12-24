@@ -1,4 +1,7 @@
+using System.Collections;
 using System.Diagnostics;
+using System.Linq.Expressions;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Utils;
@@ -6,13 +9,14 @@ using JobMaster.Sdk.Utils;
 namespace JobMaster.Engine.Cache;
 
 /// <summary>
-/// Keeps a value loaded from the database up to date in the background, so reads never go to the database.
-/// Every <c>checkInterval</c> a loop asks <see cref="SentinelCachedReader"/> for the value: it answers from the cache
+/// Keeps a list loaded from the database up to date in the background, so reads never go to the database.
+/// Every <c>checkInterval</c> a loop asks <see cref="SentinelCachedReader"/> for the list: it answers from the cache
 /// while the sentinel shows no change, and calls <c>load</c> when it changed or the entry is older than <c>maxAge</c>.
-/// Reads return the last value the loop got, without a copy, so callers must not change it.
+/// Reads return copies of only the items they match, so callers can change what they get and the held list is never
+/// changed.
 /// </summary>
 /// <remarks>
-/// The loop starts with the first read; only that read waits for a load. A failed load keeps the previous value and
+/// The loop starts with the first read; only that read waits for a load. A failed load keeps the previous list and
 /// is tried again on the next check. <see cref="Dispose"/> stops the loop. Create it with
 /// <see cref="SentinelRefreshedSnapshotFactory"/>.
 /// </remarks>
@@ -23,7 +27,7 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
     private readonly SentinelCachedReader sentinelCachedReader;
     private readonly string cacheKey;
     private readonly string sentinelKey;
-    private readonly Func<Task<T>> load;
+    private readonly Func<Task<List<T>>> load;
     private readonly TimeSpan checkInterval;
     private readonly TimeSpan maxAge;
     private readonly IJobMasterLogWriter logger;
@@ -36,14 +40,14 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
     // changes under refreshLock; a GetFresh caller that waited reuses a load that started after its call.
     private long lastFreshLoadStartedAt;
 
-    // Wrapped so a value type or a null value can still tell "loaded" from "not loaded yet".
-    private volatile Loaded? current;
+    // Null until the first load. Shared by every reader: never handed out, only copies of its items.
+    private volatile List<T>? current;
 
     public SentinelRefreshedSnapshot(
         SentinelCachedReader sentinelCachedReader,
         string cacheKey,
         string sentinelKey,
-        Func<Task<T>> load,
+        Func<Task<List<T>>> load,
         TimeSpan checkInterval,
         TimeSpan maxAge,
         IJobMasterLogWriter logger)
@@ -57,44 +61,57 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
         this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    /// <summary>The current value. Only the first call waits for a load.</summary>
-    public T Get()
+    /// <summary>
+    /// A query over the current list: filter and order it, then <c>ToList</c> or <c>FirstOrDefault</c> return copies of
+    /// only what's left. Only the first call waits for a load.
+    /// </summary>
+    public SnapshotQuery<T> Query()
     {
-        var loaded = current;
-        if (loaded != null)
+        var items = current;
+        if (items != null)
         {
-            return loaded.Value;
+            return new SnapshotQuery<T>(items);
         }
 
         // First read only: wait for the load off this thread, so a synchronization context can't deadlock it.
-        return Task.Run(GetAsync).GetAwaiter().GetResult();
+        return Task.Run(QueryAsync).GetAwaiter().GetResult();
     }
 
-    /// <summary>The current value. Only the first call waits for a load.</summary>
-    public async Task<T> GetAsync()
+    /// <inheritdoc cref="Query"/>
+    public async Task<SnapshotQuery<T>> QueryAsync()
     {
-        var loaded = current;
-        if (loaded != null)
+        var items = current;
+        if (items == null)
         {
-            return loaded.Value;
+            StartLoop();
+            items = await RefreshAsync();
         }
 
-        StartLoop();
-        return await RefreshAsync();
+        return new SnapshotQuery<T>(items);
     }
 
     /// <summary>
-    /// Loads the value from the database now, whatever the sentinel says, and keeps it as the current value (also in
-    /// the cache, so the next check continues from it). For callers that need the database's current state. Calls
-    /// that arrive together share a load: one that started after a call is fresh enough for it.
+    /// Loads the list from the database now, whatever the sentinel says, keeps it (also in the cache, so the next
+    /// check continues from it) and returns a query over it. For callers that need the database's current state.
+    /// Calls that arrive together share a load: one that started after a call is fresh enough for it.
     /// </summary>
-    public T GetFresh()
+    public SnapshotQuery<T> QueryFresh()
     {
-        return Task.Run(GetFreshAsync).GetAwaiter().GetResult();
+        return Task.Run(QueryFreshAsync).GetAwaiter().GetResult();
     }
 
-    /// <inheritdoc cref="GetFresh"/>
-    public async Task<T> GetFreshAsync()
+    /// <inheritdoc cref="QueryFresh"/>
+    public async Task<SnapshotQuery<T>> QueryFreshAsync()
+    {
+        return new SnapshotQuery<T>(await LoadFreshAsync());
+    }
+
+    public void Dispose()
+    {
+        stop.Cancel();
+    }
+
+    private async Task<List<T>> LoadFreshAsync()
     {
         StartLoop();
 
@@ -107,7 +124,7 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
             if (Interlocked.Read(ref lastFreshLoadStartedAt) > calledAt)
             {
                 // A load started after this call and succeeded while this one waited.
-                return current!.Value;
+                return current!;
             }
 
             return await ReloadAsync(force: true);
@@ -116,11 +133,6 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
         {
             refreshLock.Release();
         }
-    }
-
-    public void Dispose()
-    {
-        stop.Cancel();
     }
 
     private void StartLoop()
@@ -154,14 +166,14 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
             catch (Exception e)
             {
                 logger.Warn(
-                    $"Couldn't refresh '{cacheKey}'; the previous value is kept until the next check: {e.Message}",
+                    $"Couldn't refresh '{cacheKey}'; the previous list is kept until the next check: {e.Message}",
                     JobMasterLogCategory.Cluster, exception: e);
             }
         }
     }
 
     // The loop and the first read: reloads only when the sentinel shows a change or the entry expired.
-    private async Task<T> RefreshAsync()
+    private async Task<List<T>> RefreshAsync()
     {
         await refreshLock.WaitAsync();
         try
@@ -175,7 +187,7 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
     }
 
     // Caller holds refreshLock. force: reload even when the sentinel shows no change.
-    private async Task<T> ReloadAsync(bool force)
+    private async Task<List<T>> ReloadAsync(bool force)
     {
         if (force)
         {
@@ -184,7 +196,7 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
 
         var startedAt = Stopwatch.GetTimestamp();
         var loaded = false;
-        var value = await sentinelCachedReader.GetOrFetchAsync(
+        var items = await sentinelCachedReader.GetOrFetchAsync(
             cacheKey,
             sentinelKey,
             () =>
@@ -194,23 +206,16 @@ internal sealed class SentinelRefreshedSnapshot<T> : IDisposable
             },
             // A sentinel read within the last check is trusted: this loop reads it once per check anyway.
             allowedDiscrepancy: checkInterval,
-            durationToExpire: maxAge);
-        
-        current = new Loaded(value);
+            durationToExpire: maxAge) ?? new List<T>();
+
+        current = items;
 
         if (loaded)
         {
-            // The query ran after startedAt, so this value is fresh for any GetFresh called before it.
+            // The query ran after startedAt, so this list is fresh for any GetFresh called before it.
             Interlocked.Exchange(ref lastFreshLoadStartedAt, startedAt);
         }
 
-        return value;
-    }
-
-    private sealed class Loaded
-    {
-        public Loaded(T value) => Value = value;
-
-        public T Value { get; }
+        return items;
     }
 }

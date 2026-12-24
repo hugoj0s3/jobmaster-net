@@ -1,11 +1,17 @@
+using System.Collections.Concurrent;
 using JobMaster.Sdk.Keys;
 namespace JobMaster.Engine.Abstractions.Keys;
 
 internal class JobMasterSentinelKeys : JobMasterKeyManager
 {
-    public JobMasterSentinelKeys(string clusterId) : base("Sentinel", clusterId)
+    // The keys only hold the cluster prefix and never change, so one instance per cluster is shared.
+    private static readonly ConcurrentDictionary<string, JobMasterSentinelKeys> ByClusterId = new();
+
+    private JobMasterSentinelKeys(string clusterId) : base("Sentinel", clusterId)
     {
     }
+
+    public static JobMasterSentinelKeys For(string clusterId) => ByClusterId.GetOrAdd(clusterId, id => new JobMasterSentinelKeys(id));
     
     public string AllBuckets() => CreateKey("AllBuckets");
 

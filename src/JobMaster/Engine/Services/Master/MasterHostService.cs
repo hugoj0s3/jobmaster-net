@@ -48,8 +48,8 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.hostStatsProvider = hostStatsProvider;
 
-        cacheKeys = new JobMasterInMemoryKeys(clusterConnConfig.ClusterId);
-        sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
+        cacheKeys = JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId);
+        sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
 
         this.retryDeadlockPolicy =
             new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);

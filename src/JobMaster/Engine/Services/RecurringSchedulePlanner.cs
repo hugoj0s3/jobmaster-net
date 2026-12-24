@@ -45,7 +45,7 @@ internal class RecurringSchedulePlanner : JobMasterClusterAwareComponent, IRecur
         this.masterDistributedLockerService = masterDistributedLockerService;
         this.logger = logger;
         
-        lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
     }
 
     public async Task ScheduleNextJobsAsync(RecurringScheduleRecord scheduleRawModel)

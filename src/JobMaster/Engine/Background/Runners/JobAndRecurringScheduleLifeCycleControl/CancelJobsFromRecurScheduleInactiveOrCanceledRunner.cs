@@ -41,7 +41,7 @@ internal class CancelJobsFromRecurScheduleInactiveOrCanceledRunner : JobMasterRu
         masterRecurringSchedulesService = backgroundAgentWorker.GetClusterAwareService<IMasterRecurringSchedulesService>();
         distributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
-        lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
     }
 
     public override async Task<OnTickResult> OnTickAsync(CancellationToken ct)

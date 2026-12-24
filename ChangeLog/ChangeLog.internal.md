@@ -6,6 +6,39 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Key classes: `For(clusterId)` instead of `new` (2026-12-24)
+`JobMasterLockKeys` (Sdk), `JobMasterSentinelKeys`, `JobMasterInMemoryKeys` and `JobMasterNatsJetStreamLockKeys` have a
+private constructor and a static `For(clusterId)`, which returns one shared instance per cluster (they only hold the
+cluster prefix). The 52 `new …Keys(clusterId)` calls were replaced; creating one no longer allocates and re-validates
+the cluster ID each time.
+
+#### Buckets are kept up to date in the background (2026-12-24)
+`SelectBucket` ran for every scheduled job and, through the cache, deep-cloned the whole bucket list on every call;
+after a change, the next call reloaded all buckets inline (other callers waiting up to 2 s).
+- **`SentinelRefreshedSnapshotFactory`:** registered once per cluster (`ClusterConfigBuilder`); services inject it and
+  call `Create`. It keeps the snapshots it created and its `Dispose` stops their loops. The clusters' service
+  providers are never disposed, so `JobMasterRuntime.Dispose` / `DisposeAsync` dispose each cluster's factory after
+  stopping the workers.
+- **`SentinelRefreshedSnapshot<T>`** (engine, `Engine/Cache`, created with `SentinelRefreshedSnapshotFactory`): holds a
+  `List<T>` loaded by a delegate. A loop started by the first read asks `SentinelCachedReader` every `checkInterval`
+  plus 0–250 ms of jitter (`allowedDiscrepancy` = the interval), so it reloads on a sentinel change or after `maxAge`.
+  `Query()` / `QueryAsync()` read without a database query and return a `SnapshotQuery<T>`: `Where` and
+  `OrderBy(Descending)` run on the shared items, and `ToList()` / `FirstOrDefault()` return copies
+  (`DeepCloneViaGenericEntry`) of only what's left, so callers can change them and the held list never changes.
+  `QueryFresh` / `QueryFreshAsync` force a load; concurrent calls share one (a load that started after the call, by `Stopwatch` timestamp, is reused). A failed
+  load in the loop keeps the previous list and logs a warning. `SentinelCachedReader.Invalidate(cacheKey)` added for
+  the forced load.
+- **`MasterBucketsService`:** one snapshot of all buckets (`JobMasterConstants.SnapshotCheckInterval` 5 s,
+  `DefaultCacheEntryExpiry` 45 min). `Get(id)`, `SelectBucket` (only the selectable buckets are copied) and `Query`
+  with a discrepancy read it; `QueryAllNoCache` uses `QueryFresh`. The per-bucket cache entry is gone, and
+  `allowedDiscrepancy` is ignored by these reads. After its own create, update or destroy the service refreshes the
+  snapshot, so the process sees its change right away (a failed refresh is logged). Unused dependencies removed from
+  its constructor (distributed locker, cluster configuration service, in-memory cache).
+- **`GenericRecordEntries.DeepClone`** (used by `JobMasterInMemoryCache` on every set and get) now copies a
+  `Dictionary<,>`; before, one came out empty.
+- **Tests:** `MasterBucketsServiceTests`: select (sync and async) loads once, `Get` returns copies, an update is seen
+  by the next `Get`.
+
 #### Fix: a change saved during a slow cache load could be missed (2026-12-23)
 `JobMasterInMemoryCache.GetOrSet` / `GetOrSetAsync` stamped the entry's `CreatedAt` after the factory returned. The
 sentinel check compares the sentinel against `CreatedAt`, so a change notified and saved while the load was running

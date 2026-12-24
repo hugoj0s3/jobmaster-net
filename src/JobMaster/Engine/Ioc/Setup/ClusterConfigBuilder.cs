@@ -20,6 +20,7 @@ using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.BucketSelector;
+using JobMaster.Engine.Cache;
 using JobMaster.Engine.Ioc.Setup.Json;
 using JobMaster.Engine.Ioc.Setup.Selectors;
 using JobMaster.Engine.Repositories;
@@ -234,6 +235,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         var clusterServiceRegistration = new ClusterIocRegistration(finalClusterId!, services);
         clusterServiceRegistration.ClusterServices.AddSingleton<IBucketSelectorAlgorithm, RandomBucketSelectorAlgorithm>();
         clusterServiceRegistration.ClusterServices.AddSingleton<IJobMasterInMemoryCache, JobMasterInMemoryCache>();
+        clusterServiceRegistration.ClusterServices.AddSingleton<SentinelRefreshedSnapshotFactory>();
         clusterServiceRegistration.AddJobMasterComponent<IClusterStorageExceptionClassifier, ClusterStorageExceptionClassifier>();
         
         clusterServiceRegistration.AddJobMasterComponent<IMasterAgentWorkersService, MasterAgentWorkersService>();

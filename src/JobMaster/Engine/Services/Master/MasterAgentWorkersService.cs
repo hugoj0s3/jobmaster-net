@@ -53,8 +53,8 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         this.masterGenericRecordRepository = masterGenericRecordRepository;
         this.masterHostService = masterHostService;
 
-        cacheKeys = new JobMasterInMemoryKeys(clusterConnectionConfig.ClusterId);
-        sentinelKeys = new JobMasterSentinelKeys(clusterConnectionConfig.ClusterId);
+        cacheKeys = JobMasterInMemoryKeys.For(clusterConnectionConfig.ClusterId);
+        sentinelKeys = JobMasterSentinelKeys.For(clusterConnectionConfig.ClusterId);
 
         this.retryDeadlockPolicy =
             new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);

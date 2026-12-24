@@ -34,7 +34,7 @@ internal abstract class SqlMasterDistributedLockerRepository : JobMasterClusterA
         connectionId = $"{nameof(SqlMasterDistributedLockerRepository)}:{clusterConnectionConfig.ClusterId}:{JobMasterRandomUtil.NewGuid4().ToString("N")}";
         
         CleanupTimers = new Timer(_ => SafeCleanupExpiredLocks(), null, TimeSpan.FromHours(2), TimeSpan.FromHours(2));
-        lockKeys = new JobMasterLockKeys(clusterConnectionConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(clusterConnectionConfig.ClusterId);
     }
 
     private void SafeCleanupExpiredLocks()

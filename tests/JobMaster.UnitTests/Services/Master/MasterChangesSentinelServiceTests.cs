@@ -22,7 +22,7 @@ public class MasterChangesSentinelServiceTests
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
-        var sentinelKey = new JobMasterSentinelKeys(clusterId).AllBuckets();
+        var sentinelKey = JobMasterSentinelKeys.For(clusterId).AllBuckets();
 
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Strict);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Strict);
@@ -49,7 +49,7 @@ public class MasterChangesSentinelServiceTests
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
-        var sentinelKey = new JobMasterSentinelKeys(clusterId).AllBuckets();
+        var sentinelKey = JobMasterSentinelKeys.For(clusterId).AllBuckets();
 
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Strict);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Strict);
@@ -78,7 +78,7 @@ public class MasterChangesSentinelServiceTests
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
-        var sentinelKey = new JobMasterSentinelKeys(clusterId).AllBuckets();
+        var sentinelKey = JobMasterSentinelKeys.For(clusterId).AllBuckets();
 
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Strict);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Strict);
@@ -113,7 +113,7 @@ public class MasterChangesSentinelServiceTests
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
-        var sentinelKey = new JobMasterSentinelKeys(clusterId).AllBuckets();
+        var sentinelKey = JobMasterSentinelKeys.For(clusterId).AllBuckets();
 
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Strict);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Strict);
@@ -156,7 +156,7 @@ public class MasterChangesSentinelServiceTests
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
-        var sentinelKey = new JobMasterSentinelKeys(clusterId).AllBuckets();
+        var sentinelKey = JobMasterSentinelKeys.For(clusterId).AllBuckets();
 
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Strict);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Strict);
@@ -196,7 +196,7 @@ public class MasterChangesSentinelServiceTests
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
-        var sentinelKey = new JobMasterSentinelKeys(clusterId).AllBuckets();
+        var sentinelKey = JobMasterSentinelKeys.For(clusterId).AllBuckets();
 
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Strict);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Strict);
@@ -232,7 +232,7 @@ public class MasterChangesSentinelServiceTests
     {
         var clusterId = NewClusterId();
         var clusterConfig = CreateClusterConfig(clusterId);
-        var sentinelKey = new JobMasterSentinelKeys(clusterId).AllBuckets();
+        var sentinelKey = JobMasterSentinelKeys.For(clusterId).AllBuckets();
 
         var cache = new Mock<IJobMasterInMemoryCache>(MockBehavior.Strict);
         var repo = new Mock<IMasterGenericRecordRepository>(MockBehavior.Strict);

@@ -19,6 +19,7 @@ using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Repositories.Agent;
 using JobMaster.Engine.Abstractions.Services.Master;
+using JobMaster.Engine.Cache;
 using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Reflection;
 using JobMaster.Engine.Utils;
@@ -885,12 +886,26 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
     public async ValueTask DisposeAsync()
     {
         await StopWorkersAsync(ShutdownStopTimeout);
+        StopSnapshotLoops();
     }
 
     // For a container disposed synchronously; the host disposes asynchronously (DisposeAsync).
     public void Dispose()
     {
         StopWorkersAsync(ShutdownStopTimeout).GetAwaiter().GetResult();
+        StopSnapshotLoops();
+    }
+
+    // The clusters' service providers are never disposed, so their snapshot factories are stopped here, after the
+    // workers (which read the snapshots).
+    private static void StopSnapshotLoops()
+    {
+        foreach (var clusterCnnCfg in JobMasterClusterConnectionConfig.GetAllConfigs())
+        {
+            JobMasterClusterAwareComponentFactories.TryGetFactory(clusterCnnCfg.ClusterId)?
+                .ClusterServiceProvider.GetService<SentinelRefreshedSnapshotFactory>()?
+                .Dispose();
+        }
     }
 
     internal async Task StopWorkersAsync(TimeSpan timeout)
@@ -924,7 +939,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
             var componentFactory = JobMasterClusterAwareComponentFactories.GetFactory(clusterId);
             var masterRecurringService = componentFactory.GetService<IMasterRecurringSchedulesService>();
             var masterDistributedLockerService = componentFactory.GetService<IMasterDistributedLockerService>();
-            var jobMasterLockKeys = new JobMasterLockKeys(clusterId);
+            var jobMasterLockKeys = JobMasterLockKeys.For(clusterId);
             foreach (var config in byCluster)
             {
                 var lockKey = jobMasterLockKeys.RecurringScheduleUpsertStatic(config.Id);

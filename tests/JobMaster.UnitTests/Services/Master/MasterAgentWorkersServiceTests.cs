@@ -64,10 +64,10 @@ public class MasterAgentWorkersServiceTests
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
         var hostService = new Mock<IMasterHostService>(MockBehavior.Strict);
 
-        var expectedSentinelKey = new JobMasterSentinelKeys(clusterId).AgentsAndWorkers();
+        var expectedSentinelKey = JobMasterSentinelKeys.For(clusterId).AgentsAndWorkers();
         sentinel.Setup(x => x.NotifyChanges(expectedSentinelKey));
 
-        var expectedCacheKey = new JobMasterInMemoryKeys(clusterId).AllAgentsWorkers();
+        var expectedCacheKey = JobMasterInMemoryKeys.For(clusterId).AllAgentsWorkers();
         cache.Setup(x => x.Remove(expectedCacheKey));
 
         // Host registration is now part of worker registration

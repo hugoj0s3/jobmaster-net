@@ -37,7 +37,7 @@ internal class AssignedLostBucketsRunner : JobMasterRunner, IAssignedLostBuckets
     public AssignedLostBucketsRunner(IJobMasterBackgroundAgentWorker backgroundAgentWorker) : 
         base(backgroundAgentWorker)
     {
-        lockKeys = new JobMasterLockKeys(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(this.BackgroundAgentWorker.ClusterConnConfig.ClusterId);
         masterBucketsService = backgroundAgentWorker.GetClusterAwareService<IMasterBucketsService>();
         masterDistributedLockerService = backgroundAgentWorker.GetClusterAwareService<IMasterDistributedLockerService>();
         masterAgentWorkersService = backgroundAgentWorker.GetClusterAwareService<IMasterAgentWorkersService>();

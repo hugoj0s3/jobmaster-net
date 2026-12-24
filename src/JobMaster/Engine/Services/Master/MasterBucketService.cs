@@ -28,55 +28,50 @@ namespace JobMaster.Engine.Services.Master;
 
 internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBucketsService
 {
-    private IMasterGenericRecordRepository masterGenericRecordRepository = null!;
-    private IMasterChangesSentinelService masterChangesSentinelService = null!;
-    private IMasterDistributedLockerService masterDistributedLockerService = null!;
-    private IMasterAgentWorkersService masterAgentWorkersService = null!;
-    private IAgentJobsDispatcherService masterAgentsDispatcherService = null!;
-    private IMasterClusterConfigurationService masterClusterConfigurationService = null!;
+    private static readonly ConcurrentDictionary<string, int> Seq = new();
 
-    private readonly IJobMasterInMemoryCache jobMasterMemoryCache;
+    private readonly IMasterGenericRecordRepository masterGenericRecordRepository;
+    private readonly IMasterChangesSentinelService masterChangesSentinelService;
+    private readonly IMasterAgentWorkersService masterAgentWorkersService;
+    private readonly IAgentJobsDispatcherService masterAgentsDispatcherService;
     private readonly IBucketSelectorAlgorithm bucketSelectorAlgorithm;
-    private readonly SentinelCachedReader sentinelCachedReader;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
     private readonly IJobMasterLogger logger;
     private readonly JobMasterClusterConnectionConfig clusterConnectionConfig;
-    private static readonly ConcurrentDictionary<string, int> Seq = new();
+    private readonly JobMasterSentinelKeys sentinelKeys;
 
-    private JobMasterInMemoryKeys cacheKeys = null!;
-    private JobMasterSentinelKeys sentinelKeys = null!;
-    private JobMasterLockKeys lockKeys = null!;
+    // All buckets, kept up to date in the background; its reads return copies.
+    private readonly SentinelRefreshedSnapshot<BucketRecord> allBucketsSnapshot;
 
     public MasterBucketsService(
         JobMasterClusterConnectionConfig clusterConnConfig,
         IBucketSelectorAlgorithm bucketSelectorAlgorithm,
-        IJobMasterInMemoryCache jobMasterMemoryCache,
         IMasterGenericRecordRepository masterGenericRecordRepository,
         IMasterChangesSentinelService masterChangesSentinelService,
-        IMasterDistributedLockerService masterDistributedLockerService,
         IMasterAgentWorkersService masterAgentWorkersService,
         IAgentJobsDispatcherService masterAgentsDispatcherService,
-        IMasterClusterConfigurationService masterClusterConfigurationService,
         IClusterStorageExceptionClassifier exceptionClassifier,
+        SentinelRefreshedSnapshotFactory snapshotFactory,
         IJobMasterLogger logger) : base(clusterConnConfig)
     {
         this.bucketSelectorAlgorithm = bucketSelectorAlgorithm;
-        this.jobMasterMemoryCache = jobMasterMemoryCache;
         this.masterGenericRecordRepository = masterGenericRecordRepository;
         this.masterChangesSentinelService = masterChangesSentinelService;
-        this.masterDistributedLockerService = masterDistributedLockerService;
         this.masterAgentWorkersService = masterAgentWorkersService;
         this.masterAgentsDispatcherService = masterAgentsDispatcherService;
-        this.masterClusterConfigurationService = masterClusterConfigurationService;
         this.logger = logger;
         this.clusterConnectionConfig = clusterConnConfig;
 
-        cacheKeys = new JobMasterInMemoryKeys(clusterConnConfig.ClusterId);
-        sentinelKeys = new JobMasterSentinelKeys(clusterConnConfig.ClusterId);
-        lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
+        sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
+        retryDeadlockPolicy = new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
-        this.retryDeadlockPolicy = new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
-        this.sentinelCachedReader = new SentinelCachedReader(jobMasterMemoryCache, masterChangesSentinelService);
+        var cacheKeys = JobMasterInMemoryKeys.For(clusterConnConfig.ClusterId);
+        allBucketsSnapshot = snapshotFactory.Create(
+            cacheKey: cacheKeys.AllBuckets(),
+            sentinelKey: sentinelKeys.AllBuckets(),
+            load: LoadAllBucketsAsync,
+            checkInterval: JobMasterConstants.SnapshotCheckInterval,
+            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
     }
 
     public async Task DestroyAsync(string bucketId)
@@ -103,6 +98,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(bucketId));
 
         await masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.Bucket, bucketId);
+        await RefreshAfterWriteAsync();
         await this.masterAgentsDispatcherService.DestroyBucketAsync(bucketModel.GetAgentConnectionId(), bucketId);
     }
 
@@ -133,6 +129,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
 
         var genericRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Bucket, bucketModel.Id, bucketModel);
         await masterGenericRecordRepository.InsertAsync(genericRecord);
+        await RefreshAfterWriteAsync();
         await this.masterAgentsDispatcherService.CreateBucketAsync(agentConnectionId, bucketModel.Id);
 
         return BucketMapper.ToRecord(bucketModel);
@@ -154,6 +151,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             model.Id,
             model);
         masterGenericRecordRepository.Upsert(genericRecord);
+        RefreshAfterWrite();
     }
 
     public async Task UpdateAsync(BucketRecord bucket)
@@ -173,27 +171,24 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             model.Id,
             model);
         await masterGenericRecordRepository.UpsertAsync(genericRecord);
+        
+        await RefreshAfterWriteAsync();
     }
 
+    // allowedDiscrepancy is ignored by the reads from the snapshot: it's as fresh as SnapshotCheckInterval.
     public BucketRecord? SelectBucket(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
     {
-        return SelectBucketForJob(allowedDiscrepancy, jobPriority, workerLane);
+        return SelectBucketForJob(allBucketsSnapshot.Query(), jobPriority, workerLane);
     }
 
-    public Task<BucketRecord?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
+    public async Task<BucketRecord?> SelectBucketAsync(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
     {
-        return Task.FromResult(SelectBucketForJob(allowedDiscrepancy, jobPriority, workerLane));
+        return SelectBucketForJob(await allBucketsSnapshot.QueryAsync(), jobPriority, workerLane);
     }
 
     public BucketRecord? Get(string id, TimeSpan? allowedDiscrepancy)
     {
-        return retryDeadlockPolicy.Exec(() => sentinelCachedReader.GetOrFetch(
-            cacheKey: cacheKeys.Bucket(id),
-            sentinelKey: sentinelKeys.Bucket(id),
-            factory: () => ToRecord(masterGenericRecordRepository.Get(MasterGenericRecordGroupIds.Bucket, id)),
-            allowedDiscrepancy: allowedDiscrepancy,
-            valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
+        return allBucketsSnapshot.Query().Where(b => b.Id == id).FirstOrDefault();
     }
 
     public async Task<BucketRecord?> GetNoCacheAsync(string bucketId)
@@ -202,28 +197,23 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         return ToRecord(record);
     }
 
+    // Loads all buckets (shared with concurrent callers) and refreshes the snapshot with them.
     public async Task<IList<BucketRecord>> QueryAllNoCacheAsync(BucketRecordStatus? bucketStatus = null)
     {
-        return await QueryAsync(new MasterBucketQueryCriteria()
-        {
-            Status = bucketStatus,
-        });
+        return ApplyCriteria(await allBucketsSnapshot.QueryFreshAsync(), new MasterBucketQueryCriteria { Status = bucketStatus });
     }
 
     public IList<BucketRecord> QueryAllNoCache(BucketRecordStatus? bucketStatus = null)
     {
-        return Query(new MasterBucketQueryCriteria()
-        {
-            Status = bucketStatus,
-        });
+        return ApplyCriteria(allBucketsSnapshot.QueryFresh(), new MasterBucketQueryCriteria { Status = bucketStatus });
     }
 
+    // With allowedDiscrepancy: from the snapshot (the value itself is ignored). Without: from the database.
     public async Task<IList<BucketRecord>> QueryAsync(MasterBucketQueryCriteria criteria, TimeSpan? allowedDiscrepancy = null)
     {
         if (allowedDiscrepancy.HasValue)
         {
-            var all = await Task.FromResult(GetAllBucketsFromCache(allowedDiscrepancy.Value));
-            return ApplyCriteria(all, criteria);
+            return ApplyCriteria(await allBucketsSnapshot.QueryAsync(), criteria);
         }
 
         var records = await masterGenericRecordRepository
@@ -235,8 +225,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
     {
         if (allowedDiscrepancy.HasValue)
         {
-            var all = GetAllBucketsFromCache(allowedDiscrepancy.Value);
-            return ApplyCriteria(all, criteria);
+            return ApplyCriteria(allBucketsSnapshot.Query(), criteria);
         }
 
         var records = masterGenericRecordRepository.Query(MasterGenericRecordGroupIds.Bucket, ToGenericRecordQueryCriteria(criteria));
@@ -253,39 +242,63 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         return masterGenericRecordRepository.Count(MasterGenericRecordGroupIds.Bucket, ToGenericRecordQueryCriteria(criteria));
     }
 
-    private BucketRecord? SelectBucketForJob(TimeSpan? allowedDiscrepancy, JobRecordPriority? jobPriority = null, string? workerLane = null)
+    private BucketRecord? SelectBucketForJob(SnapshotQuery<BucketRecord> buckets, JobRecordPriority? jobPriority, string? workerLane)
     {
-        var allBuckets = GetAllBucketsFromCache(allowedDiscrepancy ?? JobMasterConstants.BucketFastAllowDiscrepancy);
-
-        var availableBuckets = allBuckets
+        var applicableBuckets = buckets
             .Where(x => x.Status == BucketRecordStatus.Active)
             .Where(x => x.BucketType != BucketRecordType.Fallback)
             .Where(x => !string.IsNullOrEmpty(x.AgentWorkerId))
-            .Where(x => !string.IsNullOrEmpty(x.AgentConnectionId))
+            .Where(x => !string.IsNullOrWhiteSpace(x.AgentConnectionId))
+            .Where(x => !jobPriority.HasValue || x.Priority == jobPriority)
+            .Where(x => string.Equals(x.WorkerLane ?? string.Empty, workerLane ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+            .Where(x => clusterConnectionConfig.TryGetAgentConnectionConfig(x.AgentConnectionId) != null)
+            .OrderByDescending(x => x.CreatedAt)
             .ToList();
 
-        var applicableBuckets = FilterApplicableBuckets(availableBuckets, jobPriority, workerLane);
         return bucketSelectorAlgorithm.Select(applicableBuckets);
     }
 
-    private List<BucketRecord> GetAllBucketsFromCache(TimeSpan allowedDiscrepancy)
+    private Task<List<BucketRecord>> LoadAllBucketsAsync()
     {
-        return retryDeadlockPolicy.Exec(() => sentinelCachedReader.GetOrFetch(
-            cacheKey: cacheKeys.AllBuckets(),
-            sentinelKey: sentinelKeys.AllBuckets(),
-            factory: () =>
-            {
-                var records = masterGenericRecordRepository.Query(MasterGenericRecordGroupIds.Bucket, new GenericRecordQueryCriteria());
-                return records.Select(ToRecord).Where(x => x != null).Select(x => x!).ToList();
-            },
-            allowedDiscrepancy: allowedDiscrepancy,
-            valueFactoryLockDuration: TimeSpan.FromSeconds(2),
-            durationToExpire: JobMasterConstants.DefaultCacheEntryExpiry));
+        return retryDeadlockPolicy.ExecAsync(async () =>
+        {
+            var records = await masterGenericRecordRepository.QueryAsync(MasterGenericRecordGroupIds.Bucket, new GenericRecordQueryCriteria());
+            return records.Select(ToRecord)
+                .Where(x => x != null)
+                .Select(x => x!)
+                .ToList();
+        });
     }
 
-    private static IList<BucketRecord> ApplyCriteria(IList<BucketRecord> buckets, MasterBucketQueryCriteria criteria)
+    // After a write in this process, so this process sees it right away (others see it within SnapshotCheckInterval).
+    // The write is done: a failed refresh is only logged, and the next check catches up. Nothing is copied (no ToList).
+    private async Task RefreshAfterWriteAsync()
     {
-        var query = buckets.AsEnumerable();
+        try
+        {
+            await allBucketsSnapshot.QueryFreshAsync();
+        }
+        catch (Exception e)
+        {
+            logger.Warn($"Couldn't refresh the buckets after a change: {e.Message}", JobMasterLogCategory.Bucket, exception: e);
+        }
+    }
+
+    private void RefreshAfterWrite()
+    {
+        try
+        {
+            allBucketsSnapshot.QueryFresh();
+        }
+        catch (Exception e)
+        {
+            logger.Warn($"Couldn't refresh the buckets after a change: {e.Message}", JobMasterLogCategory.Bucket, exception: e);
+        }
+    }
+
+    private static IList<BucketRecord> ApplyCriteria(SnapshotQuery<BucketRecord> buckets, MasterBucketQueryCriteria criteria)
+    {
+        var query = buckets;
 
         if (criteria.Status.HasValue)
             query = query.Where(b => b.Status == criteria.Status.Value);
@@ -312,20 +325,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             query = query.Where(b => criteria.BucketIds.Contains(b.Id));
 
         return query.ToList();
-    }
-
-    private IList<BucketRecord> FilterApplicableBuckets(
-        IList<BucketRecord> availableBuckets,
-        JobRecordPriority? jobPriority,
-        string? workerLane)
-    {
-        return availableBuckets
-            .Where(b => !string.IsNullOrWhiteSpace(b?.AgentConnectionId))
-            .Where(b => !jobPriority.HasValue || b.Priority == jobPriority)
-            .Where(b => string.Equals(b.WorkerLane ?? string.Empty, workerLane ?? string.Empty, StringComparison.OrdinalIgnoreCase))
-            .Where(b => clusterConnectionConfig.TryGetAgentConnectionConfig(b.AgentConnectionId) != null)
-            .OrderByDescending(x => x.CreatedAt)
-            .ToList();
     }
 
     private BucketModel CreateAndValidateBucketRecord(

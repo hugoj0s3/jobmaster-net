@@ -57,7 +57,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         this.masterClusterConfigurationService = masterClusterConfigurationService;
         this.logger = logger;
 
-        lockKeys = new JobMasterLockKeys(clusterConnConfig.ClusterId);
+        lockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
     }
     
     public async Task<BucketRecord?> ScheduleAsync(JobRecord rawModel)

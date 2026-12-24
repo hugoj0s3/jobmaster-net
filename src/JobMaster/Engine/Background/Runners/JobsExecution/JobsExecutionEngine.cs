@@ -146,7 +146,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         this.logger = backgroundAgentWorker.GetClusterAwareService<IJobMasterLogger>();
         this.retryDecider = new JobRetryDecider(backgroundAgentWorker.ClusterConnConfig.CastToEngineConfig(), backgroundAgentWorker.MainServiceProvider, logger, StopControlFactory);
 
-        this.lockKeys = new JobMasterLockKeys(backgroundAgentWorker.ClusterConnConfig.ClusterId);
+        this.lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
         this.bucketId = bucketId;
         this.priority = priority;
 
