@@ -164,7 +164,6 @@ public class MasterBucketsServiceTests
 
         var keys = JobMasterSentinelKeys.For(clusterId);
         sentinel.Verify(x => x.NotifyChanges(keys.AllBuckets()), Times.Once);
-        sentinel.Verify(x => x.NotifyChanges(keys.Bucket(created.Id)), Times.Once);
     }
 
     [Fact]
@@ -249,7 +248,7 @@ public class MasterBucketsServiceTests
         dispatcher.Verify(x => x.DestroyBucketAsync(It.Is<AgentConnectionIdRecord>(a => a.IdValue == agent.IdValue), bucket.Id), Times.Once);
 
         var keys = JobMasterSentinelKeys.For(clusterId);
-        sentinel.Verify(x => x.NotifyChanges(keys.Bucket(bucket.Id)), Times.Once);
+        sentinel.Verify(x => x.NotifyChanges(keys.AllBuckets()), Times.Once);
     }
 
     [Fact]

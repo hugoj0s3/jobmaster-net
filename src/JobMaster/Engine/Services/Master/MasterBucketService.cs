@@ -95,7 +95,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
         }
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
-        this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(bucketId));
 
         await masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.Bucket, bucketId);
         await allBucketsSnapshot.RefreshAfterWriteAsync();
@@ -125,7 +124,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             type.ToPublic());
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
-        this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(bucketModel.Id));
 
         var genericRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Bucket, bucketModel.Id, bucketModel);
         await masterGenericRecordRepository.InsertAsync(genericRecord);
@@ -143,7 +141,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             return;
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
-        this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(model.Id));
 
         var genericRecord = GenericRecordEntries.Create(
             ClusterConnConfig.ClusterId,
@@ -163,7 +160,6 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             return;
 
         this.masterChangesSentinelService.NotifyChanges(sentinelKeys.AllBuckets());
-        this.masterChangesSentinelService.NotifyChanges(sentinelKeys.Bucket(model.Id));
 
         var genericRecord = GenericRecordEntries.Create(
             ClusterConnConfig.ClusterId,

@@ -59,6 +59,10 @@ after a change, the next call reloaded all buckets inline (other callers waiting
   After its own create, update or destroy the service refreshes the snapshot (`RefreshAfterWrite`), so the process
   sees its change right away. Unused dependencies removed from its constructor (distributed locker, cluster
   configuration service, in-memory cache). `JobMasterConstants.SnapshotCheckInterval` (added this release) removed.
+- **Leftovers removed:** the per-bucket sentinel (`JobMasterSentinelKeys.Bucket(id)`, written on every bucket change
+  and no longer read: one database write less per change), the per-bucket cache key
+  (`JobMasterInMemoryKeys.Bucket(id)`) and the sync `SentinelCachedReader.GetOrFetch` (the snapshot uses only
+  `GetOrFetchAsync`).
 - **`GenericRecordEntries.DeepClone`** (used by `JobMasterInMemoryCache` on every set and get) now copies a
   `Dictionary<,>`; before, one came out empty.
 - **Tests:** `MasterBucketsServiceTests`: select (sync and async) loads once, `Get` returns copies, an update is seen

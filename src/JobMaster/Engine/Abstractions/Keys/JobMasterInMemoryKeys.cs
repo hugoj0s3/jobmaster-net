@@ -16,7 +16,6 @@ internal class JobMasterInMemoryKeys : JobMasterKeyManager
     public string AgentConnections => CreateKey("AgentConnections");
 
     public string AllBuckets() => CreateKey("AllBuckets");
-    public string Bucket(string id) => CreateKey($"Bucket:{id}");
     
     public string AllAgentsWorkers() => CreateKey("AllAgentsWorkers");
     
