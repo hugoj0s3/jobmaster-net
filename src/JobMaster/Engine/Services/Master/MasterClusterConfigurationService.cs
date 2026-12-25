@@ -49,7 +49,7 @@ internal class MasterClusterConfigurationService : JobMasterClusterAwareComponen
             sentinelKey: sentinelKeys.GetMasterConfiguration(),
             load: LoadAsync,
             checkInterval: JobMasterConstants.ClusterConfigurationAllowDiscrepancy,
-            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
+            maxAge: JobMasterConstants.MasterRecordsMaxAge);
     }
 
     public ClusterConfigurationRecord? Get()

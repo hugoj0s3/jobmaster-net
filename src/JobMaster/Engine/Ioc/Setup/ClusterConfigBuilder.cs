@@ -260,6 +260,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         clusterServiceRegistration.AddJobMasterComponent<IWorkerClusterOperations, WorkerClusterOperations>();
         clusterServiceRegistration.AddJobMasterComponent<IMasterAgentConnectionService, MasterAgentConnectionService>();
         clusterServiceRegistration.AddJobMasterComponent<IMasterHostService, MasterHostService>();
+        clusterServiceRegistration.AddJobMasterComponent<IMasterSignalService, MasterSignalService>();
 
         // Before the providers, so their registrations replace the engine's.
         EngineRunners.AddDefaults(clusterServiceRegistration);

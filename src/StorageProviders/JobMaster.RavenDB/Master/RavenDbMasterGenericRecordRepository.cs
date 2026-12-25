@@ -29,6 +29,9 @@ internal sealed class RavenDbMasterGenericRecordRepository : JobMasterClusterAwa
         MasterGenericRecordGroupIds.AgentWorker,
         MasterGenericRecordGroupIds.AgentConnection,
         MasterGenericRecordGroupIds.ClusterConfiguration,
+        MasterGenericRecordGroupIds.JobAbortSignal,
+        MasterGenericRecordGroupIds.WorkerGracefulStopSignal,
+        MasterGenericRecordGroupIds.WorkerImmediateStopSignal,
     };
 
     private readonly IDocumentStore store;

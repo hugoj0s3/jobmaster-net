@@ -57,7 +57,7 @@ internal class MasterAgentConnectionService : JobMasterClusterAwareComponent, IM
             sentinelKey: sentinelKeys.AgentConnections(),
             load: LoadAllAgentConnectionsAsync,
             checkInterval: JobMasterConstants.AgentConnectionsAllowDiscrepancy,
-            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
+            maxAge: JobMasterConstants.MasterRecordsMaxAge);
     }
 
     public async Task<AgentConnectionRecord> SaveConnectionAsync(

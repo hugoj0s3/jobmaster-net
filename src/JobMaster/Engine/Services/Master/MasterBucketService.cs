@@ -70,7 +70,7 @@ internal class MasterBucketsService : JobMasterClusterAwareComponent, IMasterBuc
             sentinelKey: sentinelKeys.AllBuckets(),
             load: LoadAllBucketsAsync,
             checkInterval: JobMasterConstants.BucketAllowDiscrepancy,
-            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
+            maxAge: JobMasterConstants.MasterRecordsMaxAge);
     }
 
     public async Task DestroyAsync(string bucketId)

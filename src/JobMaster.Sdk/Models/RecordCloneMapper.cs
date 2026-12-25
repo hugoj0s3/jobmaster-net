@@ -17,6 +17,8 @@ internal static partial class RecordCloneMapper
 
     public static partial HostRecord Clone(HostRecord source);
 
+    public static partial SignalRecord Clone(SignalRecord source);
+
     public static ClusterConfigurationRecord Clone(ClusterConfigurationRecord source)
     {
         var clone = CloneMembers(source);

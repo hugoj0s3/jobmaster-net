@@ -51,7 +51,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
             sentinelKey: sentinelKeys.Hosts(),
             load: LoadAllHostsAsync,
             checkInterval: JobMasterConstants.HostsAllowDiscrepancy,
-            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
+            maxAge: JobMasterConstants.MasterRecordsMaxAge);
     }
 
     public async Task<IList<HostRecord>> QueryAllAsync()

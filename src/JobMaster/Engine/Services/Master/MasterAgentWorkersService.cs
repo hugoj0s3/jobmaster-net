@@ -56,7 +56,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
             sentinelKey: sentinelKeys.AgentsAndWorkers(),
             load: LoadAllAgentWorkersAsync,
             checkInterval: JobMasterConstants.AgentWorkersAllowDiscrepancy,
-            maxAge: JobMasterConstants.DefaultCacheEntryExpiry);
+            maxAge: JobMasterConstants.MasterRecordsMaxAge);
     }
     
     public IList<AgentWorkerRecord> QueryWorkers(string? agentConnectionId = null, bool useCache = true)

@@ -50,6 +50,23 @@ public static class JobMasterConstants
     /// </summary>
     public static readonly TimeSpan AgentConnectionsAllowDiscrepancy = TimeSpan.FromSeconds(10);
     
+    /// <summary>
+    /// How often each process checks whether the signals of a type changed (and reloads them if so). Short: a signal
+    /// asks for an abort or a stop, so it should be seen within seconds.
+    /// </summary>
+    public static readonly TimeSpan SignalsAllowDiscrepancy = TimeSpan.FromSeconds(5);
+
+    /// <summary>The signals of a type are reloaded at least this often, even when no change was seen.</summary>
+    public static readonly TimeSpan SignalsMaxAge = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Buckets, workers, connections, hosts and the cluster configuration are reloaded at least this often, even when
+    /// no change was seen: the longest a change missed by a process stays unseen (e.g. a save that committed later
+    /// than the sentinel's padding, or a database node behind on replication). Reads never wait for it: they use the
+    /// current list while it reloads.
+    /// </summary>
+    public static readonly TimeSpan MasterRecordsMaxAge = TimeSpan.FromMinutes(15);
+
     public static readonly TimeSpan MinBucketStatusTransitionInterval = BucketAllowDiscrepancy.Add(TimeSpan.FromSeconds(5));
     
     public static readonly TimeSpan DurationToLockRecords = TimeSpan.FromMinutes(5);

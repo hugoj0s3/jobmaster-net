@@ -64,6 +64,11 @@ public static class MasterGenericRecordGroupIds
     public const string AgentConnectionHeartbeat = "AgentConnectionHeartbeat";
     public const string HostHeartbeat = "HostHeartbeat";
 
+    /// <summary>One group per <see cref="SignalType"/>, entry id = the resource's id, so each type loads on its own.</summary>
+    public const string JobAbortSignal = "JobAbortSignal";
+    public const string WorkerGracefulStopSignal = "WorkerGracefulStopSignal";
+    public const string WorkerImmediateStopSignal = "WorkerImmediateStopSignal";
+
     /// <summary>A job's metadata, entry id = job id (<c>N</c> format). Written by providers that index metadata for queries.</summary>
     public const string JobMetadata = "JobMasterMetadata";
 

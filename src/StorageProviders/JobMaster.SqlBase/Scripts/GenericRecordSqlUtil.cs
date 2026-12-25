@@ -25,6 +25,9 @@ internal class GenericRecordSqlUtil
             { MasterGenericRecordGroupIds.AgentWorkerHeartbeat, "_runtime" },
             { MasterGenericRecordGroupIds.AgentConnectionHeartbeat, "_runtime" },
             { MasterGenericRecordGroupIds.HostHeartbeat, "_runtime" },
+            { MasterGenericRecordGroupIds.JobAbortSignal, "_runtime" },
+            { MasterGenericRecordGroupIds.WorkerGracefulStopSignal, "_runtime" },
+            { MasterGenericRecordGroupIds.WorkerImmediateStopSignal, "_runtime" },
             
             { MasterGenericRecordGroupIds.JobMetadata, "_job_metadata" },
             { MasterGenericRecordGroupIds.RecurringScheduleMetadata, "_rs_metadata" },

@@ -6,6 +6,31 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Signals: requests to the process that owns a job or a worker (2026-12-25)
+Aborting a running job or stopping a worker can only be done by the process that owns it, so another process (the
+API, another worker) needs a way to ask. This adds the storage and the service; nothing sends or reads signals yet
+(aborting jobs, stopping workers and their API endpoints come next).
+- **Sdk:** `IMasterSignalService` (`SendAsync`, `AckAsync`, `GetAsync(type, params resourceIds)`), `SignalRecord`
+  (`IJobMasterCloneable`, `Data` as `IDictionary<string, string>`), `SignalType` (`JobAbort`, `WorkerGracefulStop`,
+  `WorkerImmediateStop`), the groups `JobAbortSignal`, `WorkerGracefulStopSignal` and `WorkerImmediateStopSignal`, and
+  `JobMasterConstants.SignalsAllowDiscrepancy` (5 s) and `SignalsMaxAge` (1 min).
+- **`MasterSignalService`** (engine): one signal per type and resource, entry ID = resource ID; a send replaces it,
+  an ack deletes it (a stored signal means "not done yet"). The `SignalRecord` itself is stored, like the worker
+  record; `Data` is one JSON value, so a replaced signal can't keep old keys. `SendAsync` refuses an empty resource ID
+  and an `ExpiresAt` that has passed.
+- **Read only from memory:** one `SentinelRefreshedSnapshot` per type (sentinel and cache key `{type}Signals`),
+  checked every 5 s and reloaded at least every minute, so a change to one type doesn't reload the others and a
+  process that never reads signals never queries them. Signals that expire while in memory are left out. Whoever acts
+  on a signal checks it against the resource, since the copy can be a few seconds old.
+- **The sentinel is notified before the write**, like the other master records: if the notify fails, nothing is
+  written.
+- **Providers:** the SQL providers keep the three groups in the `_runtime` tables, with the heartbeats; RavenDB waits
+  for its index when loading them, like the other groups read through the cache.
+- **Tests:** `MasterSignalServiceTests` (a new reader sees sends and acks; a second send replaces the data whole;
+  `GetAsync` with and without IDs; a signal that expires in memory is hidden; validation; notify before the write; a
+  failed notify saves nothing) and
+  `RepositorySignalsConformanceTests` for Postgres, MySQL, SQL Server and RavenDB (not run yet: they need Docker).
+
 #### Host statistics removed (2026-12-24)
 0.0.12 saved CPU, memory and disk figures on each host, but the only `IHostStatsProvider` was `NullHostStatsProvider`,
 which returned `null` for all of them. `KeepAliveHostRunner` still called `UpdateStatsAsync` every 5 s for each
@@ -43,7 +68,9 @@ callers waited (up to 2 s). A write cleared the writer's cached sentinel, so the
 - **Check intervals** are the resources' allowed discrepancies: workers and connections 10 s, hosts 30 s, cluster
   configuration 2 min, buckets `JobMasterConstants.BucketAllowDiscrepancy` 5 s (was `BucketFastAllowDiscrepancy`,
   10 s; `MinBucketStatusTransitionInterval` is 10 s instead of 15 s). `BucketDefaultAllowDiscrepancy` removed. Max
-  age: `DefaultCacheEntryExpiry`.
+  age: the new `JobMasterConstants.MasterRecordsMaxAge`, 15 min: the longest a change missed by a process stays unseen
+  (a save that committed later than the sentinel's 1 s padding, a database node behind on replication after a
+  failover). Reads don't wait for a reload.
 - **A process's own changes** are seen within the check interval, as in the other processes. Startup never relies
   on the in-memory copy, it reads fresh: `MasterBucketsService.CreateAsync` reads the worker with
   `GetWorkerFreshAsync`, `JobMasterRuntime` calls `GetFresh()` after saving the cluster configuration, and a worker

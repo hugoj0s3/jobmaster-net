@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using JobMaster.Sdk.Keys;
+using JobMaster.Sdk.Models;
 namespace JobMaster.Engine.Abstractions.Keys;
 
 internal class JobMasterSentinelKeys : JobMasterKeyManager
@@ -22,4 +23,6 @@ internal class JobMasterSentinelKeys : JobMasterKeyManager
     public string Hosts() => CreateKey("Hosts");
 
     public string AgentConnections() => CreateKey("AgentConnections");
+
+    public string Signals(SignalType type) => CreateKey($"{type}Signals");
 }
