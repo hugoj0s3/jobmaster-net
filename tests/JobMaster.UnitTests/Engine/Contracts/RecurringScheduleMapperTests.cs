@@ -4,7 +4,6 @@ using JobMaster.Extensibility;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.SqlBase.Models.RecurringSchedules;
 using JobMaster.Engine.RecurrenceExpressions;

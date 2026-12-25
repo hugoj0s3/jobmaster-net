@@ -1,5 +1,4 @@
 using JobMaster.Engine.Abstractions.Models.Agents;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Models;
 using Riok.Mapperly.Abstractions;
 using JobMaster.Engine.Models;

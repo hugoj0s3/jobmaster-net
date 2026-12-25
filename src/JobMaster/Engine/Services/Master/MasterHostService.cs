@@ -6,7 +6,6 @@ using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
 using JobMaster.Engine.Utils.Extensions;
@@ -26,7 +25,6 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
     private readonly IMasterGenericRecordRepository masterGenericRecordRepository;
     private readonly IMasterHeartbeatService masterHeartbeatService;
     private readonly IMasterChangesSentinelService masterChangesSentinelService;
-    private readonly IHostStatsProvider hostStatsProvider;
     private readonly JobMasterSentinelKeys sentinelKeys;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
     private readonly SentinelRefreshedSnapshot<HostRecord> allHostsSnapshot;
@@ -37,13 +35,11 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
         IMasterHeartbeatService masterHeartbeatService,
         IMasterChangesSentinelService masterChangesSentinelService,
         IClusterStorageExceptionClassifier exceptionClassifier,
-        IHostStatsProvider hostStatsProvider,
         SentinelRefreshedSnapshotFactory snapshotFactory) : base(clusterConnConfig)
     {
         this.masterGenericRecordRepository = masterGenericRecordRepository;
         this.masterHeartbeatService = masterHeartbeatService;
         this.masterChangesSentinelService = masterChangesSentinelService;
-        this.hostStatsProvider = hostStatsProvider;
 
         sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
 
@@ -78,8 +74,7 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
     {
         var hostId = new HostIdRecord(ClusterConnConfig.ClusterId, Environment.MachineName);
         var process = Process.GetCurrentProcess();
-        var hostStats = await CaptureStatsAsync(hostId, process);
-       
+
         var record = new HostRecord
         {
             ClusterId = ClusterConnConfig.ClusterId,
@@ -87,13 +82,8 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
             HostDisplayName = hostId.HostDisplayName,
             ProcessId = process.Id.ToString(),
             CreatedAt = DateTime.UtcNow,
-            StatisticsAt = DateTime.UtcNow,
             OsDescription = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
-            CpuUsagePercent = hostStats.CpuUsagePercent,
-            DiskAvailableBytes = hostStats.DiskAvailableBytes,
-            MemoryTotalBytes = hostStats.MemoryTotalBytes,
-            MemoryUsedBytes = hostStats.MemoryUsedBytes,
-            ProcessorCount = hostStats.ProcessorCount,
+            ProcessorCount = Environment.ProcessorCount,
         };
 
         var genericRecord =
@@ -104,30 +94,6 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
 
         record.LastHeartbeat = record.CreatedAt;
         return record;
-    }
-
-    public async Task UpdateStatsAsync(string hostId)
-    {
-        var host = (await allHostsSnapshot.QueryAsync()).Where(x => x.Id == hostId).FirstOrDefault();
-        if (host == null)
-        {
-            return;
-        }
-
-        var hostStats = await CaptureStatsAsync(HostIdRecord.Recover(host.HostDisplayName, hostId));
-        host.CpuUsagePercent = hostStats.CpuUsagePercent;
-        host.DiskAvailableBytes = hostStats.DiskAvailableBytes;
-        host.MemoryTotalBytes = hostStats.MemoryTotalBytes;
-        host.MemoryUsedBytes = hostStats.MemoryUsedBytes;
-        host.StatisticsAt = hostStats.StatisticsAt;
-        
-        var genericRecord =
-            GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.Host, host.Id, host);
-
-        masterChangesSentinelService.NotifyChanges(sentinelKeys.Hosts());
-        await masterGenericRecordRepository.UpsertAsync(genericRecord);
-
-        masterHeartbeatService.Heartbeat(ResourceHeartbeatType.Host, hostId);
     }
 
     public async Task DeleteHostsAsync(IList<string> hostIds)
@@ -150,9 +116,4 @@ internal class MasterHostService : JobMasterClusterAwareComponent, IMasterHostSe
 
     private static DateTime ResolveLastHeartbeat(DateTime? lastHeartbeatAt, DateTime createdAt)
         => lastHeartbeatAt.HasValue && lastHeartbeatAt.Value > createdAt ? lastHeartbeatAt.Value : createdAt;
-
-    private async Task<HostStatsInfo> CaptureStatsAsync(HostIdRecord hostId, Process? process = null)
-    {
-        return await hostStatsProvider.GetStatsAsync();
-    }
 }

@@ -6,6 +6,25 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Host statistics removed (2026-12-24)
+0.0.12 saved CPU, memory and disk figures on each host, but the only `IHostStatsProvider` was `NullHostStatsProvider`,
+which returned `null` for all of them. `KeepAliveHostRunner` still called `UpdateStatsAsync` every 5 s for each
+worker (without awaiting it): each call wrote the hosts sentinel and the whole host row, so every process reloaded the
+host list. Machine metrics belong to monitoring tools (OpenTelemetry, Prometheus, ...). A dashboard that shows them
+later reads them from there and matches a host by `HostDisplayName` and `ProcessId` (their `host.name` and
+`process.pid`).
+- **Removed:** `HostRecord.StatisticsAt`, `CpuUsagePercent`, `DiskAvailableBytes`, `MemoryTotalBytes` and
+  `MemoryUsedBytes`, and `IMasterHostService.UpdateStatsAsync` (Sdk); `IHostStatsProvider`, `NullHostStatsProvider`,
+  `HostStatsInfo` and `HostStatsInput` (engine). `MasterHostService` no longer takes the provider.
+- **`ProcessorCount`** is `Environment.ProcessorCount`, set when the host registers (it was always `null`).
+- **`KeepAliveHostRunner`** only sends the heartbeat.
+- Hosts saved by 0.0.12 read the same; their statistics keys are ignored.
+- **API:** `ApiHostModel` loses `statisticsAt`, `cpuUsagePercent`, `memoryTotalBytes`, `memoryUsedBytes` and
+  `diskAvailableBytes`. The dashboard's hosts pages and `schema.d.ts` are unchanged for now: the CPU and memory cards
+  and columns show "N/A", as they always did.
+- The `JobMaster.Engine.Abstractions.Models.Hosts` namespace is gone; its unused `using` was removed from 23 files.
+- **Tests:** the `KeepAliveHostRunner` stats test removed.
+
 #### Master resources kept in memory and refreshed in the background (2026-12-24)
 In 0.0.12 buckets, workers, agent connections, hosts and the cluster configuration were read through
 `SentinelCachedReader`, with an `allowedDiscrepancy` per call. `SelectBucket` ran for every scheduled job and, through

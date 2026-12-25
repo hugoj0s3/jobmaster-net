@@ -10,8 +10,7 @@ namespace JobMaster.UnitTests.Background.Runners;
 /// <summary>
 /// Unit tests for <see cref="KeepAliveWorkerRunner"/>, <see cref="KeepAliveAgentConnectionRunner"/>,
 /// and <see cref="KeepAliveHostRunner"/>.
-/// Covers: successful heartbeat emission with the correct resource type and ID, and the host
-/// runner's additional <c>UpdateStatsAsync</c> call on every tick.
+/// Covers: successful heartbeat emission with the correct resource type and ID.
 /// </summary>
 public class KeepAliveRunnersTests
 {
@@ -73,16 +72,5 @@ public class KeepAliveRunnersTests
         result.Status.Should().Be(TickResultStatus.Success);
         f.HeartbeatService.HeartbeatCalls.Should().ContainSingle(
             c => c.Type == ResourceHeartbeatType.Host && c.ResourceId == expectedId);
-    }
-
-    [Fact]
-    public async Task KeepAliveHostRunner_OnTickAsync_ShouldCallUpdateStats()
-    {
-        var f = RunnerFixture.Create();
-
-        var runner = new KeepAliveHostRunner(f.Worker.Object);
-        await runner.OnTickAsync(CancellationToken.None);
-
-        f.HostService.UpdateStatsCallCount.Should().Be(1);
     }
 }

@@ -5,7 +5,6 @@ using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
@@ -60,11 +59,9 @@ public class MasterHostServiceTests
             .Returns(new Dictionary<string, DateTime?>());
 
         var exceptionClassifier = new Mock<IClusterStorageExceptionClassifier>(MockBehavior.Loose);
-        var statsProvider = new Mock<IHostStatsProvider>(MockBehavior.Loose);
-        statsProvider.Setup(x => x.GetStatsAsync()).ReturnsAsync(new HostStatsInfo());
 
         MasterHostService NewService() => new(
-            clusterConfig, repo.Object, heartbeat.Object, sentinel, exceptionClassifier.Object, statsProvider.Object,
+            clusterConfig, repo.Object, heartbeat.Object, sentinel, exceptionClassifier.Object,
             new SentinelRefreshedSnapshotFactory(cache, sentinel, Mock.Of<IJobMasterLogger>()));
 
         var sut = NewService();

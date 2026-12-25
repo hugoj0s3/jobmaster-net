@@ -7,7 +7,6 @@ using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Cache;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Master;
 using Moq;
 using JobMaster.Engine.Services.Master;

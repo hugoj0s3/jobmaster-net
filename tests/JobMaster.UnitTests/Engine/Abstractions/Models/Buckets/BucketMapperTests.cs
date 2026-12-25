@@ -1,7 +1,6 @@
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Models;
 using Xunit;
 

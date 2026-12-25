@@ -15,7 +15,6 @@ using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Sdk.Cancellation;
 using JobMaster.Engine.Background.Runners;

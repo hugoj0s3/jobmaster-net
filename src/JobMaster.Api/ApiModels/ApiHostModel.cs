@@ -19,16 +19,6 @@ internal class ApiHostModel
     public DateTime? LastHeartbeat { get; set; }
     /// <summary>UTC timestamp when the host was first registered.</summary>
     public DateTime CreatedAt { get; set; }
-    /// <summary>UTC timestamp of the last statistics collection on this host.</summary>
-    public DateTime? StatisticsAt { get; set; }
-    /// <summary>CPU usage percentage at last statistics collection.</summary>
-    public double? CpuUsagePercent { get; set; }
-    /// <summary>Total physical memory in bytes.</summary>
-    public long? MemoryTotalBytes { get; set; }
-    /// <summary>Used physical memory in bytes at last statistics collection.</summary>
-    public long? MemoryUsedBytes { get; set; }
-    /// <summary>Available disk space in bytes at last statistics collection.</summary>
-    public long? DiskAvailableBytes { get; set; }
     /// <summary>Whether the host is currently alive (sending heartbeats).</summary>
     public bool IsAlive { get; set; }
 
@@ -42,11 +32,6 @@ internal class ApiHostModel
             OsDescription = host.OsDescription,
             LastHeartbeat = host.LastHeartbeat,
             CreatedAt = host.CreatedAt,
-            StatisticsAt = host.StatisticsAt == default ? null : host.StatisticsAt,
-            CpuUsagePercent = host.CpuUsagePercent,
-            MemoryTotalBytes = host.MemoryTotalBytes,
-            MemoryUsedBytes = host.MemoryUsedBytes,
-            DiskAvailableBytes = host.DiskAvailableBytes,
             ProcessorCount = host.ProcessorCount,
             IsAlive = host.IsAlive(),
         };

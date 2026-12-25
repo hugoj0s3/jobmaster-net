@@ -1,6 +1,5 @@
 using JobMaster.Sdk;
 using JobMaster.Sdk.Utils;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Sdk.Services;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions;

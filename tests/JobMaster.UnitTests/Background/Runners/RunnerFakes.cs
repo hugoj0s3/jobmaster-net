@@ -7,7 +7,6 @@ using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.Jobs;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Engine.Abstractions.Services;
@@ -824,7 +823,6 @@ internal static class RunnerFakes
 
         public List<HostRecord> Hosts { get; } = new();
         public List<string> DeletedHostIds { get; } = new();
-        public int UpdateStatsCallCount { get; private set; }
 
         public Task<IList<HostRecord>> QueryAllAsync()
             => Task.FromResult<IList<HostRecord>>(Hosts);
@@ -833,12 +831,6 @@ internal static class RunnerFakes
         {
             Hosts.RemoveAll(h => hostIds.Contains(h.Id));
             DeletedHostIds.AddRange(hostIds);
-            return Task.CompletedTask;
-        }
-
-        public Task UpdateStatsAsync(string hostId)
-        {
-            UpdateStatsCallCount++;
             return Task.CompletedTask;
         }
 

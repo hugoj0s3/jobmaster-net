@@ -1,8 +1,9 @@
 namespace JobMaster.Sdk.Models;
 
 /// <summary>
-/// A process running JobMaster in a cluster, with its last captured resource statistics. Saved as it is in a generic
-/// record entry: renaming or retyping a property changes what is stored.
+/// A process running JobMaster in a cluster, described once when it registers. <see cref="HostDisplayName"/> (the
+/// machine name) and <see cref="ProcessId"/> are what metrics tools call <c>host.name</c> and <c>process.pid</c>.
+/// Saved as it is in a generic record entry: renaming or retyping a property changes what is stored.
 /// </summary>
 public class HostRecord : IJobMasterCloneable<HostRecord>
 {
@@ -18,11 +19,6 @@ public class HostRecord : IJobMasterCloneable<HostRecord>
     public DateTime LastHeartbeat { get; set; }
 
     public DateTime CreatedAt { get; set; }
-    public DateTime StatisticsAt { get; set; }
-    public double? CpuUsagePercent { get; set; }
-    public long? DiskAvailableBytes { get; set; }
-    public long? MemoryTotalBytes { get; set; }
-    public long? MemoryUsedBytes { get; set; }
 
     public HostRecord Clone() => RecordCloneMapper.Clone(this);
 }

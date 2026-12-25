@@ -3,7 +3,6 @@ using JobMaster.Sdk.Utils;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Abstractions.Models.Agents;
 using JobMaster.Engine.Abstractions.Models.Buckets;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Models;
 using JobMaster.Engine.Utils;
 using JobMaster.Sdk.Models;

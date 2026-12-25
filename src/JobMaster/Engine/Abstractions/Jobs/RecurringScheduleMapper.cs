@@ -1,7 +1,6 @@
 using JobMaster.Extensibility;
 using JobMaster.Engine.Models;
 using JobMaster.Engine.Abstractions.Models.Agents;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Abstractions.Models.RecurringSchedules;
 using JobMaster.Sdk.Models;
 using Riok.Mapperly.Abstractions;

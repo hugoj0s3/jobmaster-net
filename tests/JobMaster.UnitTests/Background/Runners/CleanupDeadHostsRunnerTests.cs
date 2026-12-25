@@ -2,7 +2,6 @@ using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Runners;
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Background;
-using JobMaster.Engine.Abstractions.Models.Hosts;
 using JobMaster.Engine.Background.Runners;
 
 namespace JobMaster.UnitTests.Background.Runners;
