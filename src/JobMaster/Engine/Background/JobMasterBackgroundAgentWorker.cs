@@ -360,6 +360,36 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
         await Task.WhenAll(this.RunnerLifeCycles.Snapshot().Select(StopLifeCycleAsync));
 
         await MarkOwnedBucketsAsLostAsync();
+
+        await AckStopSignalsAsync();
+    }
+
+    // The stop is done and the buckets are handed over: a stop signal for this worker is done with. Read from memory,
+    // so only one this process already saw is acked; one sent later expires on its own (worker IDs aren't reused).
+    private async Task AckStopSignalsAsync()
+    {
+        try
+        {
+            var signalService = this.GetClusterAwareService<IMasterSignalService>();
+            await AckStopSignalAsync(signalService, SignalType.WorkerImmediateStop);
+            await AckStopSignalAsync(signalService, SignalType.WorkerGracefulStop);
+        }
+        catch (Exception e)
+        {
+            logger.Warn("Couldn't ack the worker's stop signals; they expire on their own.", JobMasterLogCategory.AgentWorker, this.AgentWorkerId, exception: e);
+        }
+    }
+
+    private async Task AckStopSignalAsync(IMasterSignalService signalService, SignalType type)
+    {
+        var signals = await signalService.GetAsync(type, this.AgentWorkerId);
+        if (signals.Count == 0)
+        {
+            return;
+        }
+
+        var resourceIds = new List<string> { this.AgentWorkerId };
+        await signalService.AckAsync(type, resourceIds);
     }
 
     private async Task StopLifeCycleAsync(RunnerLifeCycle lifeCycle)

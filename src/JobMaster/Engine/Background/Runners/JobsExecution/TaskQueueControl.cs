@@ -276,6 +276,27 @@ internal class TaskQueueControl<T> : ITaskQueueControl<T>, IDisposable
     }
 
     /// <inheritdoc/>
+    public IList<T> PullWaiting(int limit)
+    {
+        var pulledItems = new List<ITaskQueueItem<T>>();
+        lock (syncLock)
+        {
+            if (isShuttingDown) return new List<T>();
+
+            while (pulledItems.Count < limit && WaitingQueue.Count > 0)
+            {
+                var item = WaitingQueue.Dequeue();
+                itemIds.Remove(item.Id);
+                pulledItems.Add(item);
+            }
+        }
+
+        // Never started: only their values go back; their stop controls are linked to the runner's, so release them.
+        var values = pulledItems.Select(x => x.Value).ToList();
+        pulledItems.ForEach(x => x.Dispose());
+        return values;
+    }
+
     public IEnumerable<TimeSpan> GetRunningTimeouts()
     {
         lock (syncLock)

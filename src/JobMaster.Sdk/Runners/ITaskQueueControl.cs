@@ -79,6 +79,13 @@ public interface ITaskQueueControl<T>
     Task<IList<T>> ShutdownAsync();
 
     /// <summary>
+    /// Takes up to <paramref name="limit"/> items out of the waiting queue, oldest first, and returns their values
+    /// (disposing the items): none of them starts. Running items and the queue itself are left as they are. Returns an
+    /// empty list while shutting down.
+    /// </summary>
+    IList<T> PullWaiting(int limit);
+
+    /// <summary>
     /// Returns the configured <see cref="ITaskQueueItem{T}.Timeout"/> of each currently
     /// occupied running slot. Used by the engine to compute the postpone time span.
     /// </summary>

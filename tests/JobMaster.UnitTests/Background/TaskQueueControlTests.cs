@@ -452,6 +452,38 @@ public class TaskQueueControlTests
         timeouts.Should().NotContain(waitingTimeout);
     }
 
+    // ── PullWaiting ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public void PullWaiting_TakesTheOldestWaitingUpToTheLimit_AndLeavesTheRunningOne()
+    {
+        using var sut = CreateSingleSlot(); // 1 slot, 5 waiting
+        var running = MakeItem("running-value");
+        var waiting1 = MakeItem("waiting-value-1");
+        var waiting2 = MakeItem("waiting-value-2");
+        var waiting3 = MakeItem("waiting-value-3");
+        sut.Enqueue(running);
+        sut.Enqueue(waiting1);
+        sut.Enqueue(waiting2);
+        sut.Enqueue(waiting3);
+        sut.StartQueuedTasksIfHasSlotAvailable(); // running → slot
+
+        var pulled = sut.PullWaiting(2);
+
+        pulled.Should().Equal("waiting-value-1", "waiting-value-2");
+        sut.Contains(waiting1.Id).Should().BeFalse();
+        sut.Contains(waiting2.Id).Should().BeFalse();
+        sut.Contains(running.Id).Should().BeTrue();
+        sut.CountWaiting().Should().Be(1);
+
+        running.Complete();
+        sut.StartQueuedTasksIfHasSlotAvailable(); // the freed slot goes to the one left, never to a pulled one
+
+        waiting3.IsStarted.Should().BeTrue();
+        waiting1.IsStarted.Should().BeFalse();
+        waiting2.IsStarted.Should().BeFalse();
+    }
+
     // ── ShutdownAsync ─────────────────────────────────────────────────────────
 
     [Fact]

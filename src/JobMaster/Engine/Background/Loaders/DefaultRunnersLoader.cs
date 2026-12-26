@@ -12,6 +12,9 @@ internal sealed class DefaultRunnersLoader : IRunnersLoader
 {
     public async Task LoadAsync(IJobMasterBackgroundAgentWorker worker)
     {
+        // Every worker, whatever the modes: a stop signal must reach it.
+        await worker.StartRunnerAsync<IWorkerStopCoordinatorRunner>();
+
         switch (worker.ClusterMode)
         {
             case ClusterConfigurationRecordMode.Migrating:
@@ -117,7 +120,6 @@ internal sealed class DefaultRunnersLoader : IRunnersLoader
     {
         await worker.StartRunnerAsync<IAssignJobsToBucketsRunner>();
         await worker.StartRunnerAsync<IHeldOnMasterDeadlineTimeoutJobsRunner>();
-        await worker.StartRunnerAsync<IWorkerStopCoordinatorRunner>();
         await worker.StartRunnerAsync<IMarkBucketAsLostRunner>();
         await worker.StartRunnerAsync<IDestroyReadyToDeleteBucketsRunner>();
         await worker.StartRunnerAsync<IAssignedLostBucketsRunner>(TimeSpan.FromMinutes(1));

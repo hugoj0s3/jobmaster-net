@@ -53,6 +53,8 @@ internal static class JobsExecutionEngineFixture
         var jobs = new Mock<IMasterJobsService>(MockBehavior.Loose);
         var schedules = new Mock<IMasterRecurringSchedulesService>(MockBehavior.Loose);
         var buckets = new Mock<IMasterBucketsService>(MockBehavior.Loose);
+        // The engine's bucket is Active unless a test says otherwise (a later Setup on Get overrides this one).
+        buckets.Setup(x => x.Get(bucketId)).Returns(ActiveBucket(clusterId, bucketId));
         var logger = new Mock<IJobMasterLogger>(MockBehavior.Loose);
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Loose);
         var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);

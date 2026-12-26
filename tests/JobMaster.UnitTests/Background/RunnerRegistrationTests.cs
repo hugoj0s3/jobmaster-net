@@ -273,7 +273,6 @@ public class RunnerRegistrationTests
     {
         Started<IAssignJobsToBucketsRunner>(),
         Started<IHeldOnMasterDeadlineTimeoutJobsRunner>(),
-        Started<IWorkerStopCoordinatorRunner>(),
         Started<IMarkBucketAsLostRunner>(),
         Started<IDestroyReadyToDeleteBucketsRunner>(),
         Started<IAssignedLostBucketsRunner>(TimeSpan.FromMinutes(1)),
@@ -339,8 +338,9 @@ public class RunnerRegistrationTests
             Started<IHeldOnMasterDeadlineTimeoutJobsRunner>(),
         }.Concat(MigrationSet()));
 
+        // The stop runner comes first, on every worker.
         static object[] Case(ClusterConfigurationRecordMode clusterMode, AgentWorkerRecordMode mode, IEnumerable<StartedRunner> expected)
-            => new object[] { clusterMode, mode, expected.ToArray() };
+            => new object[] { clusterMode, mode, new[] { Started<IWorkerStopCoordinatorRunner>() }.Concat(expected).ToArray() };
     }
 
     [Theory]

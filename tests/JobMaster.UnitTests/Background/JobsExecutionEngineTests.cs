@@ -347,22 +347,58 @@ public class JobsExecutionEngineTests
 
         await f.Engine.PulseAsync();
 
-        // Both jobs must be upserted as HeldOnMaster — nothing should remain in OnBoardingControl.
-        f.SingleUpdateWatcher.Should().HaveCount(2);
-        f.SingleUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
-        f.SingleUpdateWatcher.Select(j => j.Id).Should()
+        // Both jobs must be saved as HeldOnMaster, in one bulk save — nothing should remain in OnBoardingControl.
+        f.BulkUpdateWatcher.Should().HaveCount(2);
+        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
+        f.BulkUpdateWatcher.Select(j => j.Id).Should()
             .BeEquivalentTo(new[] { job1.Id, job2.Id });
 
         f.Engine.OnBoardingControl.CountAvailability().Should().Be(f.BufferSize);
     }
 
     [Fact]
+    public async Task PulseAsync_WhenBucketCompleting_MovesTheTaskQueuesWaitingJobsToMaster_AndKeepsTheRunningOnes()
+    {
+        var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
+
+        // Every run slot holds a job that never ends; the first one that can't get a slot waits.
+        var running = new List<FakeTaskQueueItem<JobRecord>>();
+        while (f.Engine.TaskQueueControl.CountWaiting() == 0)
+        {
+            var job = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow);
+            var item = new FakeTaskQueueItem<JobRecord>(job);
+            f.Engine.TaskQueueControl.Enqueue(item);
+            f.Engine.TaskQueueControl.StartQueuedTasksIfHasSlotAvailable();
+            running.Add(item);
+        }
+
+        var firstWaiting = running[^1];
+        running.RemoveAt(running.Count - 1);
+        var secondWaitingJob = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow);
+        var secondWaiting = new FakeTaskQueueItem<JobRecord>(secondWaitingJob);
+        f.Engine.TaskQueueControl.Enqueue(secondWaiting);
+
+        f.Buckets.Setup(x => x.Get(f.BucketId))
+            .Returns(JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId));
+
+        await f.Engine.PulseAsync();
+
+        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
+        f.BulkUpdateWatcher.Select(j => j.Id).Should()
+            .BeEquivalentTo(new[] { firstWaiting.Value.Id, secondWaiting.Value.Id });
+        f.Engine.TaskQueueControl.CountWaiting().Should().Be(0);
+        f.Engine.TaskQueueControl.CountRunning().Should().Be(running.Count);
+        firstWaiting.IsStarted.Should().BeFalse();
+        secondWaiting.IsStarted.Should().BeFalse();
+        f.Ops.Verify(x => x.MarkBucketAsReadyToDrainAsync(f.BucketId), Times.Never); // still running
+    }
+
+    [Fact]
     public async Task PulseAsync_WhenBucketCompletingAndJobExceedsDeadline_ShouldStillAttemptToMoveToMaster()
     {
         // ExceedProcessDeadline is unreliable on transport-layer data — we no longer skip
-        // expired jobs during the Completing drain. Both jobs are moved to master and a
-        // version conflict (caught by the caller) is the signal that another runner already
-        // claimed an expired job.
+        // expired jobs during the Completing drain. Both jobs are moved to master; one another
+        // runner already claimed fails the version check and isn't saved.
         var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
 
         var expiredJob = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddMinutes(5));
@@ -379,20 +415,33 @@ public class JobsExecutionEngineTests
         await f.Engine.PulseAsync();
 
         // Both jobs are upserted as OnMaster — expired job is no longer silently skipped.
-        f.SingleUpdateWatcher.Should().HaveCount(2);
-        f.SingleUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
-        f.SingleUpdateWatcher.Select(j => j.Id).Should()
+        f.BulkUpdateWatcher.Should().HaveCount(2);
+        f.BulkUpdateWatcher.Should().AllSatisfy(j => j.Status.Should().Be(JobRecordStatus.OnMaster));
+        f.BulkUpdateWatcher.Select(j => j.Id).Should()
             .BeEquivalentTo(new[] { expiredJob.Id, validJob.Id });
     }
 
-    [Fact]
-    public async Task TryOnBoardingJobAsync_WhenBucketIsCompleting_ShouldMoveJobToMasterAndReturnMovedToMaster()
+    // ReadyToDrain and the later ones, or a deleted bucket (null): a job onboarded then would sit in an engine that no
+    // longer pulses.
+    [Theory]
+    [InlineData(BucketRecordStatus.Completing)]
+    [InlineData(BucketRecordStatus.ReadyToDrain)]
+    [InlineData(BucketRecordStatus.Draining)]
+    [InlineData(BucketRecordStatus.Lost)]
+    [InlineData(null)]
+    public async Task TryOnBoardingJobAsync_WhenBucketIsNotActive_ShouldMoveJobToMasterAndReturnMovedToMaster(BucketRecordStatus? status)
     {
         var f = JobsExecutionEngineFixture.Create();
         var job = JobsExecutionEngineFixture.CreateInBucketJob();
 
-        f.Buckets.Setup(x => x.Get(f.BucketId))
-            .Returns(JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId));
+        BucketRecord? bucket = null;
+        if (status.HasValue)
+        {
+            bucket = JobsExecutionEngineFixture.CompletingBucket(f.ClusterId, f.BucketId);
+            bucket.Status = status.Value;
+        }
+
+        f.Buckets.Setup(x => x.Get(f.BucketId)).Returns(bucket);
 
         var result = await f.Engine.TryOnBoardingJobAsync(job);
 

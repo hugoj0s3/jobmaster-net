@@ -36,7 +36,7 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 /// through scheduling, execution, deadline enforcement, and drain.
 ///
 /// <para><b>Onboarding</b> — <see cref="TryOnBoardingJobAsync"/> admits incoming jobs into
-/// a staging list (<c>jobsToFlush</c>). Jobs for a <see cref="BucketRecordStatus.Completing"/> bucket
+/// a staging list (<c>jobsToFlush</c>). Jobs for a bucket that isn't <see cref="BucketRecordStatus.Active"/>
 /// are immediately redirected to master. Jobs present in <c>recentlyHeldOnMasterIdsGuard</c>
 /// are skipped to prevent re-onboarding a job that was just moved to master, avoiding
 /// version conflicts. The guard entry expires after <see cref="ErrorHoldDuration"/>.</para>
@@ -69,7 +69,8 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 /// <see cref="ErrorHoldDuration"/> expiry window.</para>
 ///
 /// <para><b>Completing drain</b> — when the bucket enters <see cref="BucketRecordStatus.Completing"/>,
-/// <c>PullPendingJobsAsync</c> flushes pending jobs from <see cref="OnBoardingControl"/>
+/// <c>PullPendingJobsAsync</c> flushes pending jobs from <see cref="OnBoardingControl"/> and the waiting queue of
+/// <see cref="TaskQueueControl"/>
 /// back to master on each pulse. Once <see cref="IsIdle"/> confirms all four engine
 /// components are empty (staging, onboarding, waiting, running), the bucket is transitioned
 /// to <see cref="BucketRecordStatus.ReadyToDrain"/>.</para>
@@ -201,8 +202,10 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             return OnBoardingResult.MovedToMaster;
         }
 
+        // Only an Active bucket takes new jobs: Completing sends them to master, and so does any later status or a
+        // deleted bucket (a job onboarded then would sit here, since the engine no longer pulses).
         var bucket = masterBucketsService.Get(bucketId);
-        if (bucket?.Status == BucketRecordStatus.Completing)
+        if (bucket?.Status != BucketRecordStatus.Active)
         {
             payload.MarkAsHeldOnMaster();
             await this.UpdateSingleJobAsync(payload);
@@ -910,39 +913,50 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     }
 
     /// <summary>
-    /// Drains pending (not-yet-executing) jobs from <see cref="OnBoardingControl"/> back to
-    /// the master when the bucket is in <see cref="BucketRecordStatus.Completing"/> state.
-    /// Version conflicts during update indicate another runner already claimed the job;
-    /// if the bucket is no longer Completing, draining stops early.
+    /// Drains pending (not-yet-executing) jobs from <see cref="OnBoardingControl"/> and the waiting queue of
+    /// <see cref="TaskQueueControl"/> back to the master when the bucket is in <see cref="BucketRecordStatus.Completing"/> state,
+    /// in versioned bulk saves. A job that changed on master meanwhile (e.g. taken by a recovery runner after the bucket
+    /// was lost) isn't saved; one whose save failed is recovered by the deadline runner.
     /// </summary>
     private async Task PullPendingJobsAsync()
     {
-        var pendingJobs = OnBoardingControl.PullPending(this.backgroundAgentWorker.BucketBufferSize);
+        // Onboarding and the task queue's waiting jobs: none has started, so another worker runs them. The running ones
+        // finish here.
+        var onBoardingJobs = OnBoardingControl.PullPending(this.backgroundAgentWorker.BucketBufferSize);
+        var waitingJobs = TaskQueueControl.PullWaiting(this.backgroundAgentWorker.BucketBufferSize);
+        var pendingJobs = onBoardingJobs.Concat(waitingJobs).ToList();
+        if (pendingJobs.Count == 0)
+        {
+            return;
+        }
+
         foreach (var job in pendingJobs)
         {
+            job.MarkAsHeldOnMaster();
+        }
+
+        var notSavedCount = 0;
+        foreach (var partition in pendingJobs.Partition(MasterMaxBatchSize))
+        {
+            var partitionList = partition.ToList();
             try
             {
-                job.MarkAsHeldOnMaster();
-                await this.UpdateSingleJobAsync(job);
+                var updated = await backgroundAgentWorker.WorkerClusterOperations
+                    .ExecWithRetryAsync(o => o.BulkUpdateAsync(partitionList));
+                notSavedCount += partitionList.Count - updated.Count;
             }
-            catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.VersionConflict)
+            catch (Exception ex)
             {
-                // Bucket may have transitioned to Lost while cache still shows Completing.
-                // A drain/recovery runner likely already claimed this job — re-check bucket status and stop draining.
-                logger.Warn($"Version conflict moving JobId={job.Id.ToBase64()} to master during Completing drain. " +
-                            $"Job likely already claimed by drain/recovery runner (bucket may have transitioned to Lost).",
-                    JobMasterLogCategory.Job, job.Id);
-
-                await Task.Delay(TimeSpan.FromSeconds(1));
-
-                var bucket = this.masterBucketsService.Get(bucketId!);
-                if (bucket?.Status != BucketRecordStatus.Completing)
-                {
-                    break;
-                }
-
-                logger.Warn($"Bucket still in Completing state after conflict on JobId={job.Id.ToBase64()}. Conflict may be job-specific, continuing drain.", JobMasterLogCategory.Bucket, BucketId);
+                logger.Error($"Couldn't move {partitionList.Count} job(s) to master during the Completing drain; the deadline runner recovers them.",
+                    JobMasterLogCategory.Bucket, bucketId, ex);
             }
+        }
+
+        if (notSavedCount > 0)
+        {
+            logger.Warn($"{notSavedCount} job(s) not moved to master during the Completing drain: they changed on master " +
+                        "(probably taken by a recovery runner after the bucket was lost).",
+                JobMasterLogCategory.Bucket, bucketId);
         }
     }
 
@@ -976,8 +990,9 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 return;
             }
 
-            // The worker is stopping: don't start it (it may not finish, and the app's services may already be gone).
-            if (backgroundAgentWorker.StopImmediatelyRequested)
+            // The worker is stopping, gracefully or not: don't start it (it may not finish, and the app's services may
+            // already be gone). Only the jobs already running finish.
+            if (backgroundAgentWorker.StopImmediatelyRequested || backgroundAgentWorker.GracefulStopRequested)
             {
                 jobRawModel.MarkAsHeldOnMaster();
                 await this.UpdateSingleJobAsync(jobRawModel);
