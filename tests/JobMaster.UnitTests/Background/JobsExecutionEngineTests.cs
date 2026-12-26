@@ -806,6 +806,224 @@ public class JobsExecutionEngineTests
         f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Failed || j.NumberOfFailures > 0);
     }
 
+    // ── Abort ─────────────────────────────────────────────────────────────────
+    // A pulse reads the abort signals at most once a second: each test waits past that before the pulse that should see
+    // a new signal or ack one. The decision reads the job from master: StoreJob sets what that read returns.
+
+    [Fact]
+    public async Task Abort_WhenTheHandlerHonoursTheToken_EndsAbortedNotRetried_AndAcksTheSignal()
+    {
+        var f = ActiveFixture();
+        f.MasterHandler.RunUntilCancelled = true;
+        var job = await StartJobAsync(f);
+        StoreJob(f, job, JobRecordStatus.Processing);
+
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+
+        var aborted = f.SingleUpdateWatcher.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.Aborted).Subject;
+        aborted.NumberOfFailures.Should().Be(0);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.OnMaster || j.Status == JobRecordStatus.Failed);
+
+        await PulseAfterTheNextCheckAsync(f);
+        f.AckedAbortSignals.Should().Equal(JobAbortSignals.ResourceId(job.Id));
+        AssertControlsEmpty(f);
+    }
+
+    [Fact]
+    public async Task Abort_WhenTheHandlerIgnoresTheTokenThenThrows_EndsAbortedNotRetried()
+    {
+        var f = ActiveFixture();
+        f.MasterHandler.BlockUntil = new TaskCompletionSource();
+        f.MasterHandler.ShouldFail = _ => true;
+        var job = await StartJobAsync(f);
+        StoreJob(f, job, JobRecordStatus.Processing);
+
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+        await Task.Delay(TimeSpan.FromMilliseconds(300));
+
+        // Still running: the handler doesn't observe its token.
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Aborted);
+
+        f.MasterHandler.BlockUntil.SetResult();
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+
+        f.SingleUpdateWatcher.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.Aborted)
+            .Which.NumberOfFailures.Should().Be(0);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.OnMaster || j.Status == JobRecordStatus.Failed);
+    }
+
+    [Fact]
+    public async Task Abort_WhenTheHandlerIgnoresTheTokenThenFinishes_EndsSucceeded_AndAcksTheSignal()
+    {
+        var f = ActiveFixture();
+        f.MasterHandler.BlockUntil = new TaskCompletionSource();
+        var job = await StartJobAsync(f);
+        StoreJob(f, job, JobRecordStatus.Processing);
+
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+        f.MasterHandler.BlockUntil.SetResult();
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+
+        f.MasterHandler.ExecutionCount.Should().Be(1);
+        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobRecordStatus.Succeeded);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Aborted);
+
+        await PulseAfterTheNextCheckAsync(f);
+        f.AckedAbortSignals.Should().Equal(JobAbortSignals.ResourceId(job.Id));
+    }
+
+    [Fact]
+    public async Task Abort_WhenTheJobWaitsInOnboarding_SavesTheStoredCopyAborted_AndAcksTheSignal()
+    {
+        var f = ActiveFixture();
+        var job = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddSeconds(20));
+        job.ScheduledAt = job.NextPlanExecutionAt!.Value;
+        await f.Engine.TryOnBoardingJobAsync(job);
+        await f.Engine.PulseAsync(); // flushed to onboarding; not due yet
+        f.Engine.OnBoardingControl.Contains(job.Id.ToString()).Should().BeTrue();
+        StoreJob(f, job, JobRecordStatus.Onboarded);
+
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+
+        f.MasterHandler.ExecutionCount.Should().Be(0);
+        f.BulkUpdateWatcher.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.Aborted);
+
+        await PulseAfterTheNextCheckAsync(f);
+        f.AckedAbortSignals.Should().Equal(JobAbortSignals.ResourceId(job.Id));
+    }
+
+    [Fact]
+    public async Task Abort_WhenANewSignalComesForAJobWhoseSignalWasHandled_AbortsIt()
+    {
+        var f = ActiveFixture();
+        var job = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddSeconds(20));
+        job.ScheduledAt = job.NextPlanExecutionAt!.Value;
+        await f.Engine.TryOnBoardingJobAsync(job);
+        await f.Engine.PulseAsync(); // flushed to onboarding; not due yet
+
+        // A signal for a job held elsewhere: stays in memory the whole time.
+        SendAbort(f, JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddMinutes(5)));
+
+        // First signal: for another run, so handled and acked without aborting.
+        StoreJob(f, job, JobRecordStatus.Onboarded, scheduledAt: job.ScheduledAt.AddHours(1));
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+        f.AckedAbortSignals.Should().Equal(JobAbortSignals.ResourceId(job.Id));
+        await PulseAfterTheNextCheckAsync(f); // the signal is gone from memory
+
+        // A new signal for the job's current run.
+        StoreJob(f, job, JobRecordStatus.Onboarded);
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+
+        f.BulkUpdateWatcher.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.Aborted);
+    }
+
+    [Fact]
+    public async Task Abort_WhenTheJobIsStagedToFlush_SavesTheStoredCopyAborted_AndAcksTheSignal()
+    {
+        var f = ActiveFixture();
+        await MoveNextFlushAheadAsync(f); // the next flush is 5 to 15 s away: the job below stays staged
+        var job = JobsExecutionEngineFixture.CreateInBucketJob(nextPlanExecutionAt: DateTime.UtcNow.AddSeconds(30));
+        job.ScheduledAt = job.NextPlanExecutionAt!.Value;
+        await f.Engine.TryOnBoardingJobAsync(job);
+        StoreJob(f, job, JobRecordStatus.InBucket);
+
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+
+        f.BulkUpdateWatcher.Should().ContainSingle(j => j.Id == job.Id && j.Status == JobRecordStatus.Aborted);
+        // Taken out of the staging list: only the job from MoveNextFlushAheadAsync is left, in onboarding.
+        f.Engine.CountOnBoardingAvailability().Should().Be(f.BufferSize - 1);
+        f.Engine.OnBoardingControl.Contains(job.Id.ToString()).Should().BeFalse();
+
+        await PulseAfterTheNextCheckAsync(f);
+        f.AckedAbortSignals.Should().Equal(JobAbortSignals.ResourceId(job.Id));
+    }
+
+    [Fact]
+    public async Task Abort_WhenTheSignalIsForAnotherRun_DoesNotAbort_AndAcksTheSignal()
+    {
+        // The job was rescheduled after the abort was asked: the signal names the earlier run.
+        var f = ActiveFixture();
+        f.MasterHandler.BlockUntil = new TaskCompletionSource();
+        var job = await StartJobAsync(f);
+        StoreJob(f, job, JobRecordStatus.Processing, scheduledAt: job.ScheduledAt.AddHours(1));
+
+        SendAbort(f, job);
+        await PulseAfterTheNextCheckAsync(f);
+        await PulseAfterTheNextCheckAsync(f);
+        f.MasterHandler.BlockUntil.SetResult();
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+
+        f.AckedAbortSignals.Should().Equal(JobAbortSignals.ResourceId(job.Id));
+        f.MasterHandler.ExecutionCount.Should().Be(1);
+        f.SingleUpdateWatcher.Should().Contain(j => j.Id == job.Id && j.Status == JobRecordStatus.Succeeded);
+        f.SingleUpdateWatcher.Should().NotContain(j => j.Status == JobRecordStatus.Aborted);
+    }
+
+    private static EngineFixture ActiveFixture()
+    {
+        var f = JobsExecutionEngineFixture.Create(bufferSize: 10);
+        f.ClusterCfg.Setup(x => x.Get()).Returns(JobsExecutionEngineFixture.ActiveClusterConfig(f.ClusterId));
+        f.Buckets.Setup(x => x.Get(f.BucketId)).Returns(JobsExecutionEngineFixture.ActiveBucket(f.ClusterId, f.BucketId));
+        return f;
+    }
+
+    // Onboards a due job and pulses, so its handler is running when this returns.
+    private static async Task<JobRecord> StartJobAsync(EngineFixture f)
+    {
+        var job = JobsExecutionEngineFixture.CreateInBucketJob();
+        job.ScheduledAt = DateTime.UtcNow.AddMinutes(-1);
+        job.MaxNumberOfRetries = 3;
+        await f.Engine.TryOnBoardingJobAsync(job);
+        await f.Engine.PulseAsync();
+        await Task.Delay(TimeSpan.FromMilliseconds(300));
+        return job;
+    }
+
+    // What reading the job from master returns: a copy in this status (and run).
+    private static void StoreJob(EngineFixture f, JobRecord job, JobRecordStatus status, DateTime? scheduledAt = null)
+    {
+        f.Jobs.Setup(x => x.QueryAsync(It.Is<JobQueryCriteria>(c => c.JobIds.Contains(job.Id))))
+            .ReturnsAsync(() => new List<JobRecord>
+            {
+                new()
+                {
+                    Id = job.Id,
+                    Status = status,
+                    ScheduledAt = scheduledAt ?? job.ScheduledAt,
+                    NextPlanExecutionAt = job.NextPlanExecutionAt,
+                    JobDefinitionId = job.JobDefinitionId,
+                    Timeout = job.Timeout,
+                },
+            });
+    }
+
+    private static void SendAbort(EngineFixture f, JobRecord job)
+    {
+        lock (f.AbortSignals)
+        {
+            f.AbortSignals.Add(new SignalRecord
+            {
+                Type = SignalType.JobAbort,
+                ResourceId = JobAbortSignals.ResourceId(job.Id),
+                Data = JobAbortSignals.Data(job.ScheduledAt),
+            });
+        }
+    }
+
+    private static async Task PulseAfterTheNextCheckAsync(EngineFixture f)
+    {
+        await Task.Delay(TimeSpan.FromMilliseconds(1100));
+        await f.Engine.PulseAsync();
+    }
+
     // ── CheckDeadlineJobsAsync ────────────────────────────────────────────────
 
     [Fact]

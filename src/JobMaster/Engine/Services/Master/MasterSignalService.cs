@@ -1,6 +1,7 @@
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Engine.Abstractions.Keys;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
+using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
@@ -16,6 +17,8 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
     private readonly IMasterGenericRecordRepository repository;
     private readonly IMasterChangesSentinelService sentinel;
     private readonly JobMasterSentinelKeys sentinelKeys;
+    private readonly IClusterStorageExceptionClassifier exceptionClassifier;
+    private readonly IJobMasterLogger logger;
     private readonly RetryDeadlockPolicy retryDeadlockPolicy;
     private readonly Dictionary<SignalType, SentinelRefreshedSnapshot<SignalRecord>> snapshots = new();
 
@@ -24,10 +27,13 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
         IMasterGenericRecordRepository repository,
         IMasterChangesSentinelService sentinel,
         IClusterStorageExceptionClassifier exceptionClassifier,
-        SentinelRefreshedSnapshotFactory snapshotFactory) : base(clusterConnConfig)
+        SentinelRefreshedSnapshotFactory snapshotFactory,
+        IJobMasterLogger logger) : base(clusterConnConfig)
     {
         this.repository = repository;
         this.sentinel = sentinel;
+        this.exceptionClassifier = exceptionClassifier;
+        this.logger = logger;
         sentinelKeys = JobMasterSentinelKeys.For(clusterConnConfig.ClusterId);
         retryDeadlockPolicy = new RetryDeadlockPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(250), 3);
 
@@ -45,27 +51,50 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
         }
     }
 
-    public async Task SendAsync(SignalRecord signal)
+    public async Task<bool> SendAsync(SignalType type, string resourceId, IDictionary<string, string>? data = null)
     {
-        if (signal == null) throw new ArgumentNullException(nameof(signal));
-        if (string.IsNullOrWhiteSpace(signal.ResourceId))
-            throw new ArgumentException("A signal needs the ID of the job or worker it's for.", nameof(signal));
-        if (signal.ExpiresAt <= DateTime.UtcNow)
-            throw new ArgumentException($"The signal's ExpiresAt ({signal.ExpiresAt:O}) has already passed.", nameof(signal));
+        if (string.IsNullOrWhiteSpace(resourceId))
+            throw new ArgumentException("A signal needs the ID of the job or worker it's for.", nameof(resourceId));
 
-        signal.ClusterId = ClusterConnConfig.ClusterId;
-        signal.SentAt = DateTime.UtcNow;
+        var groupId = GroupId(type);
+        var sentAt = DateTime.UtcNow;
+        var signal = new SignalRecord
+        {
+            ClusterId = ClusterConnConfig.ClusterId,
+            Type = type,
+            ResourceId = resourceId,
+            Data = data is null ? new Dictionary<string, string>() : new Dictionary<string, string>(data),
+            SentAt = sentAt,
+            ExpiresAt = sentAt + JobMasterConstants.SignalsTimeToLive,
+        };
 
-        // Data is stored as one value, so replacing a signal can't leave keys of the previous one.
+        // Data is stored as one value, so replacing an expired signal can't leave keys of the previous one.
         var entry = GenericRecordEntries.Create(
             ClusterConnConfig.ClusterId,
-            GroupId(signal.Type),
+            groupId,
             signal.ResourceId,
             signal,
             expiresAt: signal.ExpiresAt);
 
         sentinel.NotifyChanges(sentinelKeys.Signals(signal.Type));
+        try
+        {
+            await repository.InsertAsync(entry);
+            return true;
+        }
+        catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey)
+        {
+            // Pending, or expired but not deleted yet.
+            var existing = await repository.GetAsync(groupId, signal.ResourceId, includeExpired: true);
+            if (existing?.ExpiresAt > DateTime.UtcNow)
+            {
+                return false;
+            }
+        }
+
+        // Only an expired one, not deleted yet, is replaced.
         await repository.UpsertAsync(entry);
+        return true;
     }
 
     public async Task AckAsync(SignalType type, IList<string> resourceIds)
@@ -81,6 +110,24 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
         {
             await repository.DeleteAsync(groupId, resourceId);
         }
+    }
+
+    public async Task DeleteAsync(SignalType type, string resourceId, string reason)
+    {
+        var groupId = GroupId(type);
+
+        // Read first: the delete doesn't say whether there was one, and only a real delete is logged.
+        var existing = await repository.GetAsync(groupId, resourceId, includeExpired: true);
+        if (existing == null)
+        {
+            return;
+        }
+
+        sentinel.NotifyChanges(sentinelKeys.Signals(type));
+        await repository.DeleteAsync(groupId, resourceId);
+
+        var category = LogCategory(type);
+        logger.Warn($"{type} signal deleted without an ack: {reason}", category, resourceId);
     }
 
     public async Task<IList<SignalRecord>> GetAsync(SignalType type, params string[] resourceIds)
@@ -114,6 +161,14 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
         SignalType.JobAbort => MasterGenericRecordGroupIds.JobAbortSignal,
         SignalType.WorkerGracefulStop => MasterGenericRecordGroupIds.WorkerGracefulStopSignal,
         SignalType.WorkerImmediateStop => MasterGenericRecordGroupIds.WorkerImmediateStopSignal,
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown signal type."),
+    };
+
+    private static JobMasterLogCategory LogCategory(SignalType type) => type switch
+    {
+        SignalType.JobAbort => JobMasterLogCategory.Job,
+        SignalType.WorkerGracefulStop => JobMasterLogCategory.AgentWorker,
+        SignalType.WorkerImmediateStop => JobMasterLogCategory.AgentWorker,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown signal type."),
     };
 }

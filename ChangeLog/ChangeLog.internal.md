@@ -6,18 +6,52 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Abort a job: the engine side (2026-12-25)
+`JobsExecutionEngine` acts on `JobAbort` signals; nothing sends them yet (`AbortJobAsync` and the API come next).
+`JobRecordStatus.Aborted` existed in 0.0.12 but was never set.
+- **All in one place:** `JobExecutionAborter`, one per engine. The engine calls it from the pulse, after each save and
+  around a job's run, and lends it the staging list through two delegates. Its `AbortSignalsAsync` runs with each
+  pulse, at most once a second. It reads the abort signals from
+  memory and keeps those whose job this engine holds: in the task queue, in onboarding or staged (`jobsToFlush`). It
+  then reads those jobs
+  from master: a signal applies only when its `ScheduledAt` matches the stored job's (`JobAbortSignals.IsForRun`,
+  within 1 s, since storages round times). A signal for a job that is missing, already final or on another run (it was
+  rescheduled since) is acked without doing anything. At most one master batch of jobs per check;
+  the rest wait for the next one.
+- **In the task queue (running or waiting):** the job is marked as aborting and its token is cancelled
+  (`ITaskQueueControl.TryAbort(id)`). While the handler runs, any exception after the request ends the job `Aborted`,
+  before the worker-stopping and retry paths: not retried, no failure counted, the execution recorded as failed with
+  "Aborted after N ms: an abort was requested." A job that hasn't started yet ends `Aborted` at the start of its run
+  ("Not run: an abort was requested."). A handler that ignores the token and finishes ends `Succeeded`.
+- **In onboarding or staged:** the stored copies are saved `Aborted` in one bulk save. A staged job is then taken out
+  of the staging list. In onboarding, the copy in memory is dropped by the version conflict in `PreEnqueue`, which now
+  treats any final status as "ended before being enqueued" (0.0.12: `Cancelled` only).
+- **Ack:** once a job's final status is saved (whichever), its signal is acked with the others at the start of the next
+  check; signals a check finishes with are acked at its end; and the rest when the flush to master ends. At most one
+  master batch per ack, the rest wait for the next one. A failed ack is tried again; an onboarding or flush-pending
+  save that fails leaves the signal for the next check.
+- **Sdk:** `SdkJobRecordTransitions.MarkAsAborted`, `JobAbortSignals` (`Data`, `TryRead` returning a
+  `JobAbortSignalData` or `null`, `IsForRun`, `ResourceId`, `ScheduledAtKey`), `ITaskQueueControl.TryAbort`.
+- **Not covered yet:** a signal whose job never reaches an engine again (deleted, cancelled from outside) stays until
+  it expires; it's harmless, since a later run has another `ScheduledAt`.
+- **Tests:** `JobsExecutionEngineTests` `Abort_*`: handler honouring the token, ignoring it then throwing, ignoring it
+  then finishing, job waiting in onboarding, job staged for the flush, signal for another run.
+
 #### Signals: requests to the process that owns a job or a worker (2026-12-25)
 Aborting a running job or stopping a worker can only be done by the process that owns it, so another process (the
 API, another worker) needs a way to ask. This adds the storage and the service; nothing sends or reads signals yet
 (aborting jobs, stopping workers and their API endpoints come next).
-- **Sdk:** `IMasterSignalService` (`SendAsync`, `AckAsync`, `GetAsync(type, params resourceIds)`), `SignalRecord`
+- **Sdk:** `IMasterSignalService` (`SendAsync(type, resourceId, data)` returning whether it was saved, `AckAsync`,
+  `GetAsync(type, params resourceIds)`), `SignalRecord`
   (`IJobMasterCloneable`, `Data` as `IDictionary<string, string>`), `SignalType` (`JobAbort`, `WorkerGracefulStop`,
   `WorkerImmediateStop`), the groups `JobAbortSignal`, `WorkerGracefulStopSignal` and `WorkerImmediateStopSignal`, and
-  `JobMasterConstants.SignalsAllowDiscrepancy` (5 s) and `SignalsMaxAge` (1 min).
-- **`MasterSignalService`** (engine): one signal per type and resource, entry ID = resource ID; a send replaces it,
-  an ack deletes it (a stored signal means "not done yet"). The `SignalRecord` itself is stored, like the worker
-  record; `Data` is one JSON value, so a replaced signal can't keep old keys. `SendAsync` refuses an empty resource ID
-  and an `ExpiresAt` that has passed.
+  `JobMasterConstants.SignalsAllowDiscrepancy` (5 s), `SignalsMaxAge` (1 min) and `SignalsTimeToLive` (24 h).
+- **`MasterSignalService`** (engine): one signal per type and resource, entry ID = resource ID. A send inserts it and
+  returns `false` while one is still pending (that one is kept); only an expired one, not deleted yet, is replaced.
+  The service builds the record and sets its time to live, 24 h whatever the type. An ack deletes it (a stored signal
+  means "not done yet"). The `SignalRecord` itself is stored, like the worker record; `Data` is one JSON value, so a
+  replaced signal can't keep old keys. A duplicate is detected by reading what's stored after a failed insert, since
+  each database reports it its own way. `SendAsync` refuses an empty resource ID.
 - **Read only from memory:** one `SentinelRefreshedSnapshot` per type (sentinel and cache key `{type}Signals`),
   checked every 5 s and reloaded at least every minute, so a change to one type doesn't reload the others and a
   process that never reads signals never queries them. Signals that expire while in memory are left out. Whoever acts
@@ -26,7 +60,9 @@ API, another worker) needs a way to ask. This adds the storage and the service; 
   written.
 - **Providers:** the SQL providers keep the three groups in the `_runtime` tables, with the heartbeats; RavenDB waits
   for its index when loading them, like the other groups read through the cache.
-- **Tests:** `MasterSignalServiceTests` (a new reader sees sends and acks; a second send replaces the data whole;
+- **Tests:** `MasterSignalServiceTests` (a new reader sees sends and acks; a second send while one is pending returns
+  `false` and keeps the first; a send over an expired one replaces it whole; a failed insert with nothing stored
+  throws;
   `GetAsync` with and without IDs; a signal that expires in memory is hidden; validation; notify before the write; a
   failed notify saves nothing) and
   `RepositorySignalsConformanceTests` for Postgres, MySQL, SQL Server and RavenDB (not run yet: they need Docker).

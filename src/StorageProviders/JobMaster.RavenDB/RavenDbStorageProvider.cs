@@ -1,5 +1,6 @@
 using JobMaster.RavenDB.Agents;
 using JobMaster.RavenDB.Connections;
+using JobMaster.RavenDB.Exceptions;
 using JobMaster.RavenDB.Master;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Repositories;
@@ -21,6 +22,7 @@ internal sealed class RavenDbStorageProvider : IMasterStorageProvider, IAgentSto
         builder.AddMasterRepository<IMasterJobsRepository, RavenDbMasterJobsRepository>();
         builder.AddMasterRepository<IMasterRecurringSchedulesRepository, RavenDbMasterRecurringSchedulesRepository>();
         builder.AddMasterRepository<IMasterClockRepository, RavenDbMasterClockRepository>();
+        builder.Services.AddSingleton<IStorageExceptionClassifier, RavenDbStorageExceptionClassifier>();
 
         builder.SetThrottling(maxBatchSize: RavenDbRepositoryConstants.MaxBatchSize, throttler: new OperationThrottlerSettingsTemplate(5, 5000));
     }
@@ -32,6 +34,7 @@ internal sealed class RavenDbStorageProvider : IMasterStorageProvider, IAgentSto
         builder.AddFingerprintResolver<RavenDbAgentRawFingerprintResolver>();
         builder.AddRawMessagesDispatcher<RavenDbRawMessagesDispatcherRepository, RavenDbRawMessagesDispatcherRepository>();
         builder.UsePollingBucketRunners();
+        builder.Services.AddSingleton<IStorageExceptionClassifier, RavenDbStorageExceptionClassifier>();
 
         builder.SetThrottling(
             maxBatchSize: RavenDbRepositoryConstants.MaxBatchSize,

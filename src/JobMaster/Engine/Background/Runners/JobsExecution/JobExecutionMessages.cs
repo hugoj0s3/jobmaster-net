@@ -50,6 +50,17 @@ internal static class JobExecutionMessages
         return $"Not run: recurring schedule {recurringScheduleId.ToBase64()} was not found. Failed, not retried.";
     }
 
+    /// <summary>
+    /// Ended by an abort request; not retried. e.g. <c>Aborted after 120 ms: an abort was requested.</c>, or without the
+    /// time when the handler hadn't started.
+    /// </summary>
+    public static string Aborted(long? elapsedMs)
+    {
+        return elapsedMs.HasValue
+            ? $"Aborted after {elapsedMs} ms: an abort was requested."
+            : "Not run: an abort was requested.";
+    }
+
     /// <summary>The job changed on master during the run (another process is probably running it).</summary>
     public static string ConcurrentChange(JobStatus currentStatus)
     {

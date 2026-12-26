@@ -296,6 +296,27 @@ internal class TaskQueueControl<T> : ITaskQueueControl<T>, IDisposable
         }
     }
 
+    /// <inheritdoc/>
+    public bool TryAbort(string id)
+    {
+        lock (syncLock)
+        {
+            if (!itemIds.Contains(id))
+            {
+                return false;
+            }
+
+            var item = Tasks.FirstOrDefault(x => x is not null && x.Id == id) ?? WaitingQueue.FirstOrDefault(x => x.Id == id);
+            if (item is null)
+            {
+                return false;
+            }
+
+            item.Abort();
+            return true;
+        }
+    }
+
     /// <summary>
     /// Gets information about currently running tasks, including their timeout status
     /// </summary>

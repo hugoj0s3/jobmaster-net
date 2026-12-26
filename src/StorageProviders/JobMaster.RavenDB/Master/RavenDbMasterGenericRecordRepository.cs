@@ -132,8 +132,7 @@ internal sealed class RavenDbMasterGenericRecordRepository : JobMasterClusterAwa
         using var session = store.OpenSession();
         var doc = ToDocument(recordEntry);
         // Empty change vector is RavenDB's "must not already exist" convention -- throws
-        // ConcurrencyException on a duplicate, left unmodified/unmapped since neither the interface
-        // nor SQL's base Insert special-cases this at the repository layer.
+        // ConcurrencyException on a duplicate, which RavenDbStorageExceptionClassifier reports as DuplicateKey.
         session.Store(doc, changeVector: string.Empty, id: DocumentId(recordEntry.GroupId, recordEntry.EntryId));
         ApplyMetadata(session.Advanced.GetMetadataFor(doc), recordEntry);
         session.SaveChanges();

@@ -89,4 +89,10 @@ public interface ITaskQueueControl<T>
     /// covering both waiting and running items.
     /// </summary>
     IList<string> GetIds();
+
+    /// <summary>
+    /// Aborts the item with this <paramref name="id"/>, running or waiting, through its stop control's abort token. A
+    /// waiting item still starts: its run sees the token already cancelled. Returns whether it was found.
+    /// </summary>
+    bool TryAbort(string id);
 }

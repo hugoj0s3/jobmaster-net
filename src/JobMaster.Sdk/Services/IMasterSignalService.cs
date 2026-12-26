@@ -14,14 +14,31 @@ namespace JobMaster.Sdk.Services;
 public interface IMasterSignalService : IJobMasterClusterAwareService
 {
     /// <summary>
-    /// Saves the signal, replacing the one with the same type and resource. Sets <see cref="SignalRecord.SentAt"/> and
-    /// <see cref="SignalRecord.ClusterId"/>.
+    /// Saves a signal for <paramref name="resourceId"/>, unless one of the same type and resource is still pending. It
+    /// lives <see cref="JobMasterConstants.SignalsTimeToLive"/>, whatever the type.
     /// </summary>
-    /// <exception cref="ArgumentException">The resource ID is empty, or <see cref="SignalRecord.ExpiresAt"/> has passed.</exception>
-    Task SendAsync(SignalRecord signal);
+    /// <param name="type">What is asked, and of what kind of resource.</param>
+    /// <param name="resourceId">The job's or worker's ID, depending on <paramref name="type"/>.</param>
+    /// <param name="data">What the request needs besides the resource, such as a grace period.</param>
+    /// <returns>
+    /// <c>true</c> when saved (an expired one with the same type and resource is replaced); <c>false</c> when one is
+    /// still pending: it's kept, and this one isn't saved.
+    /// </returns>
+    /// <exception cref="ArgumentException">The resource ID is empty.</exception>
+    Task<bool> SendAsync(SignalType type, string resourceId, IDictionary<string, string>? data = null);
 
     /// <summary>Deletes the signals of these resources. Missing ones are fine.</summary>
     Task AckAsync(SignalType type, IList<string> resourceIds);
+
+    /// <summary>
+    /// Deletes a signal nobody acked, such as one left behind by a job that ended before it was seen. Unlike
+    /// <see cref="AckAsync"/>, it logs a warning with <paramref name="reason"/>, only when a signal was in fact there to
+    /// delete. A missing one is fine.
+    /// </summary>
+    /// <param name="type">The signal's type.</param>
+    /// <param name="resourceId">The job's or worker's ID, depending on <paramref name="type"/>.</param>
+    /// <param name="reason">Why it's deleted without an ack, for the log.</param>
+    Task DeleteAsync(SignalType type, string resourceId, string reason);
 
     /// <summary>
     /// The signals of this type that haven't expired, from memory: those of <paramref name="resourceIds"/>, or all of

@@ -34,7 +34,9 @@ internal sealed record EngineFixture(
     IList<JobRecord> BulkUpdateWatcher,
     IList<JobRecord> SingleUpdateWatcher,
     Mock<IJobMasterBackgroundAgentWorker> Worker,
-    Mock<IServiceProvider> ScopeServices);
+    Mock<IServiceProvider> ScopeServices,
+    List<SignalRecord> AbortSignals,
+    List<string> AckedAbortSignals);
 
 internal static class JobsExecutionEngineFixture
 {
@@ -53,6 +55,23 @@ internal static class JobsExecutionEngineFixture
         var logger = new Mock<IJobMasterLogger>(MockBehavior.Loose);
         var locker = new Mock<IMasterDistributedLockerService>(MockBehavior.Loose);
         var clusterCfg = new Mock<IMasterClusterConfigurationService>(MockBehavior.Loose);
+
+        // Abort signals: what GetAsync returns (add to it to send one); an ack removes them, like the real service.
+        var abortSignals = new List<SignalRecord>();
+        var ackedAbortSignals = new List<string>();
+        var signals = new Mock<IMasterSignalService>(MockBehavior.Loose);
+        signals.Setup(x => x.GetAsync(SignalType.JobAbort, It.IsAny<string[]>()))
+            .ReturnsAsync(() => { lock (abortSignals) { return abortSignals.ToList(); } });
+        signals.Setup(x => x.AckAsync(SignalType.JobAbort, It.IsAny<IList<string>>()))
+            .Callback<SignalType, IList<string>>((_, ids) =>
+            {
+                lock (abortSignals)
+                {
+                    ackedAbortSignals.AddRange(ids);
+                    abortSignals.RemoveAll(x => ids.Contains(x.ResourceId));
+                }
+            })
+            .Returns(Task.CompletedTask);
 
         // ── service provider chain for ExecuteJobAsync ────────────────────────
         var handler = new FakeJobMasterHandler();
@@ -82,6 +101,7 @@ internal static class JobsExecutionEngineFixture
         worker.Setup(x => x.GetClusterAwareService<IJobMasterLogger>()).Returns(logger.Object);
         worker.Setup(x => x.GetClusterAwareService<IMasterDistributedLockerService>()).Returns(locker.Object);
         worker.Setup(x => x.GetClusterAwareService<IMasterClusterConfigurationService>()).Returns(clusterCfg.Object);
+        worker.Setup(x => x.GetClusterAwareService<IMasterSignalService>()).Returns(signals.Object);
 
         // ── watchers ──────────────────────────────────────────────────────────
         var bulkUpdateWatcher = new List<JobRecord>();
@@ -146,7 +166,9 @@ internal static class JobsExecutionEngineFixture
             bulkUpdateWatcher,
             singleUpdateWatcher,
             worker,
-            innerSp);
+            innerSp,
+            abortSignals,
+            ackedAbortSignals);
     }
 
     /// <summary>

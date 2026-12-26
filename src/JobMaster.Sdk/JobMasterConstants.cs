@@ -60,6 +60,12 @@ public static class JobMasterConstants
     public static readonly TimeSpan SignalsMaxAge = TimeSpan.FromMinutes(1);
 
     /// <summary>
+    /// How long a signal lives, whatever its type: after this it's ignored and deleted, done or not, and a new one can
+    /// be sent for the same resource. Set by <c>SendAsync</c>.
+    /// </summary>
+    public static readonly TimeSpan SignalsTimeToLive = TimeSpan.FromHours(24);
+
+    /// <summary>
     /// Buckets, workers, connections, hosts and the cluster configuration are reloaded at least this often, even when
     /// no change was seen: the longest a change missed by a process stays unseen (e.g. a save that committed later
     /// than the sentinel's padding, or a database node behind on replication). Reads never wait for it: they use the

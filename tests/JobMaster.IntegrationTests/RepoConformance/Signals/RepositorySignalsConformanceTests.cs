@@ -1,5 +1,6 @@
 using FluentAssertions;
 using JobMaster.Engine.Abstractions.Config;
+using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Services.Master;
 using JobMaster.Engine.Cache;
@@ -15,7 +16,7 @@ namespace JobMaster.IntegrationTests.RepoConformance.Signals;
 
 /// <summary>
 /// <see cref="MasterSignalService"/> against each master database: the signal groups' storage (the SQL providers keep
-/// them in the <c>_runtime</c> tables), <c>Data</c> as one value, expiry and delete. Each read uses a new service, so
+/// them in the <c>_runtime</c> tables), <c>Data</c> as one value, insert only while none is pending, expiry and delete. Each read uses a new service, so
 /// it loads from the database like another process would.
 /// </summary>
 public abstract class RepositorySignalsConformanceTests<TFixture>
@@ -32,14 +33,11 @@ public abstract class RepositorySignalsConformanceTests<TFixture>
     public async Task Send_ThenANewReader_GetsItBack_WithItsData()
     {
         var resourceId = NewResourceId();
-        var expiresAt = DateTime.UtcNow.AddMinutes(10);
-        await NewService().SendAsync(new SignalRecord
-        {
-            Type = SignalType.WorkerGracefulStop,
-            ResourceId = resourceId,
-            Data = new Dictionary<string, string> { ["GracePeriodSeconds"] = "300", ["Reason"] = "deploy: \"blue\"" },
-            ExpiresAt = expiresAt,
-        });
+        var sent = await NewService().SendAsync(
+            SignalType.WorkerGracefulStop,
+            resourceId,
+            new Dictionary<string, string> { ["GracePeriodSeconds"] = "300", ["Reason"] = "deploy: \"blue\"" });
+        sent.Should().BeTrue();
 
         var signals = await NewService().GetAsync(SignalType.WorkerGracefulStop, resourceId);
 
@@ -49,20 +47,33 @@ public abstract class RepositorySignalsConformanceTests<TFixture>
         signal.Type.Should().Be(SignalType.WorkerGracefulStop);
         signal.Data.Should().Equal(new Dictionary<string, string> { ["GracePeriodSeconds"] = "300", ["Reason"] = "deploy: \"blue\"" });
         signal.SentAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
-        signal.ExpiresAt.Should().BeCloseTo(expiresAt, TimeSpan.FromSeconds(1));
+        signal.ExpiresAt.Should().BeCloseTo(signal.SentAt + JobMasterConstants.SignalsTimeToLive, TimeSpan.FromSeconds(1));
         (await NewService().GetAsync(SignalType.WorkerImmediateStop, resourceId)).Should().BeEmpty();
     }
 
     [Fact]
-    public async Task SendAgain_ReplacesTheDataWhole()
+    public async Task SendAgain_WhileOneIsPending_ReturnsFalse_AndKeepsTheFirst()
     {
         var resourceId = NewResourceId();
         var sut = NewService();
-        await sut.SendAsync(Signal(SignalType.JobAbort, resourceId, ("A", "1"), ("B", "2")));
-        await sut.SendAsync(Signal(SignalType.JobAbort, resourceId, ("C", "3")));
+        (await sut.SendAsync(SignalType.JobAbort, resourceId, Data(("A", "1")))).Should().BeTrue();
+
+        (await sut.SendAsync(SignalType.JobAbort, resourceId, Data(("C", "3")))).Should().BeFalse();
 
         var signals = await NewService().GetAsync(SignalType.JobAbort, resourceId);
+        signals.Should().ContainSingle();
+        signals[0].Data.Should().Equal(new Dictionary<string, string> { ["A"] = "1" });
+    }
 
+    [Fact]
+    public async Task Send_OverAnExpiredOneNotDeletedYet_ReplacesItWhole()
+    {
+        var resourceId = NewResourceId();
+        await StoreExpiredAsync(Signal(SignalType.JobAbort, resourceId, ("A", "1"), ("B", "2")));
+
+        (await NewService().SendAsync(SignalType.JobAbort, resourceId, Data(("C", "3")))).Should().BeTrue();
+
+        var signals = await NewService().GetAsync(SignalType.JobAbort, resourceId);
         signals.Should().ContainSingle();
         signals[0].Data.Should().Equal(new Dictionary<string, string> { ["C"] = "3" });
     }
@@ -73,8 +84,8 @@ public abstract class RepositorySignalsConformanceTests<TFixture>
         var acked = NewResourceId();
         var kept = NewResourceId();
         var sut = NewService();
-        await sut.SendAsync(Signal(SignalType.WorkerImmediateStop, acked));
-        await sut.SendAsync(Signal(SignalType.WorkerImmediateStop, kept));
+        await sut.SendAsync(SignalType.WorkerImmediateStop, acked);
+        await sut.SendAsync(SignalType.WorkerImmediateStop, kept);
 
         await sut.AckAsync(SignalType.WorkerImmediateStop, new List<string> { acked, NewResourceId() });
 
@@ -86,11 +97,7 @@ public abstract class RepositorySignalsConformanceTests<TFixture>
     public async Task AnExpiredSignal_IsNotLoaded()
     {
         var resourceId = NewResourceId();
-        var signal = Signal(SignalType.JobAbort, resourceId);
-        signal.ExpiresAt = DateTime.UtcNow.AddSeconds(1);
-        await NewService().SendAsync(signal);
-
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        await StoreExpiredAsync(Signal(SignalType.JobAbort, resourceId));
 
         (await NewService().GetAsync(SignalType.JobAbort, resourceId)).Should().BeEmpty();
     }
@@ -107,16 +114,35 @@ public abstract class RepositorySignalsConformanceTests<TFixture>
             Fixture.MasterGenericRecords,
             sentinel,
             factory.GetComponent<IClusterStorageExceptionClassifier>(),
-            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel, logger));
+            new SentinelRefreshedSnapshotFactory(new JobMasterInMemoryCache(), sentinel, logger),
+            logger);
     }
 
     private static string NewResourceId() => "r" + JobMasterRandomUtil.NewGuid4().ToString("N");
+
+    private static IDictionary<string, string> Data(params (string Key, string Value)[] data)
+        => data.ToDictionary(x => x.Key, x => x.Value);
 
     private static SignalRecord Signal(SignalType type, string resourceId, params (string Key, string Value)[] data) => new()
     {
         Type = type,
         ResourceId = resourceId,
         Data = data.ToDictionary(x => x.Key, x => x.Value),
-        ExpiresAt = DateTime.UtcNow.AddMinutes(10),
     };
+
+    // Written straight to the database, already expired: SendAsync always sets the full time to live.
+    private async Task StoreExpiredAsync(SignalRecord signal)
+    {
+        signal.ClusterId = Fixture.ClusterId;
+        signal.SentAt = DateTime.UtcNow.AddMinutes(-2);
+        signal.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        var groupId = signal.Type switch
+        {
+            SignalType.JobAbort => MasterGenericRecordGroupIds.JobAbortSignal,
+            SignalType.WorkerGracefulStop => MasterGenericRecordGroupIds.WorkerGracefulStopSignal,
+            _ => MasterGenericRecordGroupIds.WorkerImmediateStopSignal,
+        };
+        await Fixture.MasterGenericRecords.UpsertAsync(
+            GenericRecordEntries.Create(Fixture.ClusterId, groupId, signal.ResourceId, signal, expiresAt: signal.ExpiresAt));
+    }
 }

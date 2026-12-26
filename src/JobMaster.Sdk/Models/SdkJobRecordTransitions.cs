@@ -142,6 +142,20 @@ public static class SdkJobRecordTransitions
         job.FinalizedAt = DateTime.UtcNow;
     }
 
+    /// <summary>Ended by an abort request: final, not retried, and no failure counted.</summary>
+    public static void MarkAsAborted(this JobRecord job)
+    {
+        job.Status = JobRecordStatus.Aborted;
+        job.AgentConnectionId = null;
+        job.AgentWorkerId = null;
+        job.BucketId = null;
+        job.ProcessDeadline = null;
+        job.NextPlanExecutionAt = null;
+        job.PartitionLockId = null;
+        job.PartitionLockExpiresAt = null;
+        job.FinalizedAt = DateTime.UtcNow;
+    }
+
     public static void MarkAsSucceeded(this JobRecord job)
     {
         job.Status = JobRecordStatus.Succeeded;

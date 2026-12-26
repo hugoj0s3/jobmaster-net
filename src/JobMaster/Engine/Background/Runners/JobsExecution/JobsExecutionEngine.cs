@@ -78,6 +78,10 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 /// <see cref="OnBoardingControl"/>, the waiting queue of <see cref="TaskQueueControl"/>,
 /// and <c>jobsToFlush</c> back to master before the worker stops.</para>
 ///
+/// <para><b>Abort</b> — <see cref="JobExecutionAborter"/>: each pulse runs its abort check, and
+/// <c>ExecuteJobAsync</c> asks it whether a job's abort was confirmed. The engine only lends it <c>jobsToFlush</c>
+/// (<c>IsFlushPending</c>, <c>RemoveFlushPending</c>).</para>
+///
 /// <para><b>Concurrency</b> — all engine state mutations are serialized through an external
 /// engine lock held by the runner, ensuring pulse and onboarding never overlap. The internal
 /// <c>jobsToFlushLock</c> additionally guards the staging list for the
@@ -94,6 +98,8 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     private readonly IMasterClusterConfigurationService masterClusterConfigurationService;
     private readonly IMasterJobsService masterJobsService;
     private readonly JobRetryDecider retryDecider;
+
+    private readonly JobExecutionAborter aborter;
 
     private readonly List<JobRecord> jobsToFlush = new();
     private readonly object jobsToFlushLock = new();
@@ -155,6 +161,18 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             priority,
             factor: backgroundAgentWorker.ParallelismFactor,
             preEnqueueAction: this.PreEnqueue);
+
+        this.aborter = new JobExecutionAborter(
+            logger,
+            backgroundAgentWorker.GetClusterAwareService<IMasterSignalService>(),
+            masterJobsService,
+            backgroundAgentWorker.WorkerClusterOperations,
+            backgroundAgentWorker.ClusterConnConfig.ClusterId,
+            bucketId,
+            TaskQueueControl,
+            OnBoardingControl,
+            IsFlushPending,
+            RemoveFlushPending);
     }
 
     public string BucketId => this.bucketId;
@@ -255,6 +273,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 
     private async Task PulseInternalAsync()
     {
+        await aborter.AbortSignalsAsync();
         await FlushToOnBoardingControlAsync();
         TaskQueueControl.StartQueuedTasksIfHasSlotAvailable();
 
@@ -318,9 +337,10 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             jobRawModel.Status = originalStatus;
 
             var existingJob = masterJobsService.Get(jobRawModel.Id);
-            if (existingJob?.Status == JobRecordStatus.Cancelled)
+            if (existingJob?.Status.IsFinalStatus() == true)
             {
-                logger.Info($"Job {jobRawModel.Id.ToBase64()} was cancelled before being enqueued.", JobMasterLogCategory.Job, jobRawModel.Id);
+                // Cancelled, or aborted from its stored copy while it waited in onboarding.
+                logger.Info($"Job {jobRawModel.Id.ToBase64()} ended ({existingJob.Status}) before being enqueued.", JobMasterLogCategory.Job, jobRawModel.Id);
                 return false;
             }
 
@@ -382,6 +402,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         } 
         finally
         {
+            await aborter.AckAsync();
             engineLock.Release();
         }
     }
@@ -946,6 +967,13 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 return;
             }
 
+            // Its abort was confirmed while it waited in the task queue: ends here, without running.
+            if (aborter.IsAbortingOnTaskQueueControl(jobRawModel.Id))
+            {
+                await aborter.AbortNotStartedAsync(jobRawModel);
+                return;
+            }
+
             // The worker is stopping: don't start it (it may not finish, and the app's services may already be gone).
             if (backgroundAgentWorker.StopImmediatelyRequested)
             {
@@ -1092,6 +1120,17 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                         .ExecWithRetryAsync(o => o.AddJobExecutionAsync(execution), millisecondsToDelay: 50);
                 }
             }
+            catch (Exception) when (!handlerSucceeded && aborter.IsAbortingOnTaskQueueControl(jobRawModel.Id))
+            {
+                // Asked to abort, before or during the handler: its token was cancelled, or it threw anyway. Ends here,
+                // not retried, and no failure counted. Checked before the stop and retry paths below.
+                handlerStopwatch.Stop();
+                var abortedMessage = JobExecutionMessages.Aborted(handlerStarted ? handlerStopwatch.ElapsedMilliseconds : null);
+                jobRawModel.MarkAsAborted();
+                execution?.Fail(abortedMessage);
+                logger.Info(ForLog(jobRawModel, abortedMessage), JobMasterLogCategory.JobExecution, jobRawModel.Id);
+                await this.UpdateSingleJobAsync(jobRawModel, execution);
+            }
             catch (ObjectDisposedException) when (!handlerStarted)
             {
                 // The app's container is gone before the handler ran (the app is stopping): not the job's failure.
@@ -1147,6 +1186,8 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         }
         finally
         {
+            aborter.Forget(jobRawModel.Id);
+
             if (lockRecurringScheduleProcessingKey != null)
             {
                 distributedLockerService.ReleaseLock(lockRecurringScheduleProcessingKey, lockRecurringScheduleProcessingToken);
@@ -1170,6 +1211,20 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         lock (jobsToFlushLock)
         {
             return jobsToFlush.Any(j => j.Id == jobId);
+        }
+    }
+
+    // Jobs that left jobsToFlush without a flush (aborted): their flush retry count no longer applies.
+    private void RemoveFlushPending(ICollection<Guid> jobIds)
+    {
+        lock (jobsToFlushLock)
+        {
+            jobsToFlush.RemoveAll(j => jobIds.Contains(j.Id));
+        }
+
+        foreach (var jobId in jobIds)
+        {
+            flushRequeueAttemptCounts.Remove(jobId);
         }
     }
 
@@ -1255,7 +1310,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     }
 
     // The log list shows many jobs, so its line names the handler; the execution is already shown under its job.
-    private static string ForLog(JobRecord job, string message)
+    internal static string ForLog(JobRecord job, string message)
     {
         return $"Job {job.JobDefinitionId}: {message}";
     }
@@ -1326,11 +1381,13 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
     {
         await this.backgroundAgentWorker.WorkerClusterOperations
             .ExecWithRetryAsync(async o => await o.UpdateAsync(jobRawModel, execution, singleJobUpdateThrottler), millisecondsToDelay: 50);
+        aborter.AfterSave(jobRawModel);
     }
 
     private void UpdateSingleJob(JobRecord jobRawModel)
     {
         this.backgroundAgentWorker.WorkerClusterOperations.Update(jobRawModel, throttler: singleJobUpdateThrottler);
+        aborter.AfterSave(jobRawModel);
     }
 
     private class RecentlyHeldOnMaster

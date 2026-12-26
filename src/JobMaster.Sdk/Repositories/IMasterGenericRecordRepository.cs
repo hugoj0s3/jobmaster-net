@@ -14,7 +14,14 @@ public interface IMasterGenericRecordRepository
     void Upsert(GenericRecordEntry recordEntry);
     Task UpsertAsync(GenericRecordEntry recordEntry);
     
+    /// <summary>
+    /// Saves a new entry. When one with the same group and ID exists (expired ones included), throws an exception the
+    /// classifier reports as <see cref="StorageErrorKind.DuplicateKey"/>: <see cref="StorageDuplicateException"/>, or
+    /// the provider's own.
+    /// </summary>
     void Insert(GenericRecordEntry recordEntry);
+
+    /// <inheritdoc cref="Insert"/>
     Task InsertAsync(GenericRecordEntry recordEntry);
     
     void Delete(string groupId, string id);

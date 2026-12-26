@@ -1,10 +1,12 @@
 using JobMaster.Sdk.Utils;
 using JobMaster.IntegrationTests.Fixtures.RepoConformance;
+using JobMaster.Engine.Abstractions;
 using JobMaster.Engine.Abstractions.Models;
 using JobMaster.Engine.Abstractions.Models.GenericRecords;
 using JobMaster.Engine.Utils;
 using Xunit;
 using JobMaster.Engine.Models;
+using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
 
 namespace JobMaster.IntegrationTests.RepoConformance.GenericRecords;
@@ -104,6 +106,34 @@ public abstract class RepositoryGenericRecordsConformanceTests<TFixture>
         Assert.NotNull(fromDb);
 
         AssertEntryEquivalent(record, fromDb!);
+    }
+
+    [Fact]
+    public async Task Insert_WhenTheEntryExists_ThrowsWhatTheClassifierReportsAsDuplicate_AndKeepsIt()
+    {
+        var groupId = "GenericRecordTestGroup";
+        var entryId = "entry-" + JobMasterRandomUtil.NewGuid4().ToString("N");
+
+        // Expired, but not deleted yet: still a duplicate.
+        var first = NewEntry(groupId, entryId);
+        first.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+        first.Values = new Dictionary<string, object?>(StringComparer.Ordinal) { ["k"] = "first" };
+        await Fixture.MasterGenericRecords.InsertAsync(first);
+
+        var second = NewEntry(groupId, entryId);
+        second.Values = new Dictionary<string, object?>(StringComparer.Ordinal) { ["k"] = "second" };
+
+        // What the services rely on: the cluster's classifier reports it as a duplicate, whatever the provider throws.
+        var classifier = JobMasterClusterAwareComponentFactories.GetFactory(Fixture.ClusterId)
+            .GetComponent<IClusterStorageExceptionClassifier>();
+        var asyncError = await Record.ExceptionAsync(() => Fixture.MasterGenericRecords.InsertAsync(second));
+        var syncError = Record.Exception(() => Fixture.MasterGenericRecords.Insert(second));
+        Assert.Equal(StorageErrorKind.DuplicateKey, classifier.Classify(asyncError!));
+        Assert.Equal(StorageErrorKind.DuplicateKey, classifier.Classify(syncError!));
+
+        var fromDb = await Fixture.MasterGenericRecords.GetAsync(groupId, entryId, includeExpired: true);
+        Assert.NotNull(fromDb);
+        Assert.Equal("first", fromDb!.Values["k"]);
     }
 
     [Fact]
