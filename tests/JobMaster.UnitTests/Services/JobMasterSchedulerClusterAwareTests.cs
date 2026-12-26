@@ -75,7 +75,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var job = NewJob(clusterId);
 
@@ -122,7 +123,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var job = NewJob(clusterId);
 
@@ -159,7 +161,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var act = () => sut.ScheduleAsync(NewJob(clusterId));
 
@@ -212,7 +215,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var result = await sut.ScheduleAsync(NewJob(clusterId));
 
@@ -252,7 +256,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var act = () => sut.Schedule(NewJob(clusterId));
 
@@ -290,7 +295,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var raw = new RecurringScheduleRecord(clusterId)
         {
@@ -332,7 +338,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var act = () => sut.Schedule(NewJob(clusterId));
 
@@ -384,7 +391,8 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
 
         var result = sut.Schedule(NewJob(clusterId));
 
@@ -873,8 +881,13 @@ public class JobMasterSchedulerClusterAwareTests
             Recurs.Object,
             Locker.Object,
             MasterConfig.Object,
-            new Mock<IJobMasterLogger>().Object);
+            new Mock<IJobMasterLogger>().Object,
+            SdkClassifier(clusterConfig));
     }
+
+    // The cluster classifier with no provider: it recognizes the Sdk storage exceptions.
+    private static IClusterStorageExceptionClassifier SdkClassifier(JobMasterClusterConnectionConfig clusterConfig)
+        => new ClusterStorageExceptionClassifier(clusterConfig, Array.Empty<IStorageExceptionClassifier>());
 
     private static BucketRecord NewBucket(string clusterId) => new()
     { ClusterId = clusterId,

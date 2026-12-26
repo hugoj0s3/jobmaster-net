@@ -91,6 +91,7 @@ namespace JobMaster.Engine.Background.Runners.JobsExecution;
 internal sealed class JobsExecutionEngine : IJobsExecutionEngine
 {
     private readonly IJobMasterLogger logger;
+    private readonly IClusterStorageExceptionClassifier exceptionClassifier;
     private readonly IMasterDistributedLockerService distributedLockerService;
     private readonly IJobMasterBackgroundAgentWorker backgroundAgentWorker;
     private readonly IMasterBucketsService masterBucketsService;
@@ -150,6 +151,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
         this.masterClusterConfigurationService = backgroundAgentWorker.GetClusterAwareService<IMasterClusterConfigurationService>();
         this.masterJobsService = backgroundAgentWorker.GetClusterAwareService<IMasterJobsService>();
         this.logger = backgroundAgentWorker.GetClusterAwareService<IJobMasterLogger>();
+        this.exceptionClassifier = backgroundAgentWorker.GetClusterAwareComponent<IClusterStorageExceptionClassifier>();
         this.retryDecider = new JobRetryDecider(backgroundAgentWorker.ClusterConnConfig.CastToEngineConfig(), backgroundAgentWorker.MainServiceProvider, logger, StopControlFactory);
 
         this.lockKeys = JobMasterLockKeys.For(backgroundAgentWorker.ClusterConnConfig.ClusterId);
@@ -332,7 +334,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
             this.UpdateSingleJob(jobRawModel);
             return true;
         }
-        catch (StorageVersionConflictException)
+        catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.VersionConflict)
         {
             jobRawModel.Status = originalStatus;
 
@@ -923,7 +925,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 job.MarkAsHeldOnMaster();
                 await this.UpdateSingleJobAsync(job);
             }
-            catch (StorageVersionConflictException)
+            catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.VersionConflict)
             {
                 // Bucket may have transitioned to Lost while cache still shows Completing.
                 // A drain/recovery runner likely already claimed this job — re-check bucket status and stop draining.
@@ -1095,7 +1097,7 @@ internal sealed class JobsExecutionEngine : IJobsExecutionEngine
                 logger.Info(ForLog(jobRawModel, JobExecutionMessages.Succeeded(handlerStopwatch.ElapsedMilliseconds)),
                     JobMasterLogCategory.JobExecution, jobRawModel.Id);
             }
-            catch (StorageVersionConflictException ce)
+            catch (Exception ce) when (exceptionClassifier.Classify(ce) == StorageErrorKind.VersionConflict)
             {
                 var existingJob = await this.masterJobsService.GetAsync(jobRawModel.Id);
                 if (existingJob!.Status.IsFinalStatus())

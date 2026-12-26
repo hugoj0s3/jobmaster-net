@@ -36,6 +36,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     private IMasterDistributedLockerService masterDistributedLockerService = null!;
     private IMasterClusterConfigurationService masterClusterConfigurationService = null!;
     private readonly IJobMasterLogger logger;
+    private readonly RetryVersionConflictPolicy retryVersionConflictPolicy;
 
     private JobMasterLockKeys lockKeys = null!;
 
@@ -47,7 +48,8 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         IMasterRecurringSchedulesService masterRecurringSchedulesService,
         IMasterDistributedLockerService masterDistributedLockerService,
         IMasterClusterConfigurationService masterClusterConfigurationService,
-        IJobMasterLogger logger) : base(clusterConnConfig)
+        IJobMasterLogger logger,
+        IClusterStorageExceptionClassifier exceptionClassifier) : base(clusterConnConfig)
     {
         this.agentJobsDispatcherService = agentJobsDispatcherService;
         this.masterBucketsService = masterBucketsService;
@@ -56,6 +58,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         this.masterDistributedLockerService = masterDistributedLockerService;
         this.masterClusterConfigurationService = masterClusterConfigurationService;
         this.logger = logger;
+        retryVersionConflictPolicy = new RetryVersionConflictPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(100), maxRetryCount: 3);
 
         lockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
     }
@@ -285,8 +288,8 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
 
     // Cancel and reschedule are a read, a rule check, then a versioned write. Another writer in between (the planner
     // planning a new schedule, a runner moving a job, another process cancelling it) makes the write a version
-    // conflict: the whole read-check-write runs again, so the rule decides on the item's current state.
-    private readonly RetryVersionConflictPolicy retryVersionConflictPolicy = new(TimeSpan.FromMilliseconds(100), maxRetryCount: 3);
+    // conflict: the whole read-check-write runs again, so the rule decides on the item's current state
+    // (retryVersionConflictPolicy).
 
     public async Task<bool> CancelJobAsync(Guid jobId)
     {

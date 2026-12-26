@@ -1,3 +1,4 @@
+using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Sdk.Runners;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk;
@@ -102,6 +103,8 @@ internal static class JobsExecutionEngineFixture
         worker.Setup(x => x.GetClusterAwareService<IMasterDistributedLockerService>()).Returns(locker.Object);
         worker.Setup(x => x.GetClusterAwareService<IMasterClusterConfigurationService>()).Returns(clusterCfg.Object);
         worker.Setup(x => x.GetClusterAwareService<IMasterSignalService>()).Returns(signals.Object);
+        worker.Setup(x => x.GetClusterAwareComponent<IClusterStorageExceptionClassifier>())
+            .Returns(new ClusterStorageExceptionClassifier(clusterConfig, Array.Empty<IStorageExceptionClassifier>()));
 
         // ── watchers ──────────────────────────────────────────────────────────
         var bulkUpdateWatcher = new List<JobRecord>();

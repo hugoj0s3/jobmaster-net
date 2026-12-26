@@ -6,7 +6,7 @@ namespace JobMaster.UnitTests.Engine.Abstractions;
 
 public sealed class RetryVersionConflictPolicyTests
 {
-    private static readonly RetryVersionConflictPolicy Policy = new(TimeSpan.FromMilliseconds(1), maxRetryCount: 3);
+    private static readonly RetryVersionConflictPolicy Policy = new(Classify, TimeSpan.FromMilliseconds(1), maxRetryCount: 3);
 
     [Fact]
     public async Task ExecAsync_OnAVersionConflict_RunsTheWholeDelegateAgain()
@@ -66,6 +66,9 @@ public sealed class RetryVersionConflictPolicyTests
 
         result.Should().Be(2);
     }
+
+    private static StorageErrorKind? Classify(Exception ex)
+        => ex is StorageVersionConflictException ? StorageErrorKind.VersionConflict : null;
 
     private static StorageVersionConflictException Conflict() => new(Guid.NewGuid(), "Job", "v1");
 }

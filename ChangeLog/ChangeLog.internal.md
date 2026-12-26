@@ -6,6 +6,36 @@
 
 ### JobMaster 0.0.14-alpha
 
+#### Storage errors recognized through the classifier in services (2026-12-26)
+The rule: services and the engine recognize a storage error only through the classifier,
+`catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.X)`, never by exception type. A
+repository may throw `StorageDuplicateException` / `StorageVersionConflictException`, let the provider's own exception
+through, or use its own provider's classifier (the SQL jobs repository's `IsDupeViolation`, `IsBatchConflict` and
+per-row deadlock retry stay). The cluster classifier recognizes the Sdk exceptions and asks each provider's classifier
+about the rest.
+- **Changed to the classifier** (all caught by type in 0.0.12):
+  - `MasterJobsService` and `MasterRecurringSchedulesService`: the duplicate rethrow in `AddAsync`, the version
+    conflict log in `Update` / `UpdateAsync`.
+  - `WorkerClusterOperations`: the "added by another process" catches of the three upserts, and the three
+    `ExecWithRetry` methods (new private `IsDuplicateOrVersionConflict`). It now takes
+    `IClusterStorageExceptionClassifier` in its constructor.
+  - `JobsExecutionEngine`: the version conflicts in `PreEnqueue`, the Completing drain and the save after success
+    (classifier from `GetClusterAwareComponent`).
+  - `RetryVersionConflictPolicy` takes a `Func<Exception, StorageErrorKind?>` first, like `RetryDeadlockPolicy`;
+    `JobMasterSchedulerClusterAware` takes the classifier in its constructor and builds the policy there.
+- **Behavior:** repositories already threw the Sdk exceptions for jobs and schedules, so most of this is consistency.
+  The difference: a provider's own duplicate or version conflict, recognized by its classifier, is no longer retried by
+  `ExecWithRetry`, and `AddAsync` rethrows it without the extra `ExistsAsync` read.
+- **RavenDB:** new `RavenDbStorageExceptionClassifier` (registered for master and agent). A `ConcurrencyException`
+  with an empty expected change vector is `DuplicateKey`: it's what a store with the empty change vector ("must not
+  exist") throws when the document exists. Checked on a RavenDB 7.2 server: a stale update, an update of a missing
+  document and an optimistic-concurrency session update all carry the change vector they sent. Cluster-wide
+  transactions (`ClusterTransactionConcurrencyException`) are left out; JobMaster doesn't use them.
+- **Tests:** the scheduler, cluster operations and engine tests pass the real `ClusterStorageExceptionClassifier`
+  (no provider classifiers); `RetryVersionConflictPolicyTests` passes a classify function.
+  `RepositoryGenericRecordsConformanceTests`: a duplicate insert (over an expired entry too) throws what the cluster
+  classifier reports as `DuplicateKey`, sync and async, and keeps the first entry. Passed on all four providers.
+
 #### Abort a job: the engine side (2026-12-25)
 `JobsExecutionEngine` acts on `JobAbort` signals; nothing sends them yet (`AbortJobAsync` and the API come next).
 `JobRecordStatus.Aborted` existed in 0.0.12 but was never set.
@@ -42,7 +72,7 @@ Aborting a running job or stopping a worker can only be done by the process that
 API, another worker) needs a way to ask. This adds the storage and the service; nothing sends or reads signals yet
 (aborting jobs, stopping workers and their API endpoints come next).
 - **Sdk:** `IMasterSignalService` (`SendAsync(type, resourceId, data)` returning whether it was saved, `AckAsync`,
-  `GetAsync(type, params resourceIds)`), `SignalRecord`
+  `DeleteAsync`, `GetAsync(type, params resourceIds)`), `SignalRecord`
   (`IJobMasterCloneable`, `Data` as `IDictionary<string, string>`), `SignalType` (`JobAbort`, `WorkerGracefulStop`,
   `WorkerImmediateStop`), the groups `JobAbortSignal`, `WorkerGracefulStopSignal` and `WorkerImmediateStopSignal`, and
   `JobMasterConstants.SignalsAllowDiscrepancy` (5 s), `SignalsMaxAge` (1 min) and `SignalsTimeToLive` (24 h).
@@ -50,8 +80,11 @@ API, another worker) needs a way to ask. This adds the storage and the service; 
   returns `false` while one is still pending (that one is kept); only an expired one, not deleted yet, is replaced.
   The service builds the record and sets its time to live, 24 h whatever the type. An ack deletes it (a stored signal
   means "not done yet"). The `SignalRecord` itself is stored, like the worker record; `Data` is one JSON value, so a
-  replaced signal can't keep old keys. A duplicate is detected by reading what's stored after a failed insert, since
-  each database reports it its own way. `SendAsync` refuses an empty resource ID.
+  replaced signal can't keep old keys. A failed insert is a duplicate when the classifier says `DuplicateKey`; what's
+  stored is then read (expired ones included) to tell pending from expired. `SendAsync` refuses an empty resource ID.
+- **`DeleteAsync(type, resourceId, reason)`:** deletes a signal nobody acked, such as one left behind by a job that
+  ended before it was seen. Unlike an ack it logs a warning with the reason (category `Job` for aborts, `AgentWorker`
+  for stops), only when a signal was there: the repository's delete doesn't say, so it reads first.
 - **Read only from memory:** one `SentinelRefreshedSnapshot` per type (sentinel and cache key `{type}Signals`),
   checked every 5 s and reloaded at least every minute, so a change to one type doesn't reload the others and a
   process that never reads signals never queries them. Signals that expire while in memory are left out. Whoever acts
@@ -64,8 +97,8 @@ API, another worker) needs a way to ask. This adds the storage and the service; 
   `false` and keeps the first; a send over an expired one replaces it whole; a failed insert with nothing stored
   throws;
   `GetAsync` with and without IDs; a signal that expires in memory is hidden; validation; notify before the write; a
-  failed notify saves nothing) and
-  `RepositorySignalsConformanceTests` for Postgres, MySQL, SQL Server and RavenDB (not run yet: they need Docker).
+  failed notify saves nothing; `DeleteAsync` logs only when a signal was there) and
+  `RepositorySignalsConformanceTests` for Postgres, MySQL, SQL Server and RavenDB (passed on all four).
 
 #### Host statistics removed (2026-12-24)
 0.0.12 saved CPU, memory and disk figures on each host, but the only `IHostStatsProvider` was `NullHostStatsProvider`,

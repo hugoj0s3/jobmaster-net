@@ -36,6 +36,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
     private readonly IMasterAgentWorkersService masterAgentWorkersService = null!;
     private readonly IMasterRecurringSchedulesService masterRecurringSchedulesService = null!;
     private readonly IJobMasterLogger logger = null!;
+    private readonly IClusterStorageExceptionClassifier exceptionClassifier;
     private readonly JobMasterLockKeys lockKeys = null!;
 
     public WorkerClusterOperations(
@@ -47,6 +48,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         IMasterAgentWorkersService masterAgentWorkersService,
         IMasterRecurringSchedulesService masterRecurringSchedulesService,
         IJobMasterLogger logger,
+        IClusterStorageExceptionClassifier exceptionClassifier,
         IJobMasterRuntime? runtime = null) : base(clusterConnConfig)
     {
         this.runtime = runtime;
@@ -57,6 +59,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         this.masterAgentWorkersService = masterAgentWorkersService;
         this.masterRecurringSchedulesService = masterRecurringSchedulesService;
         this.logger = logger;
+        this.exceptionClassifier = exceptionClassifier;
         this.lockKeys = JobMasterLockKeys.For(clusterConnConfig.ClusterId);
     }
 
@@ -191,7 +194,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         {
             this.masterJobsService.Add(jobRawModel);
         }
-        catch (StorageDuplicateException e)
+        catch (Exception e) when (exceptionClassifier.Classify(e) == StorageErrorKind.DuplicateKey)
         {
             logger.Error($"Job was added by another process or thread. JobId={jobRawModel.Id.ToBase64()}", JobMasterLogCategory.Job, jobRawModel.Id, exception: e);
         }
@@ -215,7 +218,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         {
             await this.masterJobsService.AddAsync(jobRawModel);
         }
-        catch (StorageDuplicateException e)
+        catch (Exception e) when (exceptionClassifier.Classify(e) == StorageErrorKind.DuplicateKey)
         {
             logger.Error($"Job was added by another process or thread. JobId={jobRawModel.Id.ToBase64()}", JobMasterLogCategory.Job, jobRawModel.Id, exception: e);
         }
@@ -253,7 +256,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
         {
             this.masterRecurringSchedulesService.Add(recurringScheduleRawModel);
         }
-        catch (StorageDuplicateException e)
+        catch (Exception e) when (exceptionClassifier.Classify(e) == StorageErrorKind.DuplicateKey)
         {
             logger.Error($"Recurring schedule was added by another process or thread. Id={recurringScheduleRawModel.Id.ToBase64()}", JobMasterLogCategory.RecurringSchedule, recurringScheduleRawModel.Id, exception: e);
         }
@@ -388,7 +391,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
             }
             catch (Exception e)
             {
-                if (e is StorageDuplicateException or StorageVersionConflictException)
+                if (IsDuplicateOrVersionConflict(e))
                 {
                     throw;
                 }
@@ -427,7 +430,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
             }
             catch (Exception e)
             {
-                if (e is StorageDuplicateException or StorageVersionConflictException)
+                if (IsDuplicateOrVersionConflict(e))
                 {
                     throw;
                 }
@@ -465,7 +468,7 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
             }
             catch (Exception e)
             {
-                if (e is StorageDuplicateException or StorageVersionConflictException) throw;
+                if (IsDuplicateOrVersionConflict(e)) throw;
 
                 logger.Error($"ExecWithRetry failed on attempt {attempt}/{maxRetries}.", exception: e);
                 if (attempt >= maxRetries) throw;
@@ -511,6 +514,13 @@ internal class WorkerClusterOperations : JobMasterClusterAwareComponent, IWorker
     private async Task<bool> ExistsJobAsync(Guid jobId)
     {
         return await masterJobsService.GetAsync(jobId) != null;
+    }
+
+    // Not retried: another attempt would hit the same row or version.
+    private bool IsDuplicateOrVersionConflict(Exception ex)
+    {
+        var kind = exceptionClassifier.Classify(ex);
+        return kind is StorageErrorKind.DuplicateKey or StorageErrorKind.VersionConflict;
     }
 
     private static int CalcJitterOnExecWithRetry(int attempt)

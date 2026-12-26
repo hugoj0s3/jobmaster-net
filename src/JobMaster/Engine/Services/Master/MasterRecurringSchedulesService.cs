@@ -59,7 +59,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
             {
                 await masterRecurringSchedulesRepository.AddAsync(scheduleRaw);
             }
-            catch (StorageDuplicateException)
+            catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey)
             {
                 throw;
             }
@@ -120,7 +120,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         {
             await operationThrottler.ExecAsync(() => masterRecurringSchedulesRepository.UpdateAsync(scheduleRaw));
         }
-        catch (StorageVersionConflictException e)
+        catch (Exception e) when (exceptionClassifier.Classify(e) == StorageErrorKind.VersionConflict)
         {
             this.logger.Error("RecurringSchedule version conflict", JobMasterLogCategory.RecurringSchedule, scheduleRaw.Id, e);
             throw;
@@ -133,7 +133,7 @@ internal class MasterRecurringSchedulesService : JobMasterClusterAwareComponent,
         {
             operationThrottler.Exec(() => masterRecurringSchedulesRepository.Update(scheduleRaw));
         }
-        catch (StorageVersionConflictException e)
+        catch (Exception e) when (exceptionClassifier.Classify(e) == StorageErrorKind.VersionConflict)
         {
             this.logger.Error("RecurringSchedule version conflict", JobMasterLogCategory.RecurringSchedule, scheduleRaw.Id, e);
             throw;

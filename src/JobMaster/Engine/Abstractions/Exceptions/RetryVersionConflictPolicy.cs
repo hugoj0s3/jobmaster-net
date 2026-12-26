@@ -5,8 +5,9 @@ using JobMaster.Sdk;
 namespace JobMaster.Engine.Abstractions.Exceptions;
 
 /// <summary>
-/// Retries a read-check-write delegate when its versioned write throws <see cref="StorageVersionConflictException"/>
-/// (another writer updated the item after it was read). Same shape as <see cref="RetryDeadlockPolicy"/>.
+/// Retries a read-check-write delegate when its versioned write fails with a version conflict (another writer updated
+/// the item after it was read), as the classifier reports it (<see cref="StorageErrorKind.VersionConflict"/>). Same
+/// shape as <see cref="RetryDeadlockPolicy"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,15 +22,19 @@ namespace JobMaster.Engine.Abstractions.Exceptions;
 /// </remarks>
 internal class RetryVersionConflictPolicy
 {
+    private readonly Func<Exception, StorageErrorKind?> classify;
     private readonly TimeSpan retryInterval;
     private readonly int maxRetryCount;
 
+    /// <param name="classify">Maps a thrown exception to a <see cref="StorageErrorKind"/>, or <see langword="null"/>
+    /// when it isn't a known storage error. Typically <see cref="IClusterStorageExceptionClassifier.Classify(Exception)"/>.</param>
     /// <param name="retryInterval">Base wait between attempts; the actual wait is
     /// <c>retryInterval + Random(0, retryInterval/2)</c>.</param>
     /// <param name="maxRetryCount">Maximum number of retries after the first attempt: 3 means up to 4 runs of the
     /// delegate.</param>
-    public RetryVersionConflictPolicy(TimeSpan retryInterval, int maxRetryCount)
+    public RetryVersionConflictPolicy(Func<Exception, StorageErrorKind?> classify, TimeSpan retryInterval, int maxRetryCount)
     {
+        this.classify = classify;
         this.retryInterval = retryInterval;
         this.maxRetryCount = maxRetryCount;
     }
@@ -47,7 +52,7 @@ internal class RetryVersionConflictPolicy
             {
                 return await func();
             }
-            catch (StorageVersionConflictException) when (retryCount < maxRetryCount)
+            catch (Exception ex) when (ShouldRetry(ex, retryCount))
             {
                 await Task.Delay(JitteredDelay());
                 retryCount++;
@@ -65,12 +70,17 @@ internal class RetryVersionConflictPolicy
             {
                 return func();
             }
-            catch (StorageVersionConflictException) when (retryCount < maxRetryCount)
+            catch (Exception ex) when (ShouldRetry(ex, retryCount))
             {
                 Thread.Sleep(JitteredDelay());
                 retryCount++;
             }
         }
+    }
+
+    private bool ShouldRetry(Exception exception, int retryCount)
+    {
+        return retryCount < maxRetryCount && classify(exception) == StorageErrorKind.VersionConflict;
     }
 
     private TimeSpan JitteredDelay()

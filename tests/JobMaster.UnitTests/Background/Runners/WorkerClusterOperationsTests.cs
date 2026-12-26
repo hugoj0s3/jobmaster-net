@@ -1,3 +1,4 @@
+using JobMaster.Engine.Abstractions.Exceptions;
 using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Config;
 using JobMaster.Sdk.Runners;
@@ -41,7 +42,9 @@ public class WorkerClusterOperationsTests
 
         var sut = new WorkerClusterOperations(
             f.Worker.Object.ClusterConnConfig.CastToEngineConfig(), f.JobsDispatcher, f.JobsService, f.Locker, f.Buckets,
-            f.AgentWorkers, f.RecurringSchedulesService, f.Logger.Object, runtime.Object); // f.Worker has no engine for the bucket
+            f.AgentWorkers, f.RecurringSchedulesService, f.Logger.Object,
+            new ClusterStorageExceptionClassifier(f.Worker.Object.ClusterConnConfig.CastToEngineConfig(), Array.Empty<IStorageExceptionClassifier>()),
+            runtime.Object); // f.Worker has no engine for the bucket
 
         await sut.BulkDispatchJobsToBucketAsync(bucket, new List<JobRecord> { job });
 

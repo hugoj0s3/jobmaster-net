@@ -51,7 +51,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
             {
                 await masterJobsRepository.AddAsync(jobRaw);
             }
-            catch (StorageDuplicateException) 
+            catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey)
             {
                 throw;
             }
@@ -116,7 +116,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         {
             await (throttler ?? operationThrottler).ExecAsync(() => masterJobsRepository.UpdateAsync(jobRaw, addJobExecution));
         }
-        catch (StorageVersionConflictException e)
+        catch (Exception e) when (exceptionClassifier.Classify(e) == StorageErrorKind.VersionConflict)
         {
             this.logger.Error("Job version conflict", JobMasterLogCategory.Job, jobRaw.Id, e);
             throw;
@@ -131,7 +131,7 @@ internal class MasterJobsService : JobMasterClusterAwareComponent, IMasterJobsSe
         {
             (throttler ?? operationThrottler).Exec(() => masterJobsRepository.Update(jobRaw, addJobExecution));
         }
-        catch (StorageVersionConflictException e)
+        catch (Exception e) when (exceptionClassifier.Classify(e) == StorageErrorKind.VersionConflict)
         {
             this.logger.Error("Job version conflict", JobMasterLogCategory.Job, jobRaw.Id, e);
             throw;
