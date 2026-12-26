@@ -46,8 +46,8 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
                 cacheKey: cacheKeys.Signals(type),
                 sentinelKey: sentinelKeys.Signals(type),
                 load: () => LoadAsync(type),
-                checkInterval: JobMasterConstants.SignalsAllowDiscrepancy,
-                maxAge: JobMasterConstants.SignalsMaxAge);
+                checkInterval: JobMasterConstants.SignalsAllowDiscrepancy(type),
+                maxAge: JobMasterConstants.SignalsMaxAge(type));
         }
     }
 
@@ -134,7 +134,7 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
     {
         var query = await Snapshot(type).QueryAsync();
 
-        // The copy can be up to SignalsMaxAge old, so a signal can expire while in it.
+        // The copy can be up to the type's SignalsMaxAge old, so a signal can expire while in it.
         var now = DateTime.UtcNow;
         if (resourceIds == null || resourceIds.Length == 0)
         {

@@ -75,7 +75,9 @@ API, another worker) needs a way to ask. This adds the storage and the service; 
   `DeleteAsync`, `GetAsync(type, params resourceIds)`), `SignalRecord`
   (`IJobMasterCloneable`, `Data` as `IDictionary<string, string>`), `SignalType` (`JobAbort`, `WorkerGracefulStop`,
   `WorkerImmediateStop`), the groups `JobAbortSignal`, `WorkerGracefulStopSignal` and `WorkerImmediateStopSignal`, and
-  `JobMasterConstants.SignalsAllowDiscrepancy` (5 s), `SignalsMaxAge` (1 min) and `SignalsTimeToLive` (24 h).
+  `JobMasterConstants.SignalsTimeToLive` (24 h). How often a type is checked and its max age, per type
+  (`SignalsAllowDiscrepancy(type)`, `SignalsMaxAge(type)`): job aborts 5 s / 1 min, immediate stops 10 s / 2 min,
+  graceful stops 30 s / 3 min.
 - **`MasterSignalService`** (engine): one signal per type and resource, entry ID = resource ID. A send inserts it and
   returns `false` while one is still pending (that one is kept); only an expired one, not deleted yet, is replaced.
   The service builds the record and sets its time to live, 24 h whatever the type. An ack deletes it (a stored signal
@@ -86,7 +88,7 @@ API, another worker) needs a way to ask. This adds the storage and the service; 
   ended before it was seen. Unlike an ack it logs a warning with the reason (category `Job` for aborts, `AgentWorker`
   for stops), only when a signal was there: the repository's delete doesn't say, so it reads first.
 - **Read only from memory:** one `SentinelRefreshedSnapshot` per type (sentinel and cache key `{type}Signals`),
-  checked every 5 s and reloaded at least every minute, so a change to one type doesn't reload the others and a
+  checked and reloaded at the type's intervals (above), so a change to one type doesn't reload the others and a
   process that never reads signals never queries them. Signals that expire while in memory are left out. Whoever acts
   on a signal checks it against the resource, since the copy can be a few seconds old.
 - **The sentinel is notified before the write**, like the other master records: if the notify fails, nothing is

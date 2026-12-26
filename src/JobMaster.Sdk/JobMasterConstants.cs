@@ -1,3 +1,4 @@
+using JobMaster.Sdk.Models;
 using JobMaster.Sdk.Utils;
 using JobMaster.Sdk.Utils.Clock;
 
@@ -50,14 +51,43 @@ public static class JobMasterConstants
     /// </summary>
     public static readonly TimeSpan AgentConnectionsAllowDiscrepancy = TimeSpan.FromSeconds(10);
     
-    /// <summary>
-    /// How often each process checks whether the signals of a type changed (and reloads them if so). Short: a signal
-    /// asks for an abort or a stop, so it should be seen within seconds.
-    /// </summary>
-    public static readonly TimeSpan SignalsAllowDiscrepancy = TimeSpan.FromSeconds(5);
+    /// <summary>How often each process checks whether the job abort signals changed: an abort should be seen within seconds.</summary>
+    public static readonly TimeSpan JobAbortSignalsAllowDiscrepancy = TimeSpan.FromSeconds(5);
 
-    /// <summary>The signals of a type are reloaded at least this often, even when no change was seen.</summary>
-    public static readonly TimeSpan SignalsMaxAge = TimeSpan.FromMinutes(1);
+    /// <summary>The job abort signals are reloaded at least this often, even when no change was seen.</summary>
+    public static readonly TimeSpan JobAbortSignalsMaxAge = TimeSpan.FromMinutes(1);
+
+    /// <summary>How often each process checks whether the immediate stop signals changed.</summary>
+    public static readonly TimeSpan WorkerImmediateStopSignalsAllowDiscrepancy = TimeSpan.FromSeconds(10);
+
+    /// <summary>The immediate stop signals are reloaded at least this often, even when no change was seen.</summary>
+    public static readonly TimeSpan WorkerImmediateStopSignalsMaxAge = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// How often each process checks whether the graceful stop signals changed. Longer: the stop's period is minutes.
+    /// </summary>
+    public static readonly TimeSpan WorkerGracefulStopSignalsAllowDiscrepancy = TimeSpan.FromSeconds(30);
+
+    /// <summary>The graceful stop signals are reloaded at least this often, even when no change was seen.</summary>
+    public static readonly TimeSpan WorkerGracefulStopSignalsMaxAge = TimeSpan.FromMinutes(3);
+
+    /// <summary>How often each process checks whether the signals of <paramref name="type"/> changed (and reloads them if so).</summary>
+    public static TimeSpan SignalsAllowDiscrepancy(SignalType type) => type switch
+    {
+        SignalType.JobAbort => JobAbortSignalsAllowDiscrepancy,
+        SignalType.WorkerImmediateStop => WorkerImmediateStopSignalsAllowDiscrepancy,
+        SignalType.WorkerGracefulStop => WorkerGracefulStopSignalsAllowDiscrepancy,
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown signal type."),
+    };
+
+    /// <summary>The signals of <paramref name="type"/> are reloaded at least this often, even when no change was seen.</summary>
+    public static TimeSpan SignalsMaxAge(SignalType type) => type switch
+    {
+        SignalType.JobAbort => JobAbortSignalsMaxAge,
+        SignalType.WorkerImmediateStop => WorkerImmediateStopSignalsMaxAge,
+        SignalType.WorkerGracefulStop => WorkerGracefulStopSignalsMaxAge,
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown signal type."),
+    };
 
     /// <summary>
     /// How long a signal lives, whatever its type: after this it's ignored and deleted, done or not, and a new one can

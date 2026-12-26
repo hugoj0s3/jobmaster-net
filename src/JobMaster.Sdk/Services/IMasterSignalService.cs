@@ -8,8 +8,9 @@ namespace JobMaster.Sdk.Services;
 /// </summary>
 /// <remarks>
 /// Signals are read from memory, refreshed in the background through the change sentinel: a new or acked signal is
-/// seen by every process, the sending one included, within <see cref="JobMasterConstants.SignalsAllowDiscrepancy"/>
-/// plus a load. Whoever acts on one checks it against the resource, since the copy can be that old.
+/// seen by every process, the sending one included, within the type's
+/// <see cref="JobMasterConstants.SignalsAllowDiscrepancy"/> plus a load. Whoever acts on one checks it against the
+/// resource, since the copy can be that old.
 /// </remarks>
 public interface IMasterSignalService : IJobMasterClusterAwareService
 {
