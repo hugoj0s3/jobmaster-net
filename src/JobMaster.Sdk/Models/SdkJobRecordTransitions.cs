@@ -202,9 +202,13 @@ public static class SdkJobRecordTransitions
             throw new ArgumentException("Job is already running.");
         }
 
-        if (!job.IsRescheduleTimeAllowed(scheduledAt))
+        // A mistake in the call, not a state of the job: thrown so the caller fixes the time.
+        var earliest = job.ScheduledAt + JobMasterConstants.MinRescheduleShift;
+        if (scheduledAt < earliest)
         {
-            throw new ArgumentException($"The new time must be at least {JobMasterConstants.MinRescheduleShift} after the previous one.");
+            var message = $"The new time must be at least {JobMasterConstants.MinRescheduleShift.TotalSeconds:0} seconds " +
+                          $"after the job's previous scheduled time ({job.ScheduledAt:O}): {earliest:O} or later.";
+            throw new ArgumentException(message, nameof(scheduledAt));
         }
 
         job.Status = JobRecordStatus.OnMaster;
@@ -217,22 +221,16 @@ public static class SdkJobRecordTransitions
         job.NumberOfFailures = 0;
     }
 
-    // Ended, and the new run at least MinRescheduleShift after the previous one. A job that ended is on no worker, so
-    // the onboarding window doesn't matter: the new time can be in the past (runs as soon as possible).
-    public static bool CanReschedule(this JobRecord job, DateTime scheduledAt)
+    // Ended is enough: a job that ended is on no worker, so the onboarding window doesn't matter, and the new time can
+    // be in the past (runs as soon as possible). The new time itself is checked by Reschedule, which throws.
+    public static bool CanReschedule(this JobRecord job)
     {
         if (!job.Status.IsFinalStatus() || job.Status == JobRecordStatus.Processing)
         {
             return false;
         }
 
-        return job.IsRescheduleTimeAllowed(scheduledAt);
-    }
-
-    private static bool IsRescheduleTimeAllowed(this JobRecord job, DateTime scheduledAt)
-    {
-        var earliest = job.ScheduledAt + JobMasterConstants.MinRescheduleShift;
-        return scheduledAt >= earliest;
+        return true;
     }
 
     public static JobExecutionRecord ProcessingStarted(this JobRecord job)

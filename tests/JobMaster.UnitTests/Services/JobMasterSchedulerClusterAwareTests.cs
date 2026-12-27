@@ -907,22 +907,36 @@ public class JobMasterSchedulerClusterAwareTests
         VerifyRescheduledTo(mocks, scheduledAt, Times.Once());
     }
 
+    [Fact]
+    public async Task RescheduleAsync_5sAfterThePreviousRun_IsRescheduled()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = FinishedAnHourAgo(clusterId, mocks);
+        var scheduledAt = job.ScheduledAt.AddSeconds(5);
+
+        var result = await mocks.CreateSut().RescheduleAsync(job.Id, scheduledAt);
+
+        result.Should().BeTrue();
+        VerifyRescheduledTo(mocks, scheduledAt, Times.Once());
+    }
+
     [Theory]
-    [InlineData(5, true)]
-    [InlineData(4, false)] // under 5 s after the previous run: an abort signal of that run could match it
-    [InlineData(-10, false)] // before the previous run
-    public async Task RescheduleAsync_NeedsTheNewTimeAtLeast5sAfterThePreviousRun(int secondsAfterPreviousRun, bool expected)
+    [InlineData(4)] // under 5 s after the previous run: an abort signal of that run could match it
+    [InlineData(-10)] // before the previous run
+    public async Task RescheduleAsync_LessThan5sAfterThePreviousRun_Throws_AndWritesNothing(int secondsAfterPreviousRun)
     {
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
         var job = FinishedAnHourAgo(clusterId, mocks);
         var scheduledAt = job.ScheduledAt.AddSeconds(secondsAfterPreviousRun);
+        var earliest = job.ScheduledAt.AddSeconds(5);
 
-        var result = await mocks.CreateSut().RescheduleAsync(job.Id, scheduledAt);
+        var act = () => mocks.CreateSut().RescheduleAsync(job.Id, scheduledAt);
 
-        result.Should().Be(expected);
-        var updates = expected ? Times.Once() : Times.Never();
-        VerifyRescheduledTo(mocks, scheduledAt, updates);
+        (await act.Should().ThrowAsync<ArgumentException>())
+            .Which.Message.Should().Contain(earliest.ToString("O"));
+        mocks.Jobs.Verify(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()), Times.Never);
     }
 
     private static JobRecord FinishedAnHourAgo(string clusterId, Mocks mocks)

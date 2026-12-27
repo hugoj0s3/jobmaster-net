@@ -432,7 +432,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
                 return false;
             }
 
-            if (!jobEntity.CanReschedule(scheduledAt))
+            if (!jobEntity.CanReschedule())
             {
                 return false;
             }
@@ -459,7 +459,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
                 return false;
             }
 
-            if (!jobEntity.CanReschedule(scheduledAt))
+            if (!jobEntity.CanReschedule())
             {
                 return false;
             }
