@@ -45,6 +45,13 @@ public class MasterSignalServiceTests : IDisposable
             });
         repo.Setup(x => x.GetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()))
             .ReturnsAsync((string groupId, string id, bool _) => store.TryGetValue(Key(groupId, id), out var e) ? e : null);
+        repo.Setup(x => x.Insert(It.IsAny<GenericRecordEntry>()))
+            .Callback<GenericRecordEntry>(e =>
+            {
+                var key = Key(e.GroupId, e.EntryId);
+                if (store.ContainsKey(key)) throw new StorageDuplicateException(Guid.Empty, "Generic record");
+                store[key] = e;
+            });
         repo.Setup(x => x.Upsert(It.IsAny<GenericRecordEntry>()))
             .Callback<GenericRecordEntry>(e => store[Key(e.GroupId, e.EntryId)] = e);
         repo.Setup(x => x.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()))
@@ -110,6 +117,32 @@ public class MasterSignalServiceTests : IDisposable
         (await NewService().SendAsync(SignalType.WorkerGracefulStop, "w1", Data(("C", "3")))).Should().BeTrue();
 
         var signals = await NewService().GetAsync(SignalType.WorkerGracefulStop);
+        signals.Should().ContainSingle();
+        signals[0].Data.Should().Equal(new Dictionary<string, string> { ["C"] = "3" });
+        signals[0].ExpiresAt.Should().BeAfter(DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task Send_SavesIt_ThenWhileItIsPending_ReturnsFalse_AndKeepsIt()
+    {
+        var sut = NewService();
+        sut.Send(SignalType.JobAbort, "job1", Data(("A", "1"))).Should().BeTrue();
+
+        sut.Send(SignalType.JobAbort, "job1", Data(("C", "3"))).Should().BeFalse();
+
+        var signals = await NewService().GetAsync(SignalType.JobAbort);
+        signals.Should().ContainSingle();
+        signals[0].Data.Should().Equal(new Dictionary<string, string> { ["A"] = "1" });
+    }
+
+    [Fact]
+    public async Task Send_OverAnExpiredOneNotDeletedYet_ReplacesItWhole()
+    {
+        StoreSignal(Signal(SignalType.JobAbort, "job1", ("A", "1"), ("B", "2")), DateTime.UtcNow.AddSeconds(-1));
+
+        NewService().Send(SignalType.JobAbort, "job1", Data(("C", "3"))).Should().BeTrue();
+
+        var signals = await NewService().GetAsync(SignalType.JobAbort);
         signals.Should().ContainSingle();
         signals[0].Data.Should().Equal(new Dictionary<string, string> { ["C"] = "3" });
         signals[0].ExpiresAt.Should().BeAfter(DateTime.UtcNow);

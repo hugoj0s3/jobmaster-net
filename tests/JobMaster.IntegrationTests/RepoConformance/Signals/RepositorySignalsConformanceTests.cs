@@ -65,6 +65,21 @@ public abstract class RepositorySignalsConformanceTests<TFixture>
         signals[0].Data.Should().Equal(new Dictionary<string, string> { ["A"] = "1" });
     }
 
+    // The sync path: each provider's sync insert must fail on the pending one as a duplicate the classifier recognizes.
+    [Fact]
+    public async Task SendSync_WhileOneIsPending_ReturnsFalse_AndKeepsTheFirst()
+    {
+        var resourceId = NewResourceId();
+        var sut = NewService();
+        sut.Send(SignalType.JobAbort, resourceId, Data(("A", "1"))).Should().BeTrue();
+
+        sut.Send(SignalType.JobAbort, resourceId, Data(("C", "3"))).Should().BeFalse();
+
+        var signals = await NewService().GetAsync(SignalType.JobAbort, resourceId);
+        signals.Should().ContainSingle();
+        signals[0].Data.Should().Equal(new Dictionary<string, string> { ["A"] = "1" });
+    }
+
     [Fact]
     public async Task Send_OverAnExpiredOneNotDeletedYet_ReplacesItWhole()
     {

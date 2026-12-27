@@ -28,6 +28,9 @@ public interface IMasterSignalService : IJobMasterClusterAwareService
     /// <exception cref="ArgumentException">The resource ID is empty.</exception>
     Task<bool> SendAsync(SignalType type, string resourceId, IDictionary<string, string>? data = null);
 
+    /// <inheritdoc cref="SendAsync"/>
+    bool Send(SignalType type, string resourceId, IDictionary<string, string>? data = null);
+
     /// <summary>Deletes the signals of these resources. Missing ones are fine.</summary>
     Task AckAsync(SignalType type, IList<string> resourceIds);
 

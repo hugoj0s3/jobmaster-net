@@ -25,6 +25,9 @@ internal interface IJobMasterSchedulerClusterAware : IJobMasterClusterAwareServi
     Task<bool> InsertCancelledRecurringScheduleAsync(RecurringScheduleRecord schedule);
     Task<bool> CancelJobAsync(Guid jobId);
     bool CancelJob(Guid jobId);
+    // Only for a job too late to cancel and not ended: sends the abort signal. Accepted = requested, never guaranteed.
+    Task<JobAbortResult> TryAbortJobAsync(Guid jobId);
+    JobAbortResult TryAbortJob(Guid jobId);
     Task<bool> CancelRecurringAsync(Guid recurringScheduleId);
     bool CancelRecurring(Guid recurringScheduleId);
     Task<bool> RescheduleAsync(Guid jobId, DateTime scheduledAt);

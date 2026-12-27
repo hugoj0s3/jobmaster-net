@@ -72,12 +72,33 @@ public static class SdkJobRecordTransitions
         return job.GetSafeNextPlanExecutionAt() <= DateTime.UtcNow.Add(window);
     }
 
-    public static bool TryToCancel(this JobRecord job, bool ignoreOnBoarding = false)
+    // Waiting on master or in a bucket, and not about to be onboarded (5 s margin on the window).
+    public static bool CanCancel(this JobRecord job, bool ignoreOnBoarding = false)
     {
+        if (job.Status.IsFinalStatus())
+            return false;
+
         if (job.Status != JobRecordStatus.OnMaster && job.Status != JobRecordStatus.InBucket)
             return false;
 
         if (job.IsWithinOnboardingWindow(TimeSpan.FromSeconds(5)) && !ignoreOnBoarding)
+            return false;
+
+        return true;
+    }
+
+    // Too late to cancel and not ended yet: only an abort signal can reach it.
+    public static bool CanAbort(this JobRecord job)
+    {
+        if (job.Status.IsFinalStatus())
+            return false;
+
+        return !job.CanCancel();
+    }
+
+    public static bool TryToCancel(this JobRecord job, bool ignoreOnBoarding = false)
+    {
+        if (!job.CanCancel(ignoreOnBoarding))
             return false;
 
         job.Status = JobRecordStatus.Cancelled;
@@ -181,6 +202,11 @@ public static class SdkJobRecordTransitions
             throw new ArgumentException("Job is already running.");
         }
 
+        if (!job.IsRescheduleTimeAllowed(scheduledAt))
+        {
+            throw new ArgumentException($"The new time must be at least {JobMasterConstants.MinRescheduleShift} after the previous one.");
+        }
+
         job.Status = JobRecordStatus.OnMaster;
         job.ScheduledAt = scheduledAt;
         job.NextPlanExecutionAt = scheduledAt;
@@ -191,14 +217,22 @@ public static class SdkJobRecordTransitions
         job.NumberOfFailures = 0;
     }
 
-    public static bool CanReschedule(this JobRecord job)
+    // Ended, and the new run at least MinRescheduleShift after the previous one. A job that ended is on no worker, so
+    // the onboarding window doesn't matter: the new time can be in the past (runs as soon as possible).
+    public static bool CanReschedule(this JobRecord job, DateTime scheduledAt)
     {
         if (!job.Status.IsFinalStatus() || job.Status == JobRecordStatus.Processing)
         {
             return false;
         }
 
-        return !job.IsWithinOnboardingWindow(TimeSpan.FromSeconds(5));
+        return job.IsRescheduleTimeAllowed(scheduledAt);
+    }
+
+    private static bool IsRescheduleTimeAllowed(this JobRecord job, DateTime scheduledAt)
+    {
+        var earliest = job.ScheduledAt + JobMasterConstants.MinRescheduleShift;
+        return scheduledAt >= earliest;
     }
 
     public static JobExecutionRecord ProcessingStarted(this JobRecord job)

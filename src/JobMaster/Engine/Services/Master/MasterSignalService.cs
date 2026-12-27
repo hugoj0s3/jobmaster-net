@@ -51,32 +51,36 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
         }
     }
 
+    public bool Send(SignalType type, string resourceId, IDictionary<string, string>? data = null)
+    {
+        var entry = NewEntry(type, resourceId, data);
+
+        sentinel.NotifyChanges(sentinelKeys.Signals(type));
+        try
+        {
+            repository.Insert(entry);
+            return true;
+        }
+        catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey)
+        {
+            // Pending, or expired but not deleted yet.
+            var existing = repository.Get(entry.GroupId, entry.EntryId, includeExpired: true);
+            if (existing?.ExpiresAt > DateTime.UtcNow)
+            {
+                return false;
+            }
+        }
+
+        // Only an expired one, not deleted yet, is replaced.
+        repository.Upsert(entry);
+        return true;
+    }
+
     public async Task<bool> SendAsync(SignalType type, string resourceId, IDictionary<string, string>? data = null)
     {
-        if (string.IsNullOrWhiteSpace(resourceId))
-            throw new ArgumentException("A signal needs the ID of the job or worker it's for.", nameof(resourceId));
+        var entry = NewEntry(type, resourceId, data);
 
-        var groupId = GroupId(type);
-        var sentAt = DateTime.UtcNow;
-        var signal = new SignalRecord
-        {
-            ClusterId = ClusterConnConfig.ClusterId,
-            Type = type,
-            ResourceId = resourceId,
-            Data = data is null ? new Dictionary<string, string>() : new Dictionary<string, string>(data),
-            SentAt = sentAt,
-            ExpiresAt = sentAt + JobMasterConstants.SignalsTimeToLive,
-        };
-
-        // Data is stored as one value, so replacing an expired signal can't leave keys of the previous one.
-        var entry = GenericRecordEntries.Create(
-            ClusterConnConfig.ClusterId,
-            groupId,
-            signal.ResourceId,
-            signal,
-            expiresAt: signal.ExpiresAt);
-
-        sentinel.NotifyChanges(sentinelKeys.Signals(signal.Type));
+        sentinel.NotifyChanges(sentinelKeys.Signals(type));
         try
         {
             await repository.InsertAsync(entry);
@@ -85,7 +89,7 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
         catch (Exception ex) when (exceptionClassifier.Classify(ex) == StorageErrorKind.DuplicateKey)
         {
             // Pending, or expired but not deleted yet.
-            var existing = await repository.GetAsync(groupId, signal.ResourceId, includeExpired: true);
+            var existing = await repository.GetAsync(entry.GroupId, entry.EntryId, includeExpired: true);
             if (existing?.ExpiresAt > DateTime.UtcNow)
             {
                 return false;
@@ -143,6 +147,33 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
 
         var ids = new HashSet<string>(resourceIds, StringComparer.Ordinal);
         return query.Where(x => x.ExpiresAt > now && ids.Contains(x.ResourceId)).ToList();
+    }
+
+    // The stored signal, with the full time to live. Data is stored as one value, so replacing an expired signal can't
+    // leave keys of the previous one.
+    private GenericRecordEntry NewEntry(SignalType type, string resourceId, IDictionary<string, string>? data)
+    {
+        if (string.IsNullOrWhiteSpace(resourceId))
+            throw new ArgumentException("A signal needs the ID of the job or worker it's for.", nameof(resourceId));
+
+        var groupId = GroupId(type);
+        var sentAt = DateTime.UtcNow;
+        var signal = new SignalRecord
+        {
+            ClusterId = ClusterConnConfig.ClusterId,
+            Type = type,
+            ResourceId = resourceId,
+            Data = data is null ? new Dictionary<string, string>() : new Dictionary<string, string>(data),
+            SentAt = sentAt,
+            ExpiresAt = sentAt + JobMasterConstants.SignalsTimeToLive,
+        };
+
+        return GenericRecordEntries.Create(
+            ClusterConnConfig.ClusterId,
+            groupId,
+            signal.ResourceId,
+            signal,
+            expiresAt: signal.ExpiresAt);
     }
 
     private async Task<List<SignalRecord>> LoadAsync(SignalType type)

@@ -127,6 +127,13 @@ public static class JobMasterConstants
     /// </summary>
     public static readonly TimeSpan DefaultGracefulStopPeriod = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// The least a reschedule moves a job's run: the new <c>ScheduledAt</c> must be at least this after the previous
+    /// one. Well over <c>JobAbortSignals.SameRunTolerance</c>, so an abort signal of the previous run can't match the
+    /// new one.
+    /// </summary>
+    public static readonly TimeSpan MinRescheduleShift = TimeSpan.FromSeconds(5);
+
     /// <summary>The shortest graceful stop period a request may ask for.</summary>
     public static readonly TimeSpan MinGracefulStopPeriod = TimeSpan.FromMinutes(1);
 

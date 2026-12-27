@@ -271,9 +271,10 @@ public interface IJobMasterScheduler
     /// <summary>
     /// Runs a finished one-time job again, at <paramref name="scheduledAt"/>.
     /// The job must have reached a final status (succeeded, failed, cancelled or aborted); its number of failures
-    /// starts again from zero. A job that hasn't finished yet can't be rescheduled.
-    /// Returns <c>true</c> if the job was found and rescheduled; <c>false</c> if it isn't found on master or hasn't
-    /// finished.
+    /// starts again from zero. A job that hasn't finished yet can't be rescheduled. The new time must be at least 5
+    /// seconds after the job's previous scheduled time; a time in the past runs it as soon as possible.
+    /// Returns <c>true</c> if the job was found and rescheduled; <c>false</c> if it isn't found on master, hasn't
+    /// finished, or the new time is less than 5 seconds after the previous one.
     /// </summary>
     /// <param name="jobId">ID of the job to reschedule.</param>
     /// <param name="scheduledAt">New UTC execution time.</param>

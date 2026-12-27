@@ -75,6 +75,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -123,6 +124,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -161,6 +163,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -215,6 +218,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -256,6 +260,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -295,6 +300,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -338,6 +344,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -391,6 +398,7 @@ public class JobMasterSchedulerClusterAwareTests
             recurs.Object,
             locker.Object,
             masterConfig.Object,
+            new Mock<IMasterSignalService>(MockBehavior.Strict).Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
 
@@ -815,6 +823,151 @@ public class JobMasterSchedulerClusterAwareTests
         mocks.Jobs.Verify(x => x.Get(id), Times.Exactly(2));
     }
 
+    [Fact]
+    public async Task TryAbortJobAsync_WhenTheJobIsNotFound_ReturnsNotFound()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var id = JobMasterRandomUtil.NewGuid4();
+        mocks.Jobs.Setup(x => x.GetAsync(id)).ReturnsAsync((JobRecord?)null);
+
+        var result = await mocks.CreateSut().TryAbortJobAsync(id);
+
+        result.Should().Be(JobAbortResult.NotFound);
+    }
+
+    [Fact]
+    public async Task TryAbortJobAsync_WhenTheJobCanStillBeCancelled_ReturnsNotAccepted_WithoutASignal()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var id = JobMasterRandomUtil.NewGuid4();
+        mocks.Jobs.Setup(x => x.GetAsync(id)).ReturnsAsync(HeldJob(clusterId, id));
+
+        var result = await mocks.CreateSut().TryAbortJobAsync(id);
+
+        result.Should().Be(JobAbortResult.NotAccepted);
+    }
+
+    [Theory]
+    [InlineData(JobRecordStatus.Succeeded)]
+    [InlineData(JobRecordStatus.Failed)]
+    [InlineData(JobRecordStatus.Cancelled)]
+    [InlineData(JobRecordStatus.Aborted)]
+    public async Task TryAbortJobAsync_WhenTheJobHasEnded_ReturnsNotAccepted_WithoutASignal(JobRecordStatus status)
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = NewJob(clusterId);
+        job.Status = status;
+        mocks.Jobs.Setup(x => x.GetAsync(job.Id)).ReturnsAsync(job);
+
+        var result = await mocks.CreateSut().TryAbortJobAsync(job.Id);
+
+        result.Should().Be(JobAbortResult.NotAccepted);
+    }
+
+    [Theory]
+    [InlineData(JobRecordStatus.Processing, true)]
+    [InlineData(JobRecordStatus.Queued, true)]
+    [InlineData(JobRecordStatus.Onboarded, true)]
+    [InlineData(JobRecordStatus.OnMaster, true)] // due now: inside the onboarding window, too late to cancel
+    [InlineData(JobRecordStatus.Processing, false)] // a signal already pending: the abort is already requested
+    public async Task TryAbortJobAsync_WhenTooLateToCancel_SendsTheSignalForThisRun_AndReturnsAccepted(JobRecordStatus status, bool saved)
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = NewJob(clusterId);
+        job.Status = status;
+        mocks.Jobs.Setup(x => x.GetAsync(job.Id)).ReturnsAsync(job);
+        var resourceId = JobAbortSignals.ResourceId(job.Id);
+        mocks.Signals
+            .Setup(x => x.SendAsync(SignalType.JobAbort, resourceId, It.Is<IDictionary<string, string>>(d =>
+                d[JobAbortSignals.ScheduledAtKey] == JobAbortSignals.Data(job.ScheduledAt)[JobAbortSignals.ScheduledAtKey])))
+            .ReturnsAsync(saved)
+            .Verifiable();
+
+        var result = await mocks.CreateSut().TryAbortJobAsync(job.Id);
+
+        result.Should().Be(JobAbortResult.Accepted);
+        mocks.Signals.Verify();
+    }
+
+    [Fact]
+    public async Task RescheduleAsync_AJobFinishedInThePast_ToATimeInThePast_IsRescheduled()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = FinishedAnHourAgo(clusterId, mocks);
+        var scheduledAt = DateTime.UtcNow.AddMinutes(-2); // run again as soon as possible
+
+        var result = await mocks.CreateSut().RescheduleAsync(job.Id, scheduledAt);
+
+        result.Should().BeTrue();
+        VerifyRescheduledTo(mocks, scheduledAt, Times.Once());
+    }
+
+    [Theory]
+    [InlineData(5, true)]
+    [InlineData(4, false)] // under 5 s after the previous run: an abort signal of that run could match it
+    [InlineData(-10, false)] // before the previous run
+    public async Task RescheduleAsync_NeedsTheNewTimeAtLeast5sAfterThePreviousRun(int secondsAfterPreviousRun, bool expected)
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = FinishedAnHourAgo(clusterId, mocks);
+        var scheduledAt = job.ScheduledAt.AddSeconds(secondsAfterPreviousRun);
+
+        var result = await mocks.CreateSut().RescheduleAsync(job.Id, scheduledAt);
+
+        result.Should().Be(expected);
+        var updates = expected ? Times.Once() : Times.Never();
+        VerifyRescheduledTo(mocks, scheduledAt, updates);
+    }
+
+    private static JobRecord FinishedAnHourAgo(string clusterId, Mocks mocks)
+    {
+        var job = NewJob(clusterId);
+        job.ScheduledAt = DateTime.UtcNow.AddHours(-1);
+        job.MarkAsSucceeded();
+        mocks.Jobs.Setup(x => x.GetAsync(job.Id)).ReturnsAsync(job);
+        mocks.Jobs
+            .Setup(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()))
+            .Returns(Task.CompletedTask);
+        return job;
+    }
+
+    private static void VerifyRescheduledTo(Mocks mocks, DateTime scheduledAt, Times times)
+    {
+        mocks.Jobs.Verify(x => x.UpdateAsync(
+                It.Is<JobRecord>(j => j.ScheduledAt == scheduledAt && j.Status == JobRecordStatus.OnMaster),
+                It.IsAny<JobExecutionRecord?>(),
+                It.IsAny<OperationThrottler?>()),
+            times);
+    }
+
+    [Theory]
+    [InlineData(JobRecordStatus.Processing, JobAbortResult.Accepted)]
+    [InlineData(JobRecordStatus.Succeeded, JobAbortResult.NotAccepted)]
+    public void TryAbortJob_DecidesLikeTheAsyncOne_AndSendsWithTheSyncSend(JobRecordStatus status, JobAbortResult expected)
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = NewJob(clusterId);
+        job.Status = status;
+        mocks.Jobs.Setup(x => x.Get(job.Id)).Returns(job);
+        var resourceId = JobAbortSignals.ResourceId(job.Id);
+        mocks.Signals
+            .Setup(x => x.Send(SignalType.JobAbort, resourceId, It.IsAny<IDictionary<string, string>>()))
+            .Returns(true);
+
+        var result = mocks.CreateSut().TryAbortJob(job.Id);
+
+        result.Should().Be(expected);
+        var sends = expected == JobAbortResult.Accepted ? Times.Once() : Times.Never();
+        mocks.Signals.Verify(x => x.Send(SignalType.JobAbort, resourceId, It.IsAny<IDictionary<string, string>>()), sends);
+    }
+
     private static RecurringScheduleRecord ActiveRecurring(string clusterId, Guid id)
     {
         var schedule = NewRecurring(clusterId);
@@ -864,6 +1017,7 @@ public class JobMasterSchedulerClusterAwareTests
         public Mock<IMasterRecurringSchedulesService> Recurs { get; } = new(MockBehavior.Strict);
         public Mock<IMasterDistributedLockerService> Locker { get; } = new(MockBehavior.Strict);
         public Mock<IMasterClusterConfigurationService> MasterConfig { get; } = new(MockBehavior.Strict);
+        public Mock<IMasterSignalService> Signals { get; } = new(MockBehavior.Strict);
 
         public Mocks(string clusterId, ClusterMode mode)
         {
@@ -881,6 +1035,7 @@ public class JobMasterSchedulerClusterAwareTests
             Recurs.Object,
             Locker.Object,
             MasterConfig.Object,
+            Signals.Object,
             new Mock<IJobMasterLogger>().Object,
             SdkClassifier(clusterConfig));
     }

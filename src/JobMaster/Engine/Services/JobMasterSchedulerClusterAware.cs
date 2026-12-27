@@ -35,6 +35,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     private IMasterRecurringSchedulesService masterRecurringSchedulesService = null!;
     private IMasterDistributedLockerService masterDistributedLockerService = null!;
     private IMasterClusterConfigurationService masterClusterConfigurationService = null!;
+    private readonly IMasterSignalService signalService;
     private readonly IJobMasterLogger logger;
     private readonly RetryVersionConflictPolicy retryVersionConflictPolicy;
 
@@ -48,6 +49,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         IMasterRecurringSchedulesService masterRecurringSchedulesService,
         IMasterDistributedLockerService masterDistributedLockerService,
         IMasterClusterConfigurationService masterClusterConfigurationService,
+        IMasterSignalService signalService,
         IJobMasterLogger logger,
         IClusterStorageExceptionClassifier exceptionClassifier) : base(clusterConnConfig)
     {
@@ -57,6 +59,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         this.masterRecurringSchedulesService = masterRecurringSchedulesService;
         this.masterDistributedLockerService = masterDistributedLockerService;
         this.masterClusterConfigurationService = masterClusterConfigurationService;
+        this.signalService = signalService;
         this.logger = logger;
         retryVersionConflictPolicy = new RetryVersionConflictPolicy(exceptionClassifier.Classify, TimeSpan.FromMilliseconds(100), maxRetryCount: 3);
 
@@ -331,6 +334,48 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         });
     }
 
+    // Abort is for a job too late to cancel and not ended (CanAbort); one that can still be cancelled is NotAccepted, so
+    // the caller cancels it. Nothing is written to the job, so no version retry: the signal is the request, and the
+    // engine holding the job checks it against the job (its ScheduledAt) before acting. A signal already pending for the
+    // job means the abort is already requested: still Accepted.
+    public async Task<JobAbortResult> TryAbortJobAsync(Guid jobId)
+    {
+        var job = await masterJobsService.GetAsync(jobId);
+        if (job == null)
+        {
+            return JobAbortResult.NotFound;
+        }
+
+        if (!job.CanAbort())
+        {
+            return JobAbortResult.NotAccepted;
+        }
+
+        var resourceId = JobAbortSignals.ResourceId(job.Id);
+        var data = JobAbortSignals.Data(job.ScheduledAt);
+        await signalService.SendAsync(SignalType.JobAbort, resourceId, data);
+        return JobAbortResult.Accepted;
+    }
+
+    public JobAbortResult TryAbortJob(Guid jobId)
+    {
+        var job = masterJobsService.Get(jobId);
+        if (job == null)
+        {
+            return JobAbortResult.NotFound;
+        }
+
+        if (!job.CanAbort())
+        {
+            return JobAbortResult.NotAccepted;
+        }
+
+        var resourceId = JobAbortSignals.ResourceId(job.Id);
+        var data = JobAbortSignals.Data(job.ScheduledAt);
+        signalService.Send(SignalType.JobAbort, resourceId, data);
+        return JobAbortResult.Accepted;
+    }
+
     public async Task<bool> CancelRecurringAsync(Guid recurringScheduleId)
     {
         return await retryVersionConflictPolicy.ExecAsync(async () =>
@@ -387,7 +432,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
                 return false;
             }
 
-            if (!jobEntity.CanReschedule())
+            if (!jobEntity.CanReschedule(scheduledAt))
             {
                 return false;
             }
@@ -414,7 +459,7 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
                 return false;
             }
 
-            if (!jobEntity.CanReschedule())
+            if (!jobEntity.CanReschedule(scheduledAt))
             {
                 return false;
             }
