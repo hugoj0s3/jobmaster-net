@@ -74,7 +74,7 @@ internal sealed class AgentProviderBuilder : IAgentProviderBuilder
         => OperationThrottlerSettingsTemplateFactory.TryRegisterForAgent(repositoryTypeId, maxBatchSize, internalThrottler, schedulingThrottler);
 
     public void UsePollingBucketRunners()
-        => EngineRunners.AddPollingBucketRunners(registration, repositoryTypeId);
+        => RunnerRegistrations.AddPollingBucketRunners(registration, repositoryTypeId);
 
     public void AddBucketRunner<TRunner, TImplementation>()
         where TRunner : class, IBucketRunner

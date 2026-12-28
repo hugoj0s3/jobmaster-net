@@ -96,6 +96,12 @@ public static class JobMasterConstants
     public static readonly TimeSpan SignalsTimeToLive = TimeSpan.FromHours(24);
 
     /// <summary>
+    /// How old a signal must be before the cleanup checks whether it's done with (job ended, worker gone or stopping),
+    /// so the one that should react has had time to see it (signals are read from memory, up to a few minutes old).
+    /// </summary>
+    public static readonly TimeSpan SignalsCleanupMinAge = TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Buckets, workers, connections, hosts and the cluster configuration are reloaded at least this often, even when
     /// no change was seen: the longest a change missed by a process stays unseen (e.g. a save that committed later
     /// than the sentinel's padding, or a database node behind on replication). Reads never wait for it: they use the

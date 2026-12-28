@@ -82,7 +82,7 @@ public class RunnerRegistrationTests
     public void AddBucketRunner_LastRegistrationForARepoTypeWins()
     {
         var registration = new ClusterIocRegistration(UniqueClusterId(), new ServiceCollection());
-        EngineRunners.AddPollingBucketRunners(registration, "RepoA");
+        RunnerRegistrations.AddPollingBucketRunners(registration, "RepoA");
         registration.AddBucketRunner<ISavePendingJobsRunner, FakeBucketRunner>("RepoA");
         var factory = registration.BuildFactory();
 
@@ -115,7 +115,7 @@ public class RunnerRegistrationTests
     public void AddRunnersLoader_LoadersComeInRegistrationOrder_TheDefaultFirst()
     {
         var registration = new ClusterIocRegistration(UniqueClusterId(), new ServiceCollection());
-        EngineRunners.AddDefaults(registration);
+        RunnerRegistrations.AddDefaults(registration);
         registration.AddRunnersLoader<FakeRunnersLoader>();
         registration.AddRunnersLoader<OtherFakeRunnersLoader>();
         var factory = registration.BuildFactory();
@@ -139,7 +139,7 @@ public class RunnerRegistrationTests
     public void ProviderBuilder_AddsClusterRunnerAndLoader()
     {
         var registration = new ClusterIocRegistration(UniqueClusterId(), new ServiceCollection());
-        EngineRunners.AddDefaults(registration);
+        RunnerRegistrations.AddDefaults(registration);
         var builder = new AgentProviderBuilder(registration, "RepoA");
         builder.AddClusterRunner<IKeepAliveWorkerRunner, FakeClusterRunner>();
         builder.AddRunnersLoader<FakeRunnersLoader>();
@@ -183,7 +183,7 @@ public class RunnerRegistrationTests
     public void AddDefaults_RegistersMarkBucketReadyToDeleteOncePerCluster()
     {
         var registration = new ClusterIocRegistration(UniqueClusterId(), new ServiceCollection());
-        EngineRunners.AddDefaults(registration);
+        RunnerRegistrations.AddDefaults(registration);
         var factory = registration.BuildFactory();
 
         // A drain worker creates it for each bucket, so it needs no repository but the worker's services.
@@ -201,7 +201,7 @@ public class RunnerRegistrationTests
 
         var connection = NewClusterConfig(clusterId).AddSingle("a", "RepoA");
 
-        EngineRunners.FindMissingBucketRunners(factory, connection).Should().BeEmpty();
+        RunnerRegistrations.FindMissingBucketRunners(factory, connection).Should().BeEmpty();
         factory.CreateBucketRunner<ISavePendingJobsRunner>("RepoA", Worker()).Should().BeOfType<PollingSavePendingJobsRunner>();
         factory.CreateBucketRunner<IDrainProcessingJobsRunner>("RepoA", Worker()).Should().BeOfType<PollingDrainProcessingJobsRunner>();
     }
@@ -243,7 +243,7 @@ public class RunnerRegistrationTests
 
         var connection = NewClusterConfig(clusterId).AddHybrid("h", transportRepoType: "RepoT", executionRepoType: "RepoX");
 
-        EngineRunners.FindMissingBucketRunners(factory, connection).Should().BeEquivalentTo(
+        RunnerRegistrations.FindMissingBucketRunners(factory, connection).Should().BeEquivalentTo(
             "Agent connection 'h' needs a IJobsExecutionRunner for repo type 'RepoX', and none is registered. " +
             "The provider registers its bucket runners in RegisterAgent, for example with UsePollingBucketRunners().",
             "Agent connection 'h' needs a IDrainProcessingJobsRunner for repo type 'RepoX', and none is registered. " +
@@ -261,7 +261,7 @@ public class RunnerRegistrationTests
 
         var connection = NewClusterConfig(clusterId).AddHybrid("h", transportRepoType: "RepoT", executionRepoType: "RepoE");
 
-        EngineRunners.FindMissingBucketRunners(factory, connection).Should().BeEmpty();
+        RunnerRegistrations.FindMissingBucketRunners(factory, connection).Should().BeEmpty();
     }
 
     // ── default loader ───────────────────────────────────────────────────────
@@ -279,6 +279,7 @@ public class RunnerRegistrationTests
         Started<ICleanupDeadWorkerRunner>(),
         Started<IScheduleRecurringJobsRunner>(),
         Started<IDeleteExpiredGenericRecordsRunner>(),
+        Started<ICleanupSignalsRunner>(),
         Started<IDeleteOldFinalJobsRunner>(),
         Started<IDeleteOldInactiveRecurringSchedulesRunner>(),
         Started<IStaticRecurringDefinitionsKeepAliveRunner>(),
@@ -331,6 +332,7 @@ public class RunnerRegistrationTests
         yield return Case(ClusterConfigurationRecordMode.Archived, AgentWorkerRecordMode.Coordinator, new[]
         {
             Started<IDeleteExpiredGenericRecordsRunner>(),
+            Started<ICleanupSignalsRunner>(),
             Started<IDeleteOldFinalJobsRunner>(),
             Started<IDeleteOldInactiveRecurringSchedulesRunner>(),
             Started<IDeleteOldLogsRunner>(),

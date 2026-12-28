@@ -263,7 +263,7 @@ internal class ClusterConfigBuilder : IClusterConfigSelector, IProviderConfigTar
         clusterServiceRegistration.AddJobMasterComponent<IMasterSignalService, MasterSignalService>();
 
         // Before the providers, so their registrations replace the engine's.
-        EngineRunners.AddDefaults(clusterServiceRegistration);
+        RunnerRegistrations.AddDefaults(clusterServiceRegistration);
 
         StorageProviderRegistration.RegisterMaster(clusterServiceRegistration, finalClusterRepoType, finalClusterId!);
 

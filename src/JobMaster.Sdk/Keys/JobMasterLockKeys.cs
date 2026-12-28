@@ -29,6 +29,8 @@ public class JobMasterLockKeys : JobMasterKeyManager
     public string RecurringScheduleProcessingLock(Guid recurringScheduleId) => CreateKey($"RecurringScheduleProcessing:{recurringScheduleId:N}");
 
     public string GenericRecordsCleanupLock() => CreateKey("GenericRecordsCleanup");
+
+    public string SignalsCleanupLock() => CreateKey("SignalsCleanup");
     
     public string JobsCleanupLock() => CreateKey("JobsCleanup");
     

@@ -620,7 +620,7 @@ internal class JobMasterRuntime : IJobMasterRuntime, IAsyncDisposable, IDisposab
 
             foreach (var agentConnection in clusterCnnCfg.GetAllAgentConnectionConfigs())
             {
-                errors.AddRange(EngineRunners.FindMissingBucketRunners(componentFactory, agentConnection));
+                errors.AddRange(RunnerRegistrations.FindMissingBucketRunners(componentFactory, agentConnection));
             }
 
             var workerDefinitions = clusterDefinition.Workers;

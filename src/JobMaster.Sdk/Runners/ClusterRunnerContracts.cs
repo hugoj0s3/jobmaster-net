@@ -27,6 +27,7 @@ public interface ICleanupDeadWorkerRunner : IJobMasterRunner { }
 public interface ICleanupDeadAgentConnectionsRunner : IJobMasterRunner { }
 public interface ICleanupDeadHostsRunner : IJobMasterRunner { }
 public interface IDeleteExpiredGenericRecordsRunner : IJobMasterRunner { }
+public interface ICleanupSignalsRunner : IJobMasterRunner { }
 public interface IDeleteOldFinalJobsRunner : IJobMasterRunner { }
 public interface IDeleteOldInactiveRecurringSchedulesRunner : IJobMasterRunner { }
 public interface IDeleteOldLogsRunner : IJobMasterRunner { }

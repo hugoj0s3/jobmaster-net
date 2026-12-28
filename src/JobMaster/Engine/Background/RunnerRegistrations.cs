@@ -15,7 +15,7 @@ using JobMaster.Sdk.Runners;
 namespace JobMaster.Engine.Background;
 
 /// <summary>The engine's runner and loader registrations; a later registration of the same role replaces them.</summary>
-internal static class EngineRunners
+internal static class RunnerRegistrations
 {
     /// <summary>The loaders, the cluster runners and the bucket runners tied to no repo type.</summary>
     public static void AddDefaults(IClusterIocRegistration registration)
@@ -43,6 +43,7 @@ internal static class EngineRunners
         registration.AddClusterRunner<ICleanupDeadAgentConnectionsRunner, CleanupDeadAgentConnectionsRunner>();
         registration.AddClusterRunner<ICleanupDeadHostsRunner, CleanupDeadHostsRunner>();
         registration.AddClusterRunner<IDeleteExpiredGenericRecordsRunner, DeleteExpiredGenericRecordsRunner>();
+        registration.AddClusterRunner<ICleanupSignalsRunner, CleanupSignalsRunner>();
         registration.AddClusterRunner<IDeleteOldFinalJobsRunner, DeleteOldFinalJobsRunner>();
         registration.AddClusterRunner<IDeleteOldInactiveRecurringSchedulesRunner, DeleteOldInactiveRecurringSchedulesRunner>();
         registration.AddClusterRunner<IDeleteOldLogsRunner, DeleteOldLogsRunner>();

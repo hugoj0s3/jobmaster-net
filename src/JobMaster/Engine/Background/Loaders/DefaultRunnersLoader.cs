@@ -68,6 +68,7 @@ internal sealed class DefaultRunnersLoader : IRunnersLoader
     private static async Task LoadArchivedAsync(IJobMasterBackgroundAgentWorker worker)
     {
         await worker.StartRunnerAsync<IDeleteExpiredGenericRecordsRunner>();
+        await worker.StartRunnerAsync<ICleanupSignalsRunner>();
         await worker.StartRunnerAsync<IDeleteOldFinalJobsRunner>();
         await worker.StartRunnerAsync<IDeleteOldInactiveRecurringSchedulesRunner>();
         await worker.StartRunnerAsync<IDeleteOldLogsRunner>();
@@ -126,6 +127,7 @@ internal sealed class DefaultRunnersLoader : IRunnersLoader
         await worker.StartRunnerAsync<ICleanupDeadWorkerRunner>();
         await worker.StartRunnerAsync<IScheduleRecurringJobsRunner>();
         await worker.StartRunnerAsync<IDeleteExpiredGenericRecordsRunner>();
+        await worker.StartRunnerAsync<ICleanupSignalsRunner>();
         await worker.StartRunnerAsync<IDeleteOldFinalJobsRunner>();
         await worker.StartRunnerAsync<IDeleteOldInactiveRecurringSchedulesRunner>();
         await worker.StartRunnerAsync<IStaticRecurringDefinitionsKeepAliveRunner>();
