@@ -48,7 +48,9 @@ internal class WorkerStopCoordinatorRunner : JobMasterRunner, IWorkerStopCoordin
 
         if (!BackgroundAgentWorker.GracefulStopRequested)
         {
-            var gracefulStops = await signalService.GetAsync(SignalType.WorkerGracefulStop, workerId);
+            var gracefulStops = 
+                await signalService.GetAsync(SignalType.WorkerGracefulStop, workerId);
+            
             if (gracefulStops.Count > 0)
             {
                 var period = GracefulStopPeriod(gracefulStops[0]);
@@ -61,7 +63,14 @@ internal class WorkerStopCoordinatorRunner : JobMasterRunner, IWorkerStopCoordin
             return OnTickResult.Success(this);
         }
 
-        // Graceful stop under way: once its period has elapsed, stop immediately.
+        // Graceful stop under way. Until the stop is saved on the worker's record, it can still get lost buckets that
+        // nobody drains (DrainRunnersCoordinator skips while stopping): keep trying every tick.
+        if (!BackgroundAgentWorker.MarkedAsStopping)
+        {
+            await BackgroundAgentWorker.MarkAsStoppingAsync();
+        }
+
+        // Once its period has elapsed, stop immediately.
         var stopDeadline = BackgroundAgentWorker.GracefulStopRequestedAt!.Value.Add(BackgroundAgentWorker.GracefulStopPeriod!.Value);
         if (DateTime.UtcNow < stopDeadline)
         {

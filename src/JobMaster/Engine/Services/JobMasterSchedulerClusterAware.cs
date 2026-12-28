@@ -416,6 +416,10 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         });
     }
 
+    // An abort still pending is for the run that ended (never handled). Deleted before the save, so it can't block an
+    // abort of the new run: SendAsync doesn't replace a pending signal.
+    private const string RescheduledAbortSignalReason = "the job was rescheduled; the abort was for its previous run";
+
     public async Task<bool> RescheduleAsync(Guid jobId, DateTime scheduledAt)
     {
         var config = masterClusterConfigurationService.Get();
@@ -438,6 +442,8 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
             }
 
             jobEntity.Reschedule(scheduledAt);
+            var abortResourceId = JobAbortSignals.ResourceId(jobEntity.Id);
+            await signalService.DeleteAsync(SignalType.JobAbort, abortResourceId, RescheduledAbortSignalReason);
             await masterJobsService.UpdateAsync(jobEntity);
             return true;
         });
@@ -465,6 +471,8 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
             }
 
             jobEntity.Reschedule(scheduledAt);
+            var abortResourceId = JobAbortSignals.ResourceId(jobEntity.Id);
+            signalService.Delete(SignalType.JobAbort, abortResourceId, RescheduledAbortSignalReason);
             masterJobsService.Update(jobEntity);
             return true;
         });

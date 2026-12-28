@@ -135,7 +135,7 @@ public static class JobMasterConstants
     public static readonly TimeSpan MinRescheduleShift = TimeSpan.FromSeconds(5);
 
     /// <summary>The shortest graceful stop period a request may ask for.</summary>
-    public static readonly TimeSpan MinGracefulStopPeriod = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan MinGracefulStopPeriod = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// Immediate stop (SIGTERM, process exit, end of a graceful stop): how long a running job gets before it is

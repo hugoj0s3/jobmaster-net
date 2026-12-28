@@ -62,7 +62,8 @@ internal class AssignedLostBucketsRunner : JobMasterRunner, IAssignedLostBuckets
             var lostBuckets = buckets.Where(b => b.Status == BucketRecordStatus.Lost);
 
             var workers = await masterAgentWorkersService.QueryWorkersAsync(useCache: false);
-            var workersAlive = workers.Where(x => x.IsAlive()).ToList();
+            // A stopping worker would mark the bucket Lost again when it stops: leave it out.
+            var workersAlive = workers.Where(x => x.IsAlive() && x.StoppingSince == null).ToList();
             var bucketsWithoutWorker = new List<BucketRecord>();
 
             foreach (var bucket in lostBuckets)

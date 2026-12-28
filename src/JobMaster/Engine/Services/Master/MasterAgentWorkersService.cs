@@ -25,6 +25,7 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
     private readonly IMasterHeartbeatService masterHeartbeatService;
     private readonly IMasterGenericRecordRepository masterGenericRecordRepository;
     private readonly IMasterHostService masterHostService;
+    private readonly IMasterSignalService signalService;
 
     private readonly JobMasterSentinelKeys sentinelKeys;
     private HostIdRecord? hostId;
@@ -39,12 +40,14 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         IMasterGenericRecordRepository masterGenericRecordRepository,
         IClusterStorageExceptionClassifier exceptionClassifier,
         IMasterHostService masterHostService,
+        IMasterSignalService signalService,
         SentinelRefreshedSnapshotFactory snapshotFactory) : base(clusterConnectionConfig)
     {
         this.masterChangesSentinelService = masterChangesSentinelService;
         this.masterHeartbeatService = masterHeartbeatService;
         this.masterGenericRecordRepository = masterGenericRecordRepository;
         this.masterHostService = masterHostService;
+        this.signalService = signalService;
 
         sentinelKeys = JobMasterSentinelKeys.For(clusterConnectionConfig.ClusterId);
 
@@ -129,6 +132,107 @@ internal class MasterAgentWorkersService : JobMasterClusterAwareComponent, IMast
         
         NotifyChanges();
         await masterGenericRecordRepository.DeleteAsync(MasterGenericRecordGroupIds.AgentWorker, workerId);
+    }
+
+    // Read from the database, not the copy in memory: the record is written back whole.
+    public async Task MarkStoppingAsync(string workerId, TimeSpan period)
+    {
+        var entry = await masterGenericRecordRepository.GetAsync(MasterGenericRecordGroupIds.AgentWorker, workerId);
+        if (entry == null)
+        {
+            return;
+        }
+
+        var worker = ToWorker(entry);
+        if (!TryMarkStopping(worker, period))
+        {
+            return;
+        }
+
+        var workerRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.AgentWorker, worker.Id, worker);
+        NotifyChanges();
+        await masterGenericRecordRepository.UpsertAsync(workerRecord);
+    }
+
+    public void MarkStopping(string workerId, TimeSpan period)
+    {
+        var entry = masterGenericRecordRepository.Get(MasterGenericRecordGroupIds.AgentWorker, workerId);
+        if (entry == null)
+        {
+            return;
+        }
+
+        var worker = ToWorker(entry);
+        if (!TryMarkStopping(worker, period))
+        {
+            return;
+        }
+
+        var workerRecord = GenericRecordEntries.Create(ClusterConnConfig.ClusterId, MasterGenericRecordGroupIds.AgentWorker, worker.Id, worker);
+        NotifyChanges();
+        masterGenericRecordRepository.Upsert(workerRecord);
+    }
+
+    // The earliest end wins: an immediate stop (zero) during a graceful one cuts the period to now, a graceful one
+    // after an immediate one changes nothing. false = nothing to save.
+    private static bool TryMarkStopping(AgentWorkerRecord worker, TimeSpan period)
+    {
+        var now = DateTime.UtcNow;
+        if (!worker.StoppingSince.HasValue)
+        {
+            worker.StoppingSince = now;
+            worker.StopGracePeriod = period;
+            return true;
+        }
+
+        var currentPeriod = worker.StopGracePeriod ?? TimeSpan.Zero;
+        var currentEnd = worker.StoppingSince.Value + currentPeriod;
+        var newEnd = now + period;
+        if (newEnd >= currentEnd)
+        {
+            return false;
+        }
+
+        worker.StopGracePeriod = newEnd - worker.StoppingSince.Value;
+        return true;
+    }
+
+    // A stop is a signal the worker reads (WorkerStopCoordinatorRunner) and acks at the end of its stop. A worker that
+    // isn't alive would never read it: NotAccepted. One already pending (Send returns false) means the stop is already
+    // requested: still Accepted.
+    public async Task<WorkerStopResult> TryStopGracefullyAsync(string workerId, TimeSpan? period = null)
+    {
+        var gracefulStopPeriod = period ?? JobMasterConstants.DefaultGracefulStopPeriod;
+        if (gracefulStopPeriod < JobMasterConstants.MinGracefulStopPeriod)
+        {
+            var message = $"The graceful stop period must be at least {JobMasterConstants.MinGracefulStopPeriod}. Received: {gracefulStopPeriod}.";
+            throw new ArgumentException(message, nameof(period));
+        }
+
+        var data = WorkerStopSignals.GracefulStopData(gracefulStopPeriod);
+        return await TrySendStopAsync(SignalType.WorkerGracefulStop, workerId, data);
+    }
+
+    public async Task<WorkerStopResult> TryStopImmediatelyAsync(string workerId)
+    {
+        return await TrySendStopAsync(SignalType.WorkerImmediateStop, workerId, data: null);
+    }
+
+    private async Task<WorkerStopResult> TrySendStopAsync(SignalType type, string workerId, IDictionary<string, string>? data)
+    {
+        var worker = await GetWorkerAsync(workerId);
+        if (worker == null)
+        {
+            return WorkerStopResult.NotFound;
+        }
+
+        if (!worker.IsAlive())
+        {
+            return WorkerStopResult.NotAccepted;
+        }
+
+        await signalService.SendAsync(type, worker.Id, data);
+        return WorkerStopResult.Accepted;
     }
 
     // LastHeartbeat isn't stored: heartbeats change all the time, so each read fills it in (WithLastHeartbeat[s]).

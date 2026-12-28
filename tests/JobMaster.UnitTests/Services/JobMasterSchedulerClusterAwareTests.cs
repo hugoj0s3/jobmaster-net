@@ -939,6 +939,60 @@ public class JobMasterSchedulerClusterAwareTests
         mocks.Jobs.Verify(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()), Times.Never);
     }
 
+    [Fact]
+    public async Task RescheduleAsync_DeletesTheJobsAbortSignal_BeforeTheSave()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = FinishedAnHourAgo(clusterId, mocks);
+        var resourceId = JobAbortSignals.ResourceId(job.Id);
+        var calls = new List<string>();
+        mocks.Signals.Setup(x => x.DeleteAsync(SignalType.JobAbort, resourceId, It.IsAny<string>()))
+            .Callback(() => calls.Add("delete signal"))
+            .Returns(Task.CompletedTask);
+        mocks.Jobs.Setup(x => x.UpdateAsync(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()))
+            .Callback(() => calls.Add("save job"))
+            .Returns(Task.CompletedTask);
+
+        (await mocks.CreateSut().RescheduleAsync(job.Id, DateTime.UtcNow)).Should().BeTrue();
+
+        calls.Should().Equal("delete signal", "save job");
+    }
+
+    [Fact]
+    public void Reschedule_DeletesTheJobsAbortSignal_BeforeTheSave()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = NewJob(clusterId);
+        job.ScheduledAt = DateTime.UtcNow.AddHours(-1);
+        job.MarkAsSucceeded();
+        mocks.Jobs.Setup(x => x.Get(job.Id)).Returns(job);
+        var resourceId = JobAbortSignals.ResourceId(job.Id);
+        var calls = new List<string>();
+        mocks.Signals.Setup(x => x.Delete(SignalType.JobAbort, resourceId, It.IsAny<string>()))
+            .Callback(() => calls.Add("delete signal"));
+        mocks.Jobs.Setup(x => x.Update(It.IsAny<JobRecord>(), It.IsAny<JobExecutionRecord?>(), It.IsAny<OperationThrottler?>()))
+            .Callback(() => calls.Add("save job"));
+
+        mocks.CreateSut().Reschedule(job.Id, DateTime.UtcNow).Should().BeTrue();
+
+        calls.Should().Equal("delete signal", "save job");
+    }
+
+    [Fact]
+    public async Task RescheduleAsync_WhenTheTimeIsRefused_KeepsTheAbortSignal()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        var job = FinishedAnHourAgo(clusterId, mocks);
+
+        var act = () => mocks.CreateSut().RescheduleAsync(job.Id, job.ScheduledAt);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        mocks.Signals.Verify(x => x.DeleteAsync(It.IsAny<SignalType>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     private static JobRecord FinishedAnHourAgo(string clusterId, Mocks mocks)
     {
         var job = NewJob(clusterId);
@@ -1039,6 +1093,9 @@ public class JobMasterSchedulerClusterAwareTests
             var model = ClusterConfigurationMapper.ToRecord(new ClusterConfigurationModel(clusterId) { ClusterMode = mode, MaxMessageByteSize = 1024 * 1024 });
             MasterConfig.Setup(x => x.Get()).Returns(model);
             MasterConfig.Setup(x => x.GetFresh()).Returns(model);
+            // A reschedule deletes the job's abort signal: none there unless a test says so.
+            Signals.Setup(x => x.DeleteAsync(SignalType.JobAbort, It.IsAny<string>(), It.IsAny<string>())).Returns(Task.CompletedTask);
+            Signals.Setup(x => x.Delete(SignalType.JobAbort, It.IsAny<string>(), It.IsAny<string>()));
         }
 
         public JobMasterSchedulerClusterAware CreateSut() => new(

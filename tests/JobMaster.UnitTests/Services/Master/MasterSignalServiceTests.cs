@@ -57,6 +57,8 @@ public class MasterSignalServiceTests : IDisposable
         repo.Setup(x => x.DeleteAsync(It.IsAny<string>(), It.IsAny<string>()))
             .Callback<string, string>((groupId, id) => store.Remove(Key(groupId, id)))
             .Returns(Task.CompletedTask);
+        repo.Setup(x => x.Delete(It.IsAny<string>(), It.IsAny<string>()))
+            .Callback<string, string>((groupId, id) => store.Remove(Key(groupId, id)));
         repo.Setup(x => x.QueryAsync(It.IsAny<string>(), null))
             .ReturnsAsync((string groupId, GenericRecordQueryCriteria? _) =>
                 store.Values.Where(v => v.GroupId == groupId).ToList());
@@ -235,6 +237,29 @@ public class MasterSignalServiceTests : IDisposable
         logger.Verify(x => x.Log(
                 JobMasterLogLevel.Warning,
                 It.Is<string>(m => m.Contains("the job is final")),
+                JobMasterLogCategory.Job,
+                "job1",
+                It.IsAny<Exception?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<int?>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Delete_LogsOnlyWhenASignalWasThere()
+    {
+        var logger = new Mock<IJobMasterLogger>(MockBehavior.Loose);
+        var sut = NewService(logger: logger.Object);
+        await sut.SendAsync(SignalType.JobAbort, "job1");
+
+        sut.Delete(SignalType.JobAbort, "job1", "the job was rescheduled");
+        sut.Delete(SignalType.JobAbort, "job1", "the job was rescheduled");
+
+        store.Keys.Should().NotContain(Key(MasterGenericRecordGroupIds.JobAbortSignal, "job1"));
+        logger.Verify(x => x.Log(
+                JobMasterLogLevel.Warning,
+                It.Is<string>(m => m.Contains("the job was rescheduled")),
                 JobMasterLogCategory.Job,
                 "job1",
                 It.IsAny<Exception?>(),

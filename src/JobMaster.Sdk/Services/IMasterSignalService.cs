@@ -44,6 +44,9 @@ public interface IMasterSignalService : IJobMasterClusterAwareService
     /// <param name="reason">Why it's deleted without an ack, for the log.</param>
     Task DeleteAsync(SignalType type, string resourceId, string reason);
 
+    /// <inheritdoc cref="DeleteAsync"/>
+    void Delete(SignalType type, string resourceId, string reason);
+
     /// <summary>
     /// The signals of this type that haven't expired, from memory: those of <paramref name="resourceIds"/>, or all of
     /// them when none are given. Returns copies.

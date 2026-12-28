@@ -29,6 +29,13 @@ internal class ApiAgentWorker : ApiClusterBaseModel
     public string HostId { get; set; } = string.Empty;
     /// <summary>Display name of the host running this worker.</summary>
     public string HostDisplayName { get; set; } = string.Empty;
+    /// <summary>UTC timestamp when the worker began to stop (graceful or immediate), or <c>null</c> while it runs.</summary>
+    public DateTime? StoppingSince { get; set; }
+    /// <summary>
+    /// The grace the worker's jobs get, from <see cref="StoppingSince"/>: a graceful stop's period, zero for an
+    /// immediate stop (cut short when an immediate stop comes during a graceful one). <c>null</c> while it runs.
+    /// </summary>
+    public TimeSpan? StopGracePeriod { get; set; }
     
     internal static ApiAgentWorker FromDomain(AgentWorkerRecord model)
     {
@@ -47,6 +54,8 @@ internal class ApiAgentWorker : ApiClusterBaseModel
             ParallelismFactor = model.ParallelismFactor,
             HostId = model.HostId,
             HostDisplayName = model.HostDisplayName,
+            StoppingSince = model.StoppingSince,
+            StopGracePeriod = model.StopGracePeriod,
         };
     }
 }

@@ -414,6 +414,8 @@ public class RunnerRegistrationTests
         public DateTime? GracefulStopRequestedAt => null;
         public TimeSpan? GracefulStopPeriod => null;
         public bool StopImmediatelyRequested => false;
+        public bool MarkedAsStopping => false;
+        public Task MarkAsStoppingAsync() => Task.CompletedTask;
 
         // A loader only starts runners: it never asks the worker for services.
         public IWorkerClusterOperations WorkerClusterOperations => throw new NotSupportedException();

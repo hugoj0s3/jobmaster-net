@@ -134,6 +134,24 @@ internal class MasterSignalService : JobMasterClusterAwareComponent, IMasterSign
         logger.Warn($"{type} signal deleted without an ack: {reason}", category, resourceId);
     }
 
+    public void Delete(SignalType type, string resourceId, string reason)
+    {
+        var groupId = GroupId(type);
+
+        // Read first: the delete doesn't say whether there was one, and only a real delete is logged.
+        var existing = repository.Get(groupId, resourceId, includeExpired: true);
+        if (existing == null)
+        {
+            return;
+        }
+
+        sentinel.NotifyChanges(sentinelKeys.Signals(type));
+        repository.Delete(groupId, resourceId);
+
+        var category = LogCategory(type);
+        logger.Warn($"{type} signal deleted without an ack: {reason}", category, resourceId);
+    }
+
     public async Task<IList<SignalRecord>> GetAsync(SignalType type, params string[] resourceIds)
     {
         var query = await Snapshot(type).QueryAsync();

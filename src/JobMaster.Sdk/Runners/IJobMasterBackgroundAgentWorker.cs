@@ -50,6 +50,16 @@ public interface IJobMasterBackgroundAgentWorker
     TimeSpan? GracefulStopPeriod { get; }
     bool StopImmediatelyRequested { get; }
 
+    /// <summary>Whether the worker's stop is saved on its record (<see cref="Models.AgentWorkerRecord.StoppingSince"/>).</summary>
+    bool MarkedAsStopping { get; }
+
+    /// <summary>
+    /// Saves the stop on the worker's record, with the grace left (zero for an immediate stop), so the worker gets no
+    /// lost buckets. A failure is logged; call it again until <see cref="MarkedAsStopping"/>. Does nothing while the
+    /// worker isn't stopping.
+    /// </summary>
+    Task MarkAsStoppingAsync();
+
     /// <summary>Job and bucket transitions done the engine's way (locks, fresh reads, retries).</summary>
     IWorkerClusterOperations WorkerClusterOperations { get; }
 
@@ -101,9 +111,9 @@ public interface IJobMasterBackgroundAgentWorker
     Task StopImmediatelyAsync();
 
     /// <summary>
-    /// Graceful stop: takes no new jobs and runs the ones it has for <paramref name="period"/> (at least
-    /// <see cref="JobMasterConstants.MinGracefulStopPeriod"/>; default
-    /// <see cref="JobMasterConstants.DefaultGracefulStopPeriod"/>), then stops immediately.
+    /// Graceful stop: takes no new jobs and runs the ones it has for <paramref name="period"/> (default
+    /// <see cref="JobMasterConstants.DefaultGracefulStopPeriod"/>; one under
+    /// <see cref="JobMasterConstants.MinGracefulStopPeriod"/> is raised to it, with a warning), then stops immediately.
     /// </summary>
     void RequestGracefulStop(TimeSpan? period = null);
 

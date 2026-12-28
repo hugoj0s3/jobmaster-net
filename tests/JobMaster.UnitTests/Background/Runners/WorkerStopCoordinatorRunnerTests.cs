@@ -128,6 +128,26 @@ public class WorkerStopCoordinatorRunnerTests
         f.Worker.Verify(x => x.RequestGracefulStop(It.IsAny<TimeSpan?>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData(false, 1)] // not saved yet: tried again on this tick
+    [InlineData(true, 0)]
+    public async Task OnTickAsync_DuringAGracefulStop_MarksTheWorkerAsStopping_UntilItIsSaved(bool markedAsStopping, int expectedCalls)
+    {
+        var f = RunnerFixture.Create();
+        WithSignals(f, Signal(f, SignalType.WorkerGracefulStop, WorkerStopSignals.GracefulStopData(TimeSpan.FromMinutes(10))));
+        f.Worker.SetupGet(x => x.GracefulStopRequested).Returns(true);
+        f.Worker.SetupGet(x => x.GracefulStopRequestedAt).Returns(DateTime.UtcNow.AddSeconds(-5));
+        f.Worker.SetupGet(x => x.GracefulStopPeriod).Returns(TimeSpan.FromMinutes(10));
+        f.Worker.SetupGet(x => x.MarkedAsStopping).Returns(markedAsStopping);
+        f.Worker.Setup(x => x.MarkAsStoppingAsync()).Returns(Task.CompletedTask);
+
+        var runner = new WorkerStopCoordinatorRunner(f.Worker.Object);
+        var result = await runner.OnTickAsync(CancellationToken.None);
+
+        result.Status.Should().Be(TickResultStatus.Success);
+        f.Worker.Verify(x => x.MarkAsStoppingAsync(), Times.Exactly(expectedCalls));
+    }
+
     [Fact]
     public async Task OnTickAsync_WhenGracePeriodHasElapsed_ShouldEscalateToImmediateStop()
     {

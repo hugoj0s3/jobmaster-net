@@ -25,6 +25,19 @@ public class AgentWorkerRecord : IJobMasterCloneable<AgentWorkerRecord>
     public string? WorkerLane { get; set; }
     public double ParallelismFactor { get; set; } = 1;
 
+    /// <summary>
+    /// When the worker began to stop (graceful or immediate, whatever asked: a signal, the app shutting down, a failed
+    /// runner); <see langword="null"/> while it runs. Set by the worker itself. A stopping worker gets no lost buckets.
+    /// </summary>
+    public DateTime? StoppingSince { get; set; }
+
+    /// <summary>
+    /// The grace the worker's jobs get, from <see cref="StoppingSince"/>: a graceful stop's period, zero for an immediate
+    /// stop. An immediate stop during a graceful one cuts it to the time the immediate stop began.
+    /// <see langword="null"/> while it runs.
+    /// </summary>
+    public TimeSpan? StopGracePeriod { get; set; }
+
     public AgentWorkerRecord Clone() => RecordCloneMapper.Clone(this);
 }
 

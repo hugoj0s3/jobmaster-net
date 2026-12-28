@@ -106,6 +106,28 @@ internal static class RunnerFakes
             DeleteWorker(workerId);
             return Task.CompletedTask;
         }
+
+        public Task MarkStoppingAsync(string workerId, TimeSpan period)
+        {
+            MarkStopping(workerId, period);
+            return Task.CompletedTask;
+        }
+
+        public void MarkStopping(string workerId, TimeSpan period)
+        {
+            var worker = GetWorker(workerId);
+            if (worker != null && worker.StoppingSince == null)
+            {
+                worker.StoppingSince = DateTime.UtcNow;
+                worker.StopGracePeriod = period;
+            }
+        }
+
+        public Task<WorkerStopResult> TryStopGracefullyAsync(string workerId, TimeSpan? period = null)
+            => throw new NotImplementedException();
+
+        public Task<WorkerStopResult> TryStopImmediatelyAsync(string workerId)
+            => throw new NotImplementedException();
     }
     
     internal sealed class FakeJobsService : IMasterJobsService

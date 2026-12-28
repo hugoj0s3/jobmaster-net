@@ -90,6 +90,8 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
 
     public DateTime? GracefulStopRequestedAt { get; private set; }
     public TimeSpan? GracefulStopPeriod { get; private set; }
+    public bool MarkedAsStopping => markedAsStopping;
+    private volatile bool markedAsStopping;
 
     public double ParallelismFactor => agentWorkerSnapshot.ParallelismFactor;
 
@@ -350,6 +352,10 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
             this.StopImmediatelyRequested = true;
         }
 
+        // Before the buckets are marked Lost, so none comes back to this worker. Tried once: the runners are stopping,
+        // so nothing retries it, and the hand-over below frees the buckets anyway.
+        await MarkAsStoppingAsync();
+
         // The worker's own stop reaches every runner's loop at once (linked); each runner's stop then waits for its
         // cleanup. None: the worker never started, so it has no runners.
         if (!this.StopControl.IsNone)
@@ -362,6 +368,55 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
         await MarkOwnedBucketsAsLostAsync();
 
         await AckStopSignalsAsync();
+    }
+
+    // A failed write mustn't block the stop: logged, and during a graceful stop WorkerStopCoordinatorRunner calls this
+    // again every tick until it's saved.
+    public async Task MarkAsStoppingAsync()
+    {
+        if (!this.StopImmediatelyRequested && !this.GracefulStopRequested)
+        {
+            return;
+        }
+
+        var grace = GraceLeft();
+        try
+        {
+            await this.GetClusterAwareService<IMasterAgentWorkersService>().MarkStoppingAsync(this.AgentWorkerId, grace);
+            markedAsStopping = true;
+        }
+        catch (Exception e)
+        {
+            logger.Error("Couldn't mark the worker as stopping; tried again on the next check.", JobMasterLogCategory.AgentWorker, this.AgentWorkerId, exception: e);
+        }
+    }
+
+    // RequestGracefulStop is sync, so its first try is too.
+    private void MarkAsStopping()
+    {
+        var grace = GraceLeft();
+        try
+        {
+            this.GetClusterAwareService<IMasterAgentWorkersService>().MarkStopping(this.AgentWorkerId, grace);
+            markedAsStopping = true;
+        }
+        catch (Exception e)
+        {
+            logger.Error("Couldn't mark the worker as stopping; tried again on the next check.", JobMasterLogCategory.AgentWorker, this.AgentWorkerId, exception: e);
+        }
+    }
+
+    // Immediate: none. Graceful: what's left of its period, so the saved end stays right on a retry.
+    private TimeSpan GraceLeft()
+    {
+        if (this.StopImmediatelyRequested || !this.GracefulStopRequestedAt.HasValue || !this.GracefulStopPeriod.HasValue)
+        {
+            return TimeSpan.Zero;
+        }
+
+        var end = this.GracefulStopRequestedAt.Value + this.GracefulStopPeriod.Value;
+        var left = end - DateTime.UtcNow;
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
     }
 
     // The stop is done and the buckets are handed over: a stop signal for this worker is done with. Read from memory,
@@ -424,14 +479,18 @@ internal class JobMasterBackgroundAgentWorker : IDisposable, IJobMasterBackgroun
 
     public void RequestGracefulStop(TimeSpan? period = null)
     {
-        if (period < JobMasterConstants.MinGracefulStopPeriod)
+        // The request was already checked where it was accepted (the service): a short period here is fixed, not refused.
+        var gracefulStopPeriod = period ?? JobMasterConstants.DefaultGracefulStopPeriod;
+        if (gracefulStopPeriod < JobMasterConstants.MinGracefulStopPeriod)
         {
-            throw new ArgumentOutOfRangeException(nameof(period), period,
-                $"A graceful stop period must be at least {JobMasterConstants.MinGracefulStopPeriod}.");
+            logger.Warn($"Graceful stop period {gracefulStopPeriod} is under the minimum; using {JobMasterConstants.MinGracefulStopPeriod}.",
+                JobMasterLogCategory.AgentWorker, this.AgentWorkerId);
+            gracefulStopPeriod = JobMasterConstants.MinGracefulStopPeriod;
         }
 
         this.GracefulStopRequestedAt = DateTime.UtcNow;
-        this.GracefulStopPeriod = period ?? JobMasterConstants.DefaultGracefulStopPeriod;
+        this.GracefulStopPeriod = gracefulStopPeriod;
+        MarkAsStopping();
 
         foreach (var bucket in this.BucketsCreatedOnRuntime)
         {

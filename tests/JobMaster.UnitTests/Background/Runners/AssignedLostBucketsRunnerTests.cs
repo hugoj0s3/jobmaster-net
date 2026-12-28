@@ -199,6 +199,32 @@ public class AssignedLostBucketsRunnerTests
     }
 
     [Fact]
+    public async Task OnTickAsync_WhenTheOnlyAliveWorkerIsStopping_ShouldNotReassignBucket()
+    {
+        var f = RunnerFixture.Create();
+        var connectionId = new AgentConnectionIdRecord(f.ClusterId, "fake-agent");
+        f.Buckets.Buckets.Add(new BucketRecord
+        {
+            ClusterId = f.ClusterId,
+            Id = "lost-bucket",
+            Status = BucketRecordStatus.Lost,
+            AgentConnectionId = connectionId.IdValue,
+            AgentWorkerId = "dead-worker",
+            LastStatusChangeAt = DateTime.UtcNow.AddSeconds(-30),
+        });
+        var stoppingWorker = AliveFullWorker(f.ClusterId, "stopping-worker", connectionId);
+        stoppingWorker.StoppingSince = DateTime.UtcNow.AddSeconds(-5);
+        stoppingWorker.StopGracePeriod = TimeSpan.FromMinutes(15);
+        f.AgentWorkers.Workers.Add(stoppingWorker);
+
+        var runner = new AssignedLostBucketsRunner(f.Worker.Object);
+        var result = await runner.OnTickAsync(CancellationToken.None);
+
+        result.Status.Should().Be(TickResultStatus.Success);
+        f.Buckets.UpdatedBuckets.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task OnTickAsync_WhenWorkerBelongsToDifferentConnection_ShouldNotReassignBucket()
     {
         var f = RunnerFixture.Create();
