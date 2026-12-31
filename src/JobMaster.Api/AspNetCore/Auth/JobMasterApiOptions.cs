@@ -116,70 +116,108 @@ public sealed class JobMasterApiOptions
     }
 
     /// <summary>
-    /// Serves only these clusters through the API. The app's other clusters answer 404 and aren't listed (nor shown in
-    /// the dashboard). By default every cluster registered in the app is served. Calling it again adds to the list.
+    /// Sets the groups of endpoints that change things (see <see cref="JobMasterApiActions"/>) for every cluster
+    /// without its own (<see cref="SetClusterActions"/>). Default: <see cref="JobMasterApiActions.ReadOnly"/>, no
+    /// group. Calling it again replaces the value. Every caller the API authorizes can use them; to allow them only to
+    /// some, use a custom authorization provider (<see cref="UseCustomizeJobMasterAuthorizationProvider{T}"/>), which
+    /// gets the request.
     /// </summary>
-    /// <param name="clusterIds">IDs of clusters registered in the app (case ignored); an unknown ID fails at <c>MapJobMasterApi()</c>.</param>
-    /// <exception cref="InvalidOperationException"><see cref="HideClusters"/> was called too: use one or the other.</exception>
-    /// <exception cref="ArgumentException">No ID, or a null or empty one.</exception>
-    public void ExposeClusters(params string[] clusterIds)
+    /// <example><c>options.SetActions(JobMasterApiActions.Jobs | JobMasterApiActions.Workers);</c></example>
+    public void SetActions(JobMasterApiActions actions)
     {
-        AddClusterIds(exposedClusterIds, hiddenClusterIds, clusterIds);
+        Actions = actions;
     }
 
     /// <summary>
-    /// Doesn't serve these clusters through the API: they answer 404 and aren't listed (nor shown in the dashboard).
-    /// The app's other clusters are served. Calling it again adds to the list.
+    /// Sets the groups of endpoints that change things for one cluster. For that cluster it wins over
+    /// <see cref="SetActions"/>, whatever the order of the calls. Calling it again for the same cluster replaces the
+    /// value.
     /// </summary>
-    /// <param name="clusterIds">IDs of clusters registered in the app (case ignored); an unknown ID fails at <c>MapJobMasterApi()</c>.</param>
-    /// <exception cref="InvalidOperationException"><see cref="ExposeClusters"/> was called too: use one or the other.</exception>
-    /// <exception cref="ArgumentException">No ID, or a null or empty one.</exception>
-    public void HideClusters(params string[] clusterIds)
+    /// <param name="clusterId">A cluster registered in the app (case ignored); an unknown ID fails at <c>MapJobMasterApi()</c>.</param>
+    /// <param name="actions">The cluster's groups; <see cref="JobMasterApiActions.ReadOnly"/> for none.</param>
+    /// <example><c>options.SetClusterActions("billing", JobMasterApiActions.ReadOnly);</c></example>
+    /// <exception cref="ArgumentException">The ID is null or empty.</exception>
+    /// <exception cref="InvalidOperationException">The cluster was disabled with <see cref="DisableCluster"/>.</exception>
+    public void SetClusterActions(string clusterId, JobMasterApiActions actions)
     {
-        AddClusterIds(hiddenClusterIds, exposedClusterIds, clusterIds);
-    }
-
-    private readonly HashSet<string> exposedClusterIds = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> hiddenClusterIds = new(StringComparer.OrdinalIgnoreCase);
-
-    private static void AddClusterIds(HashSet<string> target, HashSet<string> other, string[] clusterIds)
-    {
-        if (other.Count > 0)
+        EnsureClusterId(clusterId);
+        if (disabledClusterIds.Contains(clusterId))
         {
             throw new InvalidOperationException(
-                "Use either ExposeClusters(...) or HideClusters(...), not both.");
+                $"Cluster '{clusterId}' is disabled in the API (DisableCluster), so it has no actions to set.");
         }
 
-        if (clusterIds == null || clusterIds.Length == 0)
+        clusterActions[clusterId] = actions;
+    }
+
+    /// <summary>
+    /// Doesn't serve this cluster through the API: it answers 404 and isn't listed (nor shown in the dashboard). For an
+    /// app that also runs or adds jobs on clusters the API shouldn't show. By default every cluster registered in the
+    /// app is served.
+    /// </summary>
+    /// <param name="clusterId">A cluster registered in the app (case ignored); an unknown ID fails at <c>MapJobMasterApi()</c>.</param>
+    /// <exception cref="ArgumentException">The ID is null or empty.</exception>
+    /// <exception cref="InvalidOperationException">The cluster has actions set with <see cref="SetClusterActions"/>.</exception>
+    public void DisableCluster(string clusterId)
+    {
+        EnsureClusterId(clusterId);
+        if (clusterActions.ContainsKey(clusterId))
         {
-            throw new ArgumentException("Give at least one cluster ID.", nameof(clusterIds));
+            throw new InvalidOperationException(
+                $"Cluster '{clusterId}' has actions set (SetClusterActions), so it can't be disabled in the API.");
         }
 
-        if (clusterIds.Any(string.IsNullOrWhiteSpace))
-        {
-            throw new ArgumentException("A cluster ID can't be null or empty.", nameof(clusterIds));
-        }
+        disabledClusterIds.Add(clusterId);
+    }
 
-        foreach (var clusterId in clusterIds)
+    private readonly Dictionary<string, JobMasterApiActions> clusterActions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> disabledClusterIds = new(StringComparer.OrdinalIgnoreCase);
+
+    private static void EnsureClusterId(string clusterId)
+    {
+        if (string.IsNullOrWhiteSpace(clusterId))
         {
-            target.Add(clusterId);
+            throw new ArgumentException("A cluster ID can't be null or empty.", nameof(clusterId));
         }
     }
 
     /// <summary>Whether the API serves this cluster (case ignored).</summary>
-    internal bool IsClusterExposed(string clusterId)
+    internal bool IsClusterServed(string clusterId)
     {
-        if (exposedClusterIds.Count > 0)
-        {
-            return exposedClusterIds.Contains(clusterId);
-        }
-
-        return !hiddenClusterIds.Contains(clusterId);
+        return !disabledClusterIds.Contains(clusterId);
     }
 
-    /// <summary>The IDs given to <see cref="ExposeClusters"/> or <see cref="HideClusters"/>.</summary>
-    internal IReadOnlyCollection<string> ListedClusterIds =>
-        exposedClusterIds.Count > 0 ? exposedClusterIds : hiddenClusterIds;
+    /// <summary>The cluster's own groups, or else the ones from <see cref="SetActions"/>.</summary>
+    internal JobMasterApiActions GetClusterActions(string clusterId)
+    {
+        if (clusterActions.TryGetValue(clusterId, out var own))
+        {
+            return own;
+        }
+
+        return Actions;
+    }
+
+    /// <summary>Whether the cluster has every group in <paramref name="actions"/>.</summary>
+    internal bool AreClusterActionsEnabled(string clusterId, JobMasterApiActions actions)
+    {
+        var clusterGroups = GetClusterActions(clusterId);
+        return (clusterGroups & actions) == actions;
+    }
+
+    /// <summary>Whether any cluster may have every group in <paramref name="actions"/>: their routes are mapped.</summary>
+    internal bool AreActionsEnabledForAnyCluster(JobMasterApiActions actions)
+    {
+        var forAll = (Actions & actions) == actions;
+        var forOne = clusterActions.Values.Any(own => (own & actions) == actions);
+        return forAll || forOne;
+    }
+
+    /// <summary>The IDs given to <see cref="SetClusterActions"/> or <see cref="DisableCluster"/>.</summary>
+    internal IReadOnlyCollection<string> ListedClusterIds => clusterActions.Keys.Concat(disabledClusterIds).ToList();
+
+    internal JobMasterApiActions Actions { get; private set; } = JobMasterApiActions.ReadOnly;
+
 
     internal bool IncludeClusterIdsInOpenApiDoc { get; private set; }
     internal Type? JobMasterIdentityProviderType { get; set; }

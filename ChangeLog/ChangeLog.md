@@ -92,12 +92,12 @@
   - **Apps need no change.** `JobMaster` and the providers depend on it and install it for you, but its types stay out of your code: you can't reference them unless you add the package yourself.
   - **Only for provider authors, and still open to change.** Its version follows 0.x rules: a breaking change bumps the minor version (0.1 → 0.2), so pin it exactly. In this release it ships as `0.0.14-alpha`, together with JobMaster.
 - **API: a cluster's details say whether it's the default cluster** (`isDefault` on `GET {basePath}/clusters/{clusterId}`). The OpenAPI document now also describes what the `clusters` endpoints return.
-- **The API can serve only some of the app's clusters**: `ExposeClusters(...)` or `HideClusters(...)` in `UseJobMasterApi`. The others answer 404 and don't appear in the cluster list, so the dashboard doesn't show them either. Useful for an archive cluster, or one the app only adds jobs to. By default every cluster is served. Use one method or the other: calling both throws, and an ID that isn't a cluster of the app fails at `MapJobMasterApi()`.
+- **The API can leave out some of the app's clusters**: `DisableCluster(...)` in `UseJobMasterApi`, once per cluster. A disabled cluster answers 404 and doesn't appear in the cluster list, so the dashboard doesn't show it either. Useful when the app also runs or adds jobs on clusters the API shouldn't show, such as an archive cluster. By default every cluster is served. An ID that isn't a cluster of the app fails at `MapJobMasterApi()`.
 
   ```csharp
   builder.Services.UseJobMasterApi(o =>
   {
-      o.HideClusters("billing-archive");
+      o.DisableCluster("billing-archive");
   });
   ```
 - **The packages now include the API documentation**, so your IDE shows it as you type. The comments were also reviewed against the code, and the wrong or outdated ones corrected.

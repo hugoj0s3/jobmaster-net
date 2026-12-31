@@ -22,6 +22,72 @@ internal static class WorkersEndpoints
         return group;
     }
 
+    // Only mapped when a cluster has JobMasterApiActions.Workers.
+    internal static RouteGroupBuilder MapWorkerActionsEndpoints(this RouteGroupBuilder group)
+    {
+        var workers = group.GetClusterEntityGroup("workers");
+
+        workers.MapPost("/{workerId}/stop", StopWorkerAsync).Produces(StatusCodes.Status202Accepted);
+
+        return group;
+    }
+
+    internal static async Task<IResult> StopWorkerAsync(
+        [FromRoute] string clusterId,
+        [FromRoute] string workerId,
+        [FromBody] ApiStopWorkerRequest? request,
+        [FromServices] ApiClusters clusters,
+        CancellationToken ct)
+    {
+        var service = clusters.GetActionComponent<IMasterAgentWorkersService>(clusterId, JobMasterApiActions.Workers);
+        if (service == null)
+        {
+            return Results.NotFound();
+        }
+
+        var mode = request?.Mode;
+        if (mode == null || !Enum.IsDefined(typeof(ApiWorkerStopMode), mode.Value))
+        {
+            return Results.BadRequest("mode is required: 1 (graceful) or 2 (immediate).");
+        }
+
+        if (mode == ApiWorkerStopMode.Immediate && request!.GracePeriod != null)
+        {
+            return Results.BadRequest("gracePeriod is only for a graceful stop.");
+        }
+
+        WorkerStopResult result;
+        try
+        {
+            result = await SendStopAsync(service, workerId, mode.Value, request!.GracePeriod);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(ex.Message);
+        }
+
+        return result switch
+        {
+            WorkerStopResult.Accepted => Results.Accepted(),
+            WorkerStopResult.NotAccepted => Results.Conflict("The worker can't be stopped: it isn't alive."),
+            _ => Results.NotFound(),
+        };
+    }
+
+    private static Task<WorkerStopResult> SendStopAsync(
+        IMasterAgentWorkersService service,
+        string workerId,
+        ApiWorkerStopMode mode,
+        TimeSpan? gracePeriod)
+    {
+        if (mode == ApiWorkerStopMode.Immediate)
+        {
+            return service.TryStopImmediatelyAsync(workerId);
+        }
+
+        return service.TryStopGracefullyAsync(workerId, gracePeriod);
+    }
+
     private static async Task<IResult> QueryWorkersAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiAgentWorkerCriteria criteria,

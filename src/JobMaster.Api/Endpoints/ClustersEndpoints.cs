@@ -72,6 +72,7 @@ internal static class ClustersEndpoints
             IanaTimeZoneId = model.IanaTimeZoneId,
             DataRetentionTtl = model.DataRetentionTtl,
             AdditionalConfig = model.AdditionalConfig.GetFullDictionary(),
+            Actions = ApiEnabledActions.From(clusters.GetClusterActions(clusterConnConfig.ClusterId)),
         };
 
         return Results.Ok(api);

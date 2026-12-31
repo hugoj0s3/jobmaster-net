@@ -31,4 +31,6 @@ internal class ApiClusterModel : ApiClusterBaseModel
     public TimeSpan? DataRetentionTtl { get; set; }
     /// <summary>Additional cluster-specific configuration key-value pairs.</summary>
     public IDictionary<string, object> AdditionalConfig { get; set; } = new Dictionary<string, object>();
+    /// <summary>Which groups of endpoints that change things the API has enabled; the same for every cluster.</summary>
+    public ApiEnabledActions Actions { get; set; } = new ApiEnabledActions();
 }

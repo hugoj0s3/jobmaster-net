@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 namespace JobMaster.Api.AspNetCore.Internals;
 
 /// <summary>
-/// The app's clusters as the API serves them: a cluster left out by <see cref="JobMasterApiOptions.ExposeClusters"/>
-/// or <see cref="JobMasterApiOptions.HideClusters"/> is treated as unknown.
+/// The app's clusters as the API serves them: a cluster disabled with <see cref="JobMasterApiOptions.DisableCluster"/>
+/// is treated as unknown.
 /// </summary>
 internal sealed class ApiClusters
 {
@@ -25,23 +25,43 @@ internal sealed class ApiClusters
         get
         {
             var defaultClusterId = appClusters.DefaultClusterId;
-            return defaultClusterId != null && options.IsClusterExposed(defaultClusterId) ? defaultClusterId : null;
+            return defaultClusterId != null && options.IsClusterServed(defaultClusterId) ? defaultClusterId : null;
         }
     }
 
     public IReadOnlyList<IClusterConnectionConfig> GetAll(bool includeNotReady = false)
     {
-        return appClusters.GetAll(includeNotReady).Where(c => options.IsClusterExposed(c.ClusterId)).ToList();
+        return appClusters.GetAll(includeNotReady).Where(c => options.IsClusterServed(c.ClusterId)).ToList();
     }
 
     public IClusterConnectionConfig? TryGet(string clusterId, bool includeNotReady = false)
     {
-        return options.IsClusterExposed(clusterId) ? appClusters.TryGet(clusterId, includeNotReady) : null;
+        return options.IsClusterServed(clusterId) ? appClusters.TryGet(clusterId, includeNotReady) : null;
     }
 
     /// <summary>A service of a started cluster the API serves, or <c>null</c> (the endpoint answers 404).</summary>
     public TComponent? GetComponent<TComponent>(string clusterId) where TComponent : class
     {
-        return options.IsClusterExposed(clusterId) ? appClusters.GetComponent<TComponent>(clusterId) : null;
+        return options.IsClusterServed(clusterId) ? appClusters.GetComponent<TComponent>(clusterId) : null;
+    }
+
+    /// <summary>
+    /// A service an action endpoint calls, or <c>null</c> (the endpoint answers 404) when the cluster isn't served or
+    /// doesn't have <paramref name="actions"/>.
+    /// </summary>
+    public TComponent? GetActionComponent<TComponent>(string clusterId, JobMasterApiActions actions) where TComponent : class
+    {
+        if (!options.AreClusterActionsEnabled(clusterId, actions))
+        {
+            return null;
+        }
+
+        return GetComponent<TComponent>(clusterId);
+    }
+
+    /// <summary>The groups of action endpoints the cluster has.</summary>
+    public JobMasterApiActions GetClusterActions(string clusterId)
+    {
+        return options.GetClusterActions(clusterId);
     }
 }

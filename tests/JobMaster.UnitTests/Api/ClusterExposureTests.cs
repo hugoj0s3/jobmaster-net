@@ -12,81 +12,64 @@ namespace JobMaster.UnitTests.Api;
 public class ClusterExposureTests
 {
     [Fact]
-    public void ByDefault_EveryClusterIsExposed()
+    public void ByDefault_EveryClusterIsServed()
     {
-        new JobMasterApiOptions().IsClusterExposed("any").Should().BeTrue();
+        new JobMasterApiOptions().IsClusterServed("any").Should().BeTrue();
     }
 
     [Fact]
-    public void ExposeClusters_ExposesOnlyTheListedOnes_IgnoringCase_AndAccumulates()
+    public void DisableCluster_StopsServingOnlyThatCluster_IgnoringCase()
     {
         var options = new JobMasterApiOptions();
-        options.ExposeClusters("cluster-a");
-        options.ExposeClusters("cluster-b");
+        options.DisableCluster("cluster-a");
 
-        options.IsClusterExposed("CLUSTER-A").Should().BeTrue();
-        options.IsClusterExposed("cluster-b").Should().BeTrue();
-        options.IsClusterExposed("cluster-c").Should().BeFalse();
+        options.IsClusterServed("CLUSTER-A").Should().BeFalse();
+        options.IsClusterServed("cluster-b").Should().BeTrue();
     }
 
     [Fact]
-    public void HideClusters_HidesOnlyTheListedOnes_IgnoringCase_AndAccumulates()
+    public void DisablingAClusterWithActions_OrTheOtherWayRound_Throws()
     {
-        var options = new JobMasterApiOptions();
-        options.HideClusters("cluster-a");
-        options.HideClusters("cluster-b");
+        var actionsThenDisable = new JobMasterApiOptions();
+        actionsThenDisable.SetClusterActions("cluster-a", JobMasterApiActions.Jobs);
+        var disableThenActions = new JobMasterApiOptions();
+        disableThenActions.DisableCluster("cluster-a");
 
-        options.IsClusterExposed("Cluster-A").Should().BeFalse();
-        options.IsClusterExposed("cluster-b").Should().BeFalse();
-        options.IsClusterExposed("cluster-c").Should().BeTrue();
+        actionsThenDisable.Invoking(o => o.DisableCluster("Cluster-A")).Should().Throw<InvalidOperationException>();
+        disableThenActions.Invoking(o => o.SetClusterActions("Cluster-A", JobMasterApiActions.ReadOnly))
+            .Should().Throw<InvalidOperationException>();
     }
-
-    [Fact]
-    public void CallingBoth_Throws()
-    {
-        var exposeThenHide = new JobMasterApiOptions();
-        exposeThenHide.ExposeClusters("cluster-a");
-        var hideThenExpose = new JobMasterApiOptions();
-        hideThenExpose.HideClusters("cluster-a");
-
-        exposeThenHide.Invoking(o => o.HideClusters("cluster-b")).Should().Throw<InvalidOperationException>();
-        hideThenExpose.Invoking(o => o.ExposeClusters("cluster-b")).Should().Throw<InvalidOperationException>();
-    }
-
-    public static TheoryData<string[]> InvalidIds => new()
-    {
-        Array.Empty<string>(),
-        new[] { "cluster-a", "" },
-        new[] { " " },
-    };
 
     [Theory]
-    [MemberData(nameof(InvalidIds))]
-    public void NoIdOrAnEmptyOne_Throws(string[] clusterIds)
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void AnEmptyClusterId_Throws(string? clusterId)
     {
         var options = new JobMasterApiOptions();
 
-        options.Invoking(o => o.ExposeClusters(clusterIds)).Should().Throw<ArgumentException>();
-        options.Invoking(o => o.HideClusters(clusterIds)).Should().Throw<ArgumentException>();
-        options.Invoking(o => o.HideClusters(null!)).Should().Throw<ArgumentException>();
+        options.Invoking(o => o.DisableCluster(clusterId!)).Should().Throw<ArgumentException>();
+        options.Invoking(o => o.SetClusterActions(clusterId!, JobMasterApiActions.Jobs)).Should().Throw<ArgumentException>();
     }
 
     [Fact]
-    public void ApiClusters_TreatsAHiddenClusterAsUnknown()
+    public void ApiClusters_TreatsADisabledClusterAsUnknown()
     {
         var reader = Mock.Of<IJobMasterLogReader>();
-        var appClusters = AppClusters(defaultClusterId: "hidden", "visible", "hidden");
+        var appClusters = AppClusters(defaultClusterId: "disabled", "served", "disabled");
         appClusters.Setup(r => r.GetComponent<IJobMasterLogReader>(It.IsAny<string>())).Returns(reader);
         var options = new JobMasterApiOptions();
-        options.HideClusters("HIDDEN");
+        options.SetActions(JobMasterApiActions.Jobs);
+        options.DisableCluster("DISABLED");
         var clusters = new ApiClusters(appClusters.Object, Options.Create(options));
 
-        clusters.GetAll(includeNotReady: true).Select(c => c.ClusterId).Should().Equal("visible");
-        clusters.TryGet("hidden", includeNotReady: true).Should().BeNull();
-        clusters.TryGet("visible", includeNotReady: true).Should().NotBeNull();
-        clusters.GetComponent<IJobMasterLogReader>("hidden").Should().BeNull();
-        clusters.GetComponent<IJobMasterLogReader>("visible").Should().BeSameAs(reader);
-        clusters.DefaultClusterId.Should().BeNull("request logs must not go to a hidden default cluster");
+        clusters.GetAll(includeNotReady: true).Select(c => c.ClusterId).Should().Equal("served");
+        clusters.TryGet("disabled", includeNotReady: true).Should().BeNull();
+        clusters.TryGet("served", includeNotReady: true).Should().NotBeNull();
+        clusters.GetComponent<IJobMasterLogReader>("disabled").Should().BeNull();
+        clusters.GetActionComponent<IJobMasterLogReader>("disabled", JobMasterApiActions.Jobs).Should().BeNull();
+        clusters.GetComponent<IJobMasterLogReader>("served").Should().BeSameAs(reader);
+        clusters.DefaultClusterId.Should().BeNull("request logs must not go to a disabled default cluster");
     }
 
     [Fact]
@@ -94,13 +77,17 @@ public class ClusterExposureTests
     {
         var appClusters = AppClusters(defaultClusterId: null, "cluster-a");
         var known = new JobMasterApiOptions();
-        known.ExposeClusters("Cluster-A");
-        var unknown = new JobMasterApiOptions();
-        unknown.HideClusters("cluster-a", "typo");
+        known.SetClusterActions("Cluster-A", JobMasterApiActions.Jobs);
+        var unknownActions = new JobMasterApiOptions();
+        unknownActions.SetClusterActions("typo", JobMasterApiActions.Jobs);
+        var unknownDisabled = new JobMasterApiOptions();
+        unknownDisabled.DisableCluster("typo");
 
         FluentActions.Invoking(() => JobMasterApiEndpointRouteBuilderExtensions.EnsureListedClustersExist(known, appClusters.Object))
             .Should().NotThrow();
-        FluentActions.Invoking(() => JobMasterApiEndpointRouteBuilderExtensions.EnsureListedClustersExist(unknown, appClusters.Object))
+        FluentActions.Invoking(() => JobMasterApiEndpointRouteBuilderExtensions.EnsureListedClustersExist(unknownActions, appClusters.Object))
+            .Should().Throw<InvalidOperationException>().WithMessage("*typo*");
+        FluentActions.Invoking(() => JobMasterApiEndpointRouteBuilderExtensions.EnsureListedClustersExist(unknownDisabled, appClusters.Object))
             .Should().Throw<InvalidOperationException>().WithMessage("*typo*");
     }
 

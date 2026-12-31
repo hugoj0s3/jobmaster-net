@@ -70,11 +70,31 @@ internal static class JobMasterApiEndpointRouteBuilderExtensions
         group.MapLogsEndpoints();
         group.MapJobsEndpoints();
         group.MapRecurringSchedulesEndpoints();
+        MapEnabledActions(group, options);
 
         return endpoints;
     }
 
-    /// <summary>An ID given to <c>ExposeClusters</c> / <c>HideClusters</c> must be a cluster registered in the app.</summary>
+    // A group no cluster has gets no routes at all; a cluster without it gets a 404 from the endpoint.
+    private static void MapEnabledActions(RouteGroupBuilder group, JobMasterApiOptions options)
+    {
+        if (options.AreActionsEnabledForAnyCluster(JobMasterApiActions.Jobs))
+        {
+            group.MapJobActionsEndpoints();
+        }
+
+        if (options.AreActionsEnabledForAnyCluster(JobMasterApiActions.RecurringSchedules))
+        {
+            group.MapRecurringScheduleActionsEndpoints();
+        }
+
+        if (options.AreActionsEnabledForAnyCluster(JobMasterApiActions.Workers))
+        {
+            group.MapWorkerActionsEndpoints();
+        }
+    }
+
+    /// <summary>An ID given to <c>SetClusterActions</c> / <c>DisableCluster</c> must be a cluster registered in the app.</summary>
     internal static void EnsureListedClustersExist(JobMasterApiOptions options, IJobMasterClusters appClusters)
     {
         var unknown = options.ListedClusterIds
@@ -83,7 +103,7 @@ internal static class JobMasterApiEndpointRouteBuilderExtensions
         if (unknown.Count > 0)
         {
             throw new InvalidOperationException(
-                $"ExposeClusters / HideClusters name clusters that aren't registered in this app: {string.Join(", ", unknown)}. " +
+                $"SetClusterActions / DisableCluster name clusters that aren't registered in this app: {string.Join(", ", unknown)}. " +
                 "Register them with AddJobMasterCluster(...) or fix the IDs.");
         }
     }

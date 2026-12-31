@@ -27,6 +27,60 @@ internal static class RecurringSchedulesEndpoints
         return group;
     }
 
+    // Only mapped when a cluster has JobMasterApiActions.RecurringSchedules.
+    internal static RouteGroupBuilder MapRecurringScheduleActionsEndpoints(this RouteGroupBuilder group)
+    {
+        var schedules = group.GetClusterEntityGroup("recurring-schedules");
+
+        schedules.MapPost("/{id}/cancel", CancelRecurringScheduleAsync).Produces(StatusCodes.Status204NoContent);
+
+        return group;
+    }
+
+    internal static async Task<IResult> CancelRecurringScheduleAsync(
+        [FromRoute] string clusterId,
+        [FromRoute] string id,
+        [FromServices] ApiClusters clusters,
+        CancellationToken ct)
+    {
+        var actions = clusters.GetActionComponent<IJobMasterSchedulerClusterAware>(clusterId, JobMasterApiActions.RecurringSchedules);
+        if (actions == null)
+        {
+            return Results.NotFound();
+        }
+
+        Guid scheduleId;
+        try
+        {
+            scheduleId = GuidBase64Util.ParseFlexible(id);
+        }
+        catch (Exception)
+        {
+            return Results.BadRequest($"Invalid recurring schedule id '{id}'.");
+        }
+
+        var cancelled = await actions.CancelRecurringAsync(scheduleId);
+        if (cancelled)
+        {
+            return Results.NoContent();
+        }
+
+        // false: missing (404), or already ended (409).
+        var schedulesService = clusters.GetComponent<IMasterRecurringSchedulesService>(clusterId);
+        if (schedulesService == null)
+        {
+            return Results.NotFound();
+        }
+
+        var schedule = await schedulesService.GetAsync(scheduleId);
+        if (schedule == null)
+        {
+            return Results.NotFound();
+        }
+
+        return Results.Conflict("The recurring schedule can't be cancelled: it has already ended.");
+    }
+
     private static async Task<IResult> QueryRecurringSchedulesAsync(
         [FromRoute] string clusterId,
         [AsParameters] ApiRecurringScheduleQueryCriteria criteria,

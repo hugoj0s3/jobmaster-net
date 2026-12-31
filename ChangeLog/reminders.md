@@ -436,8 +436,8 @@ removed in 0.0.14. To document:
 - Register the API's clusters with `AddJobMasterCluster(...)` (the master connection is enough; an agent connection
   makes jobs added through the API reach a bucket straight away) and start the runtime. Several clusters: one
   `SetAsDefault()`. Time zone: see "cluster settings are sticky" below.
-- `ExposeClusters(...)` / `HideClusters(...)` in `UseJobMasterApi` (one or the other; unknown IDs fail at
-  `MapJobMasterApi()`).
+- `DisableCluster(...)` in `UseJobMasterApi` (unknown IDs fail at `MapJobMasterApi()`), and the actions:
+  `SetActions(...)` for every cluster, `SetClusterActions(id, ...)` for one, which wins whatever the order.
 - `isDefault` on the cluster detail.
 - The models are internal: a .NET caller generates a client from the OpenAPI document (needs `EnableSwagger`).
 
