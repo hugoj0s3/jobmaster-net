@@ -3,7 +3,7 @@ namespace JobMaster.Api.Models;
 /// <summary>Which groups of endpoints that change things the cluster has.</summary>
 internal class ApiEnabledActions
 {
-    /// <summary>Cancel, abort and reschedule jobs.</summary>
+    /// <summary>Schedule, cancel, abort and reschedule jobs.</summary>
     public bool Jobs { get; set; }
 
     /// <summary>Cancel recurring schedules.</summary>

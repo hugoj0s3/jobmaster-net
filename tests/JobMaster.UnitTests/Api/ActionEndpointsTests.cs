@@ -13,6 +13,10 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
+using System.Text.Json;
+using JobMaster.Sdk.Utils;
+using Microsoft.AspNetCore.Http.HttpResults;
+using ApiJobPriority = JobMaster.Api.Models.JobPriority;
 
 namespace JobMaster.UnitTests.Api;
 
@@ -213,6 +217,98 @@ public class ActionEndpointsTests
     }
 
     [Fact]
+    public async Task ScheduleJob_PassesEveryValue_AndAnswers201WithTheJobAndItsLocation()
+    {
+        JobScheduleRequestRecord? sent = null;
+        actions.Setup(a => a.ScheduleJobAsync(It.IsAny<JobScheduleRequestRecord>()))
+            .Callback<JobScheduleRequestRecord>(r => sent = r)
+            .ReturnsAsync(new JobRecord(ClusterId) { Id = JobId, JobDefinitionId = "send-email" });
+        var request = NewScheduleRequest();
+        request.ScheduledAt = new DateTime(2027, 1, 5, 10, 0, 0, DateTimeKind.Unspecified);
+
+        var result = await JobsEndpoints.ScheduleJobAsync(ClusterId, request, clusters, JobsRequest(), CancellationToken.None);
+
+        StatusOf(result).Should().Be(StatusCodes.Status201Created);
+        var created = (Created<ApiJobModel>)result;
+        created.Value!.Id.Should().Be(JobId.ToBase64());
+        created.Location.Should().Be($"/jm-api/{ClusterId}/jobs/{JobId.ToBase64()}");
+        sent!.JobDefinitionId.Should().Be("send-email");
+        sent.ScheduledAt.Should().Be(new DateTime(2027, 1, 5, 10, 0, 0, DateTimeKind.Utc), "a time without a zone is UTC");
+        sent.ScheduledAt.Kind.Should().Be(DateTimeKind.Utc);
+        sent.Priority.Should().Be(JobRecordPriority.High);
+        sent.Timeout.Should().Be(TimeSpan.FromMinutes(5));
+        sent.MaxNumberOfRetries.Should().Be(0);
+        sent.WorkerLane.Should().BeNull();
+        sent.Metadata.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ScheduleJob_MsgData_IsReadLikeStoredData()
+    {
+        JobScheduleRequestRecord? sent = null;
+        actions.Setup(a => a.ScheduleJobAsync(It.IsAny<JobScheduleRequestRecord>()))
+            .Callback<JobScheduleRequestRecord>(r => sent = r)
+            .ReturnsAsync(new JobRecord(ClusterId) { Id = JobId });
+        var request = NewScheduleRequest();
+        request.MsgData = Json("""{ "count": 2, "when": "2027-01-05T10:00:00Z", "address": { "city": "Porto" } }""");
+
+        await JobsEndpoints.ScheduleJobAsync(ClusterId, request, clusters, JobsRequest(), CancellationToken.None);
+
+        sent!.MsgData!["count"].Should().Be(2L);
+        sent.MsgData["when"].Should().Be(new DateTime(2027, 1, 5, 10, 0, 0, DateTimeKind.Utc));
+        sent.MsgData["address"].Should().BeOfType<string>().Which.Should().Contain("Porto");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public async Task ScheduleJob_AMissingOrInvalidValue_IsBadRequest_AndSchedulesNothing(int badCase)
+    {
+        var request = NewScheduleRequest();
+        switch (badCase)
+        {
+            case 0: request = null; break;
+            case 1: request.JobDefinitionId = " "; break;
+            case 2: request.ScheduledAt = null; break;
+            case 3: request.Priority = null; break;
+            case 4: request.Priority = (ApiJobPriority)9; break;
+            case 5: request.Timeout = null; break;
+            case 6: request.MaxNumberOfRetries = null; break;
+            case 7: request.MsgData = Json("[1, 2]"); break;
+            case 8: request.Metadata = Json("\"text\""); break;
+        }
+
+        var result = await JobsEndpoints.ScheduleJobAsync(ClusterId, request, clusters, JobsRequest(), CancellationToken.None);
+
+        StatusOf(result).Should().Be(StatusCodes.Status400BadRequest);
+    }
+
+    [Fact]
+    public async Task ScheduleJob_ABadValue_IsBadRequest_AndARefusalByTheCluster_IsConflict()
+    {
+        var badValue = NewScheduleRequest();
+        var disabledPriority = NewScheduleRequest();
+        disabledPriority.Priority = ApiJobPriority.Low;
+        actions.Setup(a => a.ScheduleJobAsync(It.Is<JobScheduleRequestRecord>(r => r.Priority == JobRecordPriority.High)))
+            .ThrowsAsync(new ArgumentException("Timeout must be more than zero."));
+        actions.Setup(a => a.ScheduleJobAsync(It.Is<JobScheduleRequestRecord>(r => r.Priority == JobRecordPriority.Low)))
+            .ThrowsAsync(new InvalidOperationException("Priority Low is disabled on cluster 'cluster'."));
+
+        var badValueResult = await JobsEndpoints.ScheduleJobAsync(ClusterId, badValue, clusters, JobsRequest(), CancellationToken.None);
+        var disabledResult = await JobsEndpoints.ScheduleJobAsync(ClusterId, disabledPriority, clusters, JobsRequest(), CancellationToken.None);
+
+        StatusOf(badValueResult).Should().Be(StatusCodes.Status400BadRequest);
+        StatusOf(disabledResult).Should().Be(StatusCodes.Status409Conflict);
+    }
+
+    [Fact]
     public async Task AClusterWithoutTheGroup_IsNotFound_AndNothingIsCalled()
     {
         var options = new JobMasterApiOptions();
@@ -253,7 +349,7 @@ public class ActionEndpointsTests
     }
 
     [Theory]
-    [InlineData(JobMasterApiActions.Jobs, new[] { "/jobs/{id}/abort", "/jobs/{id}/cancel", "/jobs/{id}/reschedule" })]
+    [InlineData(JobMasterApiActions.Jobs, new[] { "/jobs/", "/jobs/{id}/abort", "/jobs/{id}/cancel", "/jobs/{id}/reschedule" })]
     [InlineData(JobMasterApiActions.RecurringSchedules, new[] { "/recurring-schedules/{id}/cancel" })]
     [InlineData(JobMasterApiActions.Workers, new[] { "/workers/{workerId}/stop" })]
     public void EachGroup_MapsOnlyItsOwnRoutes(JobMasterApiActions enabled, string[] expected)
@@ -299,6 +395,25 @@ public class ActionEndpointsTests
     }
 
     private static ApiRescheduleJobRequest Reschedule(DateTime scheduledAt) => new() { ScheduledAt = scheduledAt };
+
+    private static ApiScheduleJobRequest NewScheduleRequest() => new()
+    {
+        JobDefinitionId = "send-email",
+        ScheduledAt = DateTime.UtcNow.AddMinutes(10),
+        Priority = ApiJobPriority.High,
+        Timeout = TimeSpan.FromMinutes(5),
+        MaxNumberOfRetries = 0,
+        MsgData = Json("""{ "to": "a@b.c" }"""),
+    };
+
+    private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement;
+
+    private static HttpRequest JobsRequest()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = $"/jm-api/{ClusterId}/jobs/";
+        return context.Request;
+    }
 
     private static int? StatusOf(IResult result) => ((IStatusCodeHttpResult)result).StatusCode;
 

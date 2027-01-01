@@ -11,7 +11,7 @@ public enum JobMasterApiActions
     /// <summary>Read only.</summary>
     ReadOnly = 0,
 
-    /// <summary>Cancel, abort and reschedule jobs.</summary>
+    /// <summary>Schedule, cancel, abort and reschedule jobs.</summary>
     Jobs = 1,
 
     /// <summary>Cancel recurring schedules.</summary>

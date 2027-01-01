@@ -16,6 +16,17 @@ public interface IJobMasterSchedulerClusterAware : IJobMasterClusterAwareService
     Task<BucketRecord?> ScheduleAsync(JobRecord job);
     Task BulkScheduleAsync(List<JobRecord> jobs);
 
+    /// <summary>
+    /// Builds a one-time job from <paramref name="request"/> and schedules it, with the same checks as the app's
+    /// scheduler. Returns the job as saved: its <see cref="JobRecord.BucketId"/> is <c>null</c> when it was stored on
+    /// master, and set when it was handed to a bucket.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// An empty definition ID, a timeout of zero or less, negative retries, or a message over the cluster's size limit.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The priority is disabled on the cluster, or the cluster is archived.</exception>
+    Task<JobRecord> ScheduleJobAsync(JobScheduleRequestRecord request);
+
     // ConfirmOnMaster: saves each model on master (held on master / active) if it isn't there yet.
     Task ConfirmJobsOnMasterAsync(IList<JobRecord> jobs);
     Task ConfirmRecurringSchedulesOnMasterAsync(IList<RecurringScheduleRecord> schedules);

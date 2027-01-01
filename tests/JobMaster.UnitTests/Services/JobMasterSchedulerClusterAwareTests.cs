@@ -17,6 +17,7 @@ using JobMaster.Engine.Utils;
 using Moq;
 using JobMaster.Sdk;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
 
 namespace JobMaster.UnitTests.Services;
 
@@ -993,6 +994,73 @@ public class JobMasterSchedulerClusterAwareTests
         mocks.Signals.Verify(x => x.DeleteAsync(It.IsAny<SignalType>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
+    [Fact]
+    public async Task ScheduleJobAsync_SavesExactlyTheGivenValues()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        mocks.Buckets.Setup(x => x.SelectBucketAsync(JobRecordPriority.High, "emails")).ReturnsAsync((BucketRecord?)null);
+        JobRecord? saved = null;
+        mocks.Jobs.Setup(x => x.AddAsync(It.IsAny<JobRecord>())).Callback<JobRecord>(j => saved = j).Returns(Task.CompletedTask);
+        var request = NewScheduleRequest();
+
+        var job = await mocks.CreateSut().ScheduleJobAsync(request);
+
+        saved.Should().BeSameAs(job);
+        job.ClusterId.Should().Be(clusterId);
+        job.JobDefinitionId.Should().Be("send-email");
+        job.ScheduledAt.Should().Be(request.ScheduledAt);
+        job.Priority.Should().Be(JobRecordPriority.High);
+        job.Timeout.Should().Be(TimeSpan.FromMinutes(7));
+        job.MaxNumberOfRetries.Should().Be(0);
+        job.WorkerLane.Should().Be("emails");
+        job.TriggerSourceType.Should().Be(JobRecordTriggerSourceType.Once);
+        job.BucketId.Should().BeNull("no bucket was available, so it was stored on master");
+        StorageJson.ReadValues(job.MsgData)["to"].Should().Be("a@b.c");
+        StorageJson.ReadValues(job.Metadata)["tenant"].Should().Be("acme");
+    }
+
+    [Theory]
+    [InlineData(0, 3)]
+    [InlineData(-1, 3)]
+    [InlineData(60, -1)]
+    public async Task ScheduleJobAsync_WithATimeoutOfZeroOrLess_OrNegativeRetries_Throws_AndSavesNothing(int timeoutSeconds, int retries)
+    {
+        var mocks = new Mocks(NewClusterId(), ClusterMode.Active);
+        var request = NewScheduleRequest();
+        request.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        request.MaxNumberOfRetries = retries;
+
+        var act = () => mocks.CreateSut().ScheduleJobAsync(request);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        mocks.Jobs.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ScheduleJobAsync_WithADisabledPriority_Throws_AndSavesNothing()
+    {
+        var mocks = new Mocks(NewClusterId(), ClusterMode.Active);
+        mocks.ClusterConfig.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.High });
+
+        var act = () => mocks.CreateSut().ScheduleJobAsync(NewScheduleRequest());
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*High*disabled*");
+        mocks.Jobs.VerifyNoOtherCalls();
+    }
+
+    private static JobScheduleRequestRecord NewScheduleRequest() => new()
+    {
+        JobDefinitionId = "send-email",
+        ScheduledAt = DateTime.UtcNow.AddHours(1),
+        Priority = JobRecordPriority.High,
+        Timeout = TimeSpan.FromMinutes(7),
+        MaxNumberOfRetries = 0,
+        WorkerLane = "emails",
+        MsgData = new Dictionary<string, object?> { ["to"] = "a@b.c" },
+        Metadata = new Dictionary<string, object?> { ["tenant"] = "acme" },
+    };
+
     private static JobRecord FinishedAnHourAgo(string clusterId, Mocks mocks)
     {
         var job = NewJob(clusterId);
@@ -1078,6 +1146,8 @@ public class JobMasterSchedulerClusterAwareTests
     private sealed class Mocks
     {
         private readonly JobMasterClusterConnectionConfig clusterConfig;
+
+        public JobMasterClusterConnectionConfig ClusterConfig => clusterConfig;
 
         public Mock<IAgentJobsDispatcherService> Dispatcher { get; } = new(MockBehavior.Strict);
         public Mock<IMasterBucketsService> Buckets { get; } = new(MockBehavior.Strict);

@@ -24,6 +24,8 @@ using JobMaster.Engine.Utils;
 using JobMaster.Engine.Utils.Extensions;
 using JobMaster.Sdk.Models;
 using JobMaster.Sdk;
+using JobMaster.Engine.Abstractions.Jobs;
+using JobMaster.Engine.Scheduling;
 
 namespace JobMaster.Engine.Services;
 
@@ -88,6 +90,42 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
         rawModel.AssignSavePendingJobToBucket(bucket);
         await agentJobsDispatcherService.PushSavePendingJobAsync(rawModel, SchedulingThrottlerFor(bucket.GetAgentConnectionId()));
         return bucket;
+    }
+
+    public async Task<JobRecord> ScheduleJobAsync(JobScheduleRequestRecord request)
+    {
+        var job = NewJob(request);
+        JobScheduleChecks.EnsureValidValues(job);
+        JobScheduleChecks.EnsurePriorityEnabled(job);
+
+        await ScheduleAsync(job);
+        return job;
+    }
+
+    // Built like the app scheduler's OnceAt(JobDefinitionConfig, ...), with every value given.
+    private JobRecord NewJob(JobScheduleRequestRecord request)
+    {
+        var clusterId = ClusterConnConfig.ClusterId;
+        var metadata = new Metadata(request.Metadata ?? new Dictionary<string, object?>());
+        var config = new JobDefinitionConfig(
+            request.JobDefinitionId,
+            clusterId: clusterId,
+            priority: request.Priority.ToPublic(),
+            workerLane: request.WorkerLane,
+            timeout: request.Timeout,
+            maxNumberOfRetries: request.MaxNumberOfRetries,
+            metadata: metadata);
+        var msgData = new MessageData(request.MsgData ?? new Dictionary<string, object?>());
+        var masterConfig = masterClusterConfigurationService.Get();
+
+        var job = Job.New(
+            clusterId,
+            config,
+            msgData,
+            request.ScheduledAt,
+            triggerSourceType: JobTriggerSourceType.Once,
+            masterConfig: masterConfig);
+        return job.ToModel();
     }
 
     public async Task BulkScheduleAsync(List<JobRecord> rawModels)

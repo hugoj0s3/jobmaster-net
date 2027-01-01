@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using JobMaster.Sdk.Models;
+using JobMaster.Sdk.Serialization;
+using System.Text.Json;
 
 namespace JobMaster.Api.Endpoints;
 
@@ -34,11 +36,136 @@ internal static class JobsEndpoints
     {
         var jobs = group.GetClusterEntityGroup("jobs");
 
+        jobs.MapPost("/", ScheduleJobAsync).Produces<ApiJobModel>(StatusCodes.Status201Created);
         jobs.MapPost("/{id}/cancel", CancelJobAsync).Produces(StatusCodes.Status204NoContent);
         jobs.MapPost("/{id}/abort", AbortJobAsync).Produces(StatusCodes.Status202Accepted);
         jobs.MapPost("/{id}/reschedule", RescheduleJobAsync).Produces(StatusCodes.Status204NoContent);
 
         return group;
+    }
+
+    internal static async Task<IResult> ScheduleJobAsync(
+        [FromRoute] string clusterId,
+        [FromBody] ApiScheduleJobRequest? request,
+        [FromServices] ApiClusters clusters,
+        HttpRequest httpRequest,
+        CancellationToken ct)
+    {
+        var actions = clusters.GetActionComponent<IJobMasterSchedulerClusterAware>(clusterId, JobMasterApiActions.Jobs);
+        if (actions == null)
+        {
+            return Results.NotFound();
+        }
+
+        var error = FindMissingOrInvalidValue(request);
+        if (error != null)
+        {
+            return Results.BadRequest(error);
+        }
+
+        var scheduleRequest = ToScheduleRequest(request!);
+        JobRecord job;
+        try
+        {
+            job = await actions.ScheduleJobAsync(scheduleRequest);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(ex.Message);
+        }
+
+        var model = ApiJobModel.FromDomain(job);
+        var collectionPath = httpRequest.PathBase + httpRequest.Path;
+        var location = $"{collectionPath.Value?.TrimEnd('/')}/{model.Id}";
+        return Results.Created(location, model);
+    }
+
+    // The engine checks the values themselves (timeout above zero, retries, priority enabled, message size).
+    private static string? FindMissingOrInvalidValue(ApiScheduleJobRequest? request)
+    {
+        if (request == null)
+        {
+            return "A body is required.";
+        }
+
+        if (string.IsNullOrWhiteSpace(request.JobDefinitionId))
+        {
+            return "jobDefinitionId is required.";
+        }
+
+        if (request.ScheduledAt == null)
+        {
+            return "scheduledAt is required.";
+        }
+
+        if (request.Priority == null || !Enum.IsDefined(typeof(JobPriority), request.Priority.Value))
+        {
+            return "priority is required: 1 (very low) to 5 (critical).";
+        }
+
+        if (request.Timeout == null)
+        {
+            return "timeout is required.";
+        }
+
+        if (request.MaxNumberOfRetries == null)
+        {
+            return "maxNumberOfRetries is required.";
+        }
+
+        if (!IsObjectOrNull(request.MsgData))
+        {
+            return "msgData must be a JSON object.";
+        }
+
+        if (!IsObjectOrNull(request.Metadata))
+        {
+            return "metadata must be a JSON object.";
+        }
+
+        return null;
+    }
+
+    private static bool IsObjectOrNull(JsonElement? value)
+    {
+        if (value == null)
+        {
+            return true;
+        }
+
+        var kind = value.Value.ValueKind;
+        return kind == JsonValueKind.Object || kind == JsonValueKind.Null || kind == JsonValueKind.Undefined;
+    }
+
+    private static JobScheduleRequestRecord ToScheduleRequest(ApiScheduleJobRequest request)
+    {
+        return new JobScheduleRequestRecord
+        {
+            JobDefinitionId = request.JobDefinitionId!,
+            ScheduledAt = ToUtc(request.ScheduledAt!.Value),
+            Priority = request.Priority!.Value.ToRecord(),
+            Timeout = request.Timeout!.Value,
+            MaxNumberOfRetries = request.MaxNumberOfRetries!.Value,
+            WorkerLane = request.WorkerLane,
+            MsgData = ReadValues(request.MsgData),
+            Metadata = ReadValues(request.Metadata),
+        };
+    }
+
+    // Read like stored message data and metadata, so the handler's typed getters see the same values.
+    private static IDictionary<string, object?>? ReadValues(JsonElement? value)
+    {
+        if (value == null || value.Value.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var json = value.Value.GetRawText();
+        return StorageJson.ReadValues(json);
     }
 
     internal static async Task<IResult> CancelJobAsync(

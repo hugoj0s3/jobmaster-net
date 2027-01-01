@@ -658,20 +658,14 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
 
     private void EnsureCanSave(JobRecord job)
     {
-        if (job.MaxNumberOfRetries < 0)
-        {
-            throw new ArgumentException("MaxNumberOfRetries cannot be negative.");
-        }
+        JobScheduleChecks.EnsureValidValues(job);
 
         EnsureCanSave(job.ClusterId);
         var config = EnsureGetMasterClusterConfigurationService(job.ClusterId).Get();
         if (config == null)
             throw new KeyNotFoundException("Cluster config not found");
 
-        if (JobMasterClusterConnectionConfig.TryGet(job.ClusterId, includeNotReady: true)?.IsPriorityDisabled(job.Priority.ToPublic()) == true)
-            throw new InvalidOperationException(
-                $"Priority {job.Priority} is disabled on cluster '{job.ClusterId}'. " +
-                $"Cannot schedule job '{job.JobDefinitionId}'.");
+        JobScheduleChecks.EnsurePriorityEnabled(job);
     }
 
     private void EnsureCanSave(string? cluserId)
