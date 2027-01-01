@@ -27,6 +27,18 @@ public interface IJobMasterSchedulerClusterAware : IJobMasterClusterAwareService
     /// <exception cref="InvalidOperationException">The priority is disabled on the cluster, or the cluster is archived.</exception>
     Task<JobRecord> ScheduleJobAsync(JobScheduleRequestRecord request);
 
+    /// <summary>
+    /// Builds a dynamic recurring schedule from <paramref name="request"/> and saves it, with the same checks as the
+    /// app's scheduler. Returns the schedule as saved: its <see cref="RecurringScheduleRecord.BucketId"/> is
+    /// <c>null</c> when it was stored on master, and set when it was handed to a bucket.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// An empty definition ID, an unknown recurrence type or an invalid expression, a timeout of zero or less,
+    /// negative retries, an end not after the start, or a message over the cluster's size limit.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">The priority is disabled on the cluster, or the cluster is archived.</exception>
+    Task<RecurringScheduleRecord> ScheduleRecurringAsync(RecurringScheduleRequestRecord request);
+
     // ConfirmOnMaster: saves each model on master (held on master / active) if it isn't there yet.
     Task ConfirmJobsOnMasterAsync(IList<JobRecord> jobs);
     Task ConfirmRecurringSchedulesOnMasterAsync(IList<RecurringScheduleRecord> schedules);

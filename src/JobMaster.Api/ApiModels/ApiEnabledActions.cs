@@ -6,7 +6,7 @@ internal class ApiEnabledActions
     /// <summary>Schedule, cancel, abort and reschedule jobs.</summary>
     public bool Jobs { get; set; }
 
-    /// <summary>Cancel recurring schedules.</summary>
+    /// <summary>Create and cancel recurring schedules.</summary>
     public bool RecurringSchedules { get; set; }
 
     /// <summary>Stop workers.</summary>

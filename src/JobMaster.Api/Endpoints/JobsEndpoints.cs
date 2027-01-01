@@ -12,8 +12,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using JobMaster.Sdk.Models;
-using JobMaster.Sdk.Serialization;
-using System.Text.Json;
 
 namespace JobMaster.Api.Endpoints;
 
@@ -79,8 +77,7 @@ internal static class JobsEndpoints
         }
 
         var model = ApiJobModel.FromDomain(job);
-        var collectionPath = httpRequest.PathBase + httpRequest.Path;
-        var location = $"{collectionPath.Value?.TrimEnd('/')}/{model.Id}";
+        var location = EndpointUtils.ItemLocation(httpRequest, model.Id);
         return Results.Created(location, model);
     }
 
@@ -117,12 +114,12 @@ internal static class JobsEndpoints
             return "maxNumberOfRetries is required.";
         }
 
-        if (!IsObjectOrNull(request.MsgData))
+        if (!EndpointUtils.IsObjectOrNull(request.MsgData))
         {
             return "msgData must be a JSON object.";
         }
 
-        if (!IsObjectOrNull(request.Metadata))
+        if (!EndpointUtils.IsObjectOrNull(request.Metadata))
         {
             return "metadata must be a JSON object.";
         }
@@ -130,42 +127,19 @@ internal static class JobsEndpoints
         return null;
     }
 
-    private static bool IsObjectOrNull(JsonElement? value)
-    {
-        if (value == null)
-        {
-            return true;
-        }
-
-        var kind = value.Value.ValueKind;
-        return kind == JsonValueKind.Object || kind == JsonValueKind.Null || kind == JsonValueKind.Undefined;
-    }
-
     private static JobScheduleRequestRecord ToScheduleRequest(ApiScheduleJobRequest request)
     {
         return new JobScheduleRequestRecord
         {
             JobDefinitionId = request.JobDefinitionId!,
-            ScheduledAt = ToUtc(request.ScheduledAt!.Value),
+            ScheduledAt = EndpointUtils.ToUtc(request.ScheduledAt!.Value),
             Priority = request.Priority!.Value.ToRecord(),
             Timeout = request.Timeout!.Value,
             MaxNumberOfRetries = request.MaxNumberOfRetries!.Value,
             WorkerLane = request.WorkerLane,
-            MsgData = ReadValues(request.MsgData),
-            Metadata = ReadValues(request.Metadata),
+            MsgData = EndpointUtils.ReadValues(request.MsgData),
+            Metadata = EndpointUtils.ReadValues(request.Metadata),
         };
-    }
-
-    // Read like stored message data and metadata, so the handler's typed getters see the same values.
-    private static IDictionary<string, object?>? ReadValues(JsonElement? value)
-    {
-        if (value == null || value.Value.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        var json = value.Value.GetRawText();
-        return StorageJson.ReadValues(json);
     }
 
     internal static async Task<IResult> CancelJobAsync(
@@ -246,7 +220,7 @@ internal static class JobsEndpoints
             return Results.BadRequest("scheduledAt is required.");
         }
 
-        var scheduledAt = ToUtc(request.ScheduledAt.Value);
+        var scheduledAt = EndpointUtils.ToUtc(request.ScheduledAt.Value);
         bool rescheduled;
         try
         {
@@ -305,17 +279,6 @@ internal static class JobsEndpoints
         {
             return null;
         }
-    }
-
-    // A time without a zone is read as UTC.
-    private static DateTime ToUtc(DateTime value)
-    {
-        if (value.Kind == DateTimeKind.Unspecified)
-        {
-            return DateTime.SpecifyKind(value, DateTimeKind.Utc);
-        }
-
-        return value.ToUniversalTime();
     }
 
     private static async Task<IResult> QueryJobsAsync(

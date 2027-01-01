@@ -309,6 +309,77 @@ public class ActionEndpointsTests
     }
 
     [Fact]
+    public async Task ScheduleRecurring_PassesTheValues_KeepsNullsNull_AndAnswers201()
+    {
+        var scheduleId = Guid.NewGuid();
+        RecurringScheduleRequestRecord? sent = null;
+        actions.Setup(a => a.ScheduleRecurringAsync(It.IsAny<RecurringScheduleRequestRecord>()))
+            .Callback<RecurringScheduleRequestRecord>(r => sent = r)
+            .ReturnsAsync(new RecurringScheduleRecord(ClusterId) { Id = scheduleId, JobDefinitionId = "report" });
+        var request = NewRecurringRequest();
+        request.StartAfter = new DateTime(2027, 2, 1, 8, 0, 0, DateTimeKind.Unspecified);
+
+        var result = await RecurringSchedulesEndpoints.ScheduleRecurringAsync(ClusterId, request, clusters, CollectionRequest("recurring-schedules"), CancellationToken.None);
+
+        StatusOf(result).Should().Be(StatusCodes.Status201Created);
+        var created = (Created<ApiRecurringScheduleModel>)result;
+        created.Location.Should().Be($"/jm-api/{ClusterId}/recurring-schedules/{scheduleId.ToBase64()}");
+        sent!.JobDefinitionId.Should().Be("report");
+        sent.ExpressionTypeId.Should().Be("TimeSpanInterval");
+        sent.Expression.Should().Be("00:05:00");
+        sent.StartAfter.Should().Be(new DateTime(2027, 2, 1, 8, 0, 0, DateTimeKind.Utc));
+        sent.StartAfter!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        sent.Priority.Should().BeNull();
+        sent.Timeout.Should().BeNull();
+        sent.MaxNumberOfRetries.Should().BeNull();
+        sent.EndBefore.Should().BeNull();
+        sent.MsgData!["region"].Should().Be("eu");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task ScheduleRecurring_AMissingOrInvalidValue_IsBadRequest_AndSchedulesNothing(int badCase)
+    {
+        var request = NewRecurringRequest();
+        switch (badCase)
+        {
+            case 0: request = null; break;
+            case 1: request.JobDefinitionId = null; break;
+            case 2: request.ExpressionTypeId = ""; break;
+            case 3: request.Expression = " "; break;
+            case 4: request.Priority = (ApiJobPriority)0; break;
+            case 5: request.MsgData = Json("[]"); break;
+        }
+
+        var result = await RecurringSchedulesEndpoints.ScheduleRecurringAsync(ClusterId, request, clusters, CollectionRequest("recurring-schedules"), CancellationToken.None);
+
+        StatusOf(result).Should().Be(StatusCodes.Status400BadRequest);
+    }
+
+    [Fact]
+    public async Task ScheduleRecurring_ABadExpression_IsBadRequest_AndARefusalByTheCluster_IsConflict()
+    {
+        var badExpression = NewRecurringRequest();
+        badExpression.Expression = "nope";
+        var archived = NewRecurringRequest();
+        actions.Setup(a => a.ScheduleRecurringAsync(It.Is<RecurringScheduleRequestRecord>(r => r.Expression == "nope")))
+            .ThrowsAsync(new ArgumentException("Invalid interval."));
+        actions.Setup(a => a.ScheduleRecurringAsync(It.Is<RecurringScheduleRequestRecord>(r => r.Expression == "00:05:00")))
+            .ThrowsAsync(new InvalidOperationException("Cluster mode is archived"));
+
+        var badResult = await RecurringSchedulesEndpoints.ScheduleRecurringAsync(ClusterId, badExpression, clusters, CollectionRequest("recurring-schedules"), CancellationToken.None);
+        var archivedResult = await RecurringSchedulesEndpoints.ScheduleRecurringAsync(ClusterId, archived, clusters, CollectionRequest("recurring-schedules"), CancellationToken.None);
+
+        StatusOf(badResult).Should().Be(StatusCodes.Status400BadRequest);
+        StatusOf(archivedResult).Should().Be(StatusCodes.Status409Conflict);
+    }
+
+    [Fact]
     public async Task AClusterWithoutTheGroup_IsNotFound_AndNothingIsCalled()
     {
         var options = new JobMasterApiOptions();
@@ -350,7 +421,7 @@ public class ActionEndpointsTests
 
     [Theory]
     [InlineData(JobMasterApiActions.Jobs, new[] { "/jobs/", "/jobs/{id}/abort", "/jobs/{id}/cancel", "/jobs/{id}/reschedule" })]
-    [InlineData(JobMasterApiActions.RecurringSchedules, new[] { "/recurring-schedules/{id}/cancel" })]
+    [InlineData(JobMasterApiActions.RecurringSchedules, new[] { "/recurring-schedules/", "/recurring-schedules/{id}/cancel" })]
     [InlineData(JobMasterApiActions.Workers, new[] { "/workers/{workerId}/stop" })]
     public void EachGroup_MapsOnlyItsOwnRoutes(JobMasterApiActions enabled, string[] expected)
     {
@@ -408,12 +479,22 @@ public class ActionEndpointsTests
 
     private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement;
 
-    private static HttpRequest JobsRequest()
+    private static HttpRequest JobsRequest() => CollectionRequest("jobs");
+
+    private static HttpRequest CollectionRequest(string collection)
     {
         var context = new DefaultHttpContext();
-        context.Request.Path = $"/jm-api/{ClusterId}/jobs/";
+        context.Request.Path = $"/jm-api/{ClusterId}/{collection}/";
         return context.Request;
     }
+
+    private static ApiScheduleRecurringRequest NewRecurringRequest() => new()
+    {
+        JobDefinitionId = "report",
+        ExpressionTypeId = "TimeSpanInterval",
+        Expression = "00:05:00",
+        MsgData = Json("""{ "region": "eu" }"""),
+    };
 
     private static int? StatusOf(IResult result) => ((IStatusCodeHttpResult)result).StatusCode;
 

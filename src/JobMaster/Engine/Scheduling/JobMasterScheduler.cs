@@ -648,26 +648,14 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
     // never the raw clusterId argument, which would silently fall back to the default cluster.
     private void EnsureCanSave(RecurringScheduleRecord recurringSchMd)
     {
-        if (recurringSchMd.MaxNumberOfRetries < 0)
-        {
-            throw new ArgumentException("MaxNumberOfRetries cannot be negative.");
-        }
+        JobScheduleChecks.EnsureValidValues(recurringSchMd);
 
         EnsureCanSave(recurringSchMd.ClusterId);
         var config = EnsureGetMasterClusterConfigurationService(recurringSchMd.ClusterId).Get();
         if (config == null)
             throw new KeyNotFoundException("Cluster config not found");
 
-        // Checked, not stored: a schedule without its own priority still resolves the handler's on each run.
-        var priority = recurringSchMd.Priority?.ToPublic() ?? JobUtil.GetHandlerPriority(recurringSchMd.JobDefinitionId);
-        if (priority.HasValue &&
-            JobMasterClusterConnectionConfig.TryGet(recurringSchMd.ClusterId, includeNotReady: true)
-                ?.IsPriorityDisabled(priority.Value) == true)
-        {
-            throw new InvalidOperationException(
-                $"Priority {priority.Value} is disabled on cluster '{recurringSchMd.ClusterId}'. " +
-                $"Cannot schedule recurring schedule '{recurringSchMd.JobDefinitionId}'.");
-        }
+        JobScheduleChecks.EnsurePriorityEnabled(recurringSchMd);
     }
 
     private void EnsureCanSave(JobRecord job)

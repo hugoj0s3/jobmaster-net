@@ -14,7 +14,7 @@ public enum JobMasterApiActions
     /// <summary>Schedule, cancel, abort and reschedule jobs.</summary>
     Jobs = 1,
 
-    /// <summary>Cancel recurring schedules.</summary>
+    /// <summary>Create and cancel recurring schedules.</summary>
     RecurringSchedules = 2,
 
     /// <summary>Stop workers, gracefully or immediately.</summary>

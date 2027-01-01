@@ -1049,6 +1049,84 @@ public class JobMasterSchedulerClusterAwareTests
         mocks.Jobs.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task ScheduleRecurringAsync_SavesTheGivenValues_AndKeepsTheOnesLeftOutNull()
+    {
+        var clusterId = NewClusterId();
+        var mocks = new Mocks(clusterId, ClusterMode.Active);
+        mocks.Buckets.Setup(x => x.SelectBucketAsync(null, null)).ReturnsAsync((BucketRecord?)null);
+        RecurringScheduleRecord? saved = null;
+        mocks.Recurs.Setup(x => x.AddAsync(It.IsAny<RecurringScheduleRecord>()))
+            .Callback<RecurringScheduleRecord>(r => saved = r)
+            .Returns(Task.CompletedTask);
+        var request = NewRecurringRequest();
+
+        var schedule = await mocks.CreateSut().ScheduleRecurringAsync(request);
+
+        saved.Should().BeSameAs(schedule);
+        schedule.ClusterId.Should().Be(clusterId);
+        schedule.JobDefinitionId.Should().Be("report");
+        schedule.ExpressionTypeId.Should().Be("TimeSpanInterval");
+        schedule.RecurringScheduleType.Should().Be(RecurringScheduleRecordType.Dynamic);
+        schedule.StartAfter.Should().Be(request.StartAfter);
+        schedule.EndBefore.Should().BeNull();
+        schedule.MaxNumberOfRetries.Should().Be(2);
+        schedule.Priority.Should().BeNull("each run takes the handler's");
+        schedule.Timeout.Should().BeNull("each run takes the handler's, else the cluster's");
+        schedule.WorkerLane.Should().BeNull("each run takes the handler's lane");
+        schedule.BucketId.Should().BeNull("no bucket was available, so it was stored on master");
+        StorageJson.ReadValues(schedule.MsgData)["region"].Should().Be("eu");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task ScheduleRecurringAsync_WithABadValue_Throws_AndSavesNothing(int badCase)
+    {
+        var mocks = new Mocks(NewClusterId(), ClusterMode.Active);
+        var request = NewRecurringRequest();
+        switch (badCase)
+        {
+            case 0: request.ExpressionTypeId = "NoSuchType"; break;
+            case 1: request.Expression = "not an interval"; break;
+            case 2: request.Timeout = TimeSpan.Zero; break;
+            case 3: request.MaxNumberOfRetries = -1; break;
+            case 4: request.EndBefore = request.StartAfter; break;
+        }
+
+        var act = () => mocks.CreateSut().ScheduleRecurringAsync(request);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        mocks.Recurs.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ScheduleRecurringAsync_WithADisabledPriority_Throws_AndSavesNothing()
+    {
+        var mocks = new Mocks(NewClusterId(), ClusterMode.Active);
+        mocks.ClusterConfig.SetDisabledPriorities(new HashSet<JobPriority> { JobPriority.Low });
+        var request = NewRecurringRequest();
+        request.Priority = JobRecordPriority.Low;
+
+        var act = () => mocks.CreateSut().ScheduleRecurringAsync(request);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Low*disabled*");
+        mocks.Recurs.VerifyNoOtherCalls();
+    }
+
+    private static RecurringScheduleRequestRecord NewRecurringRequest() => new()
+    {
+        JobDefinitionId = "report",
+        ExpressionTypeId = "TimeSpanInterval",
+        Expression = "00:05:00",
+        MaxNumberOfRetries = 2,
+        StartAfter = DateTime.UtcNow.AddHours(1),
+        MsgData = new Dictionary<string, object?> { ["region"] = "eu" },
+    };
+
     private static JobScheduleRequestRecord NewScheduleRequest() => new()
     {
         JobDefinitionId = "send-email",

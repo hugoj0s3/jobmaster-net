@@ -32,9 +32,108 @@ internal static class RecurringSchedulesEndpoints
     {
         var schedules = group.GetClusterEntityGroup("recurring-schedules");
 
+        schedules.MapPost("/", ScheduleRecurringAsync).Produces<ApiRecurringScheduleModel>(StatusCodes.Status201Created);
         schedules.MapPost("/{id}/cancel", CancelRecurringScheduleAsync).Produces(StatusCodes.Status204NoContent);
 
         return group;
+    }
+
+    internal static async Task<IResult> ScheduleRecurringAsync(
+        [FromRoute] string clusterId,
+        [FromBody] ApiScheduleRecurringRequest? request,
+        [FromServices] ApiClusters clusters,
+        HttpRequest httpRequest,
+        CancellationToken ct)
+    {
+        var actions = clusters.GetActionComponent<IJobMasterSchedulerClusterAware>(clusterId, JobMasterApiActions.RecurringSchedules);
+        if (actions == null)
+        {
+            return Results.NotFound();
+        }
+
+        var error = FindMissingOrInvalidValue(request);
+        if (error != null)
+        {
+            return Results.BadRequest(error);
+        }
+
+        var scheduleRequest = ToScheduleRequest(request!);
+        RecurringScheduleRecord schedule;
+        try
+        {
+            schedule = await actions.ScheduleRecurringAsync(scheduleRequest);
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Conflict(ex.Message);
+        }
+
+        var model = ApiRecurringScheduleModel.FromDomain(schedule);
+        var location = EndpointUtils.ItemLocation(httpRequest, model.Id);
+        return Results.Created(location, model);
+    }
+
+    // The engine checks the values themselves (expression, timeout, retries, dates, priority enabled, message size).
+    private static string? FindMissingOrInvalidValue(ApiScheduleRecurringRequest? request)
+    {
+        if (request == null)
+        {
+            return "A body is required.";
+        }
+
+        if (string.IsNullOrWhiteSpace(request.JobDefinitionId))
+        {
+            return "jobDefinitionId is required.";
+        }
+
+        if (string.IsNullOrWhiteSpace(request.ExpressionTypeId))
+        {
+            return "expressionTypeId is required.";
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Expression))
+        {
+            return "expression is required.";
+        }
+
+        if (request.Priority != null && !Enum.IsDefined(typeof(JobPriority), request.Priority.Value))
+        {
+            return "priority must be 1 (very low) to 5 (critical), or null for the handler's.";
+        }
+
+        if (!EndpointUtils.IsObjectOrNull(request.MsgData))
+        {
+            return "msgData must be a JSON object.";
+        }
+
+        if (!EndpointUtils.IsObjectOrNull(request.Metadata))
+        {
+            return "metadata must be a JSON object.";
+        }
+
+        return null;
+    }
+
+    private static RecurringScheduleRequestRecord ToScheduleRequest(ApiScheduleRecurringRequest request)
+    {
+        return new RecurringScheduleRequestRecord
+        {
+            JobDefinitionId = request.JobDefinitionId!,
+            ExpressionTypeId = request.ExpressionTypeId!,
+            Expression = request.Expression!,
+            Priority = request.Priority?.ToRecord(),
+            Timeout = request.Timeout,
+            MaxNumberOfRetries = request.MaxNumberOfRetries,
+            WorkerLane = request.WorkerLane,
+            StartAfter = EndpointUtils.ToUtc(request.StartAfter),
+            EndBefore = EndpointUtils.ToUtc(request.EndBefore),
+            MsgData = EndpointUtils.ReadValues(request.MsgData),
+            Metadata = EndpointUtils.ReadValues(request.Metadata),
+        };
     }
 
     internal static async Task<IResult> CancelRecurringScheduleAsync(

@@ -26,6 +26,7 @@ using JobMaster.Sdk.Models;
 using JobMaster.Sdk;
 using JobMaster.Engine.Abstractions.Jobs;
 using JobMaster.Engine.Scheduling;
+using JobMaster.Extensibility;
 
 namespace JobMaster.Engine.Services;
 
@@ -100,6 +101,46 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
 
         await ScheduleAsync(job);
         return job;
+    }
+
+    public async Task<RecurringScheduleRecord> ScheduleRecurringAsync(RecurringScheduleRequestRecord request)
+    {
+        var schedule = NewRecurringSchedule(request);
+        JobScheduleChecks.EnsureValidValues(schedule);
+        JobScheduleChecks.EnsurePriorityEnabled(schedule);
+
+        await ScheduleAsync(schedule);
+        return schedule;
+    }
+
+    // Built like the app scheduler's Recurring(JobDefinitionConfig, expressionTypeId, ...): values left out stay null.
+    private RecurringScheduleRecord NewRecurringSchedule(RecurringScheduleRequestRecord request)
+    {
+        if (string.IsNullOrWhiteSpace(request.JobDefinitionId))
+        {
+            throw new ArgumentException("JobDefinitionId is required.");
+        }
+
+        var expression = RecurrenceExprCompilers.Compile(request.ExpressionTypeId, request.Expression);
+        var msgData = new MessageData(request.MsgData ?? new Dictionary<string, object?>());
+        var metadata = new Metadata(request.Metadata ?? new Dictionary<string, object?>());
+        var priority = request.Priority?.ToPublic();
+
+        var schedule = RecurringSchedule.New(
+            ClusterConnConfig.ClusterId,
+            request.JobDefinitionId,
+            msgData,
+            expression,
+            priority,
+            request.Timeout,
+            request.MaxNumberOfRetries,
+            metadata,
+            RecurringScheduleType.Dynamic,
+            staticDefinitionId: null,
+            request.StartAfter,
+            request.EndBefore,
+            request.WorkerLane);
+        return schedule.ToModel();
     }
 
     // Built like the app scheduler's OnceAt(JobDefinitionConfig, ...), with every value given.
