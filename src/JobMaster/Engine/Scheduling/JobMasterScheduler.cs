@@ -188,6 +188,20 @@ internal class JobMasterScheduler : IJobMasterScheduler, IJobMasterSchedulerAdva
         return schedulerClusterAware.CancelJob(jobId);
     }
 
+    public async Task<JobAbortResult> TryAbortJobAsync(Guid jobId, string? clusterId = null)
+    {
+        var schedulerClusterAware = EnsureGetSchedulerClusterAware(clusterId);
+        var result = await schedulerClusterAware.TryAbortJobAsync(jobId);
+        return result.ToPublic();
+    }
+
+    public JobAbortResult TryAbortJob(Guid jobId, string? clusterId = null)
+    {
+        var schedulerClusterAware = EnsureGetSchedulerClusterAware(clusterId);
+        var result = schedulerClusterAware.TryAbortJob(jobId);
+        return result.ToPublic();
+    }
+
     public Task<bool> CancelRecurringAsync(Guid recurringScheduleId, string? clusterId = null)
     {
         var schedulerClusterAware = EnsureGetSchedulerClusterAware(clusterId);

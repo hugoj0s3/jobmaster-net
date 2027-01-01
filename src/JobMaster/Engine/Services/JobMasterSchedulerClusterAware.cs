@@ -376,42 +376,42 @@ internal class JobMasterSchedulerClusterAware : JobMasterClusterAwareComponent, 
     // the caller cancels it. Nothing is written to the job, so no version retry: the signal is the request, and the
     // engine holding the job checks it against the job (its ScheduledAt) before acting. A signal already pending for the
     // job means the abort is already requested: still Accepted.
-    public async Task<JobAbortResult> TryAbortJobAsync(Guid jobId)
+    public async Task<JobAbortRecordResult> TryAbortJobAsync(Guid jobId)
     {
         var job = await masterJobsService.GetAsync(jobId);
         if (job == null)
         {
-            return JobAbortResult.NotFound;
+            return JobAbortRecordResult.NotFound;
         }
 
         if (!job.CanAbort())
         {
-            return JobAbortResult.NotAccepted;
+            return JobAbortRecordResult.NotAccepted;
         }
 
         var resourceId = JobAbortSignals.ResourceId(job.Id);
         var data = JobAbortSignals.Data(job.ScheduledAt);
         await signalService.SendAsync(SignalType.JobAbort, resourceId, data);
-        return JobAbortResult.Accepted;
+        return JobAbortRecordResult.Accepted;
     }
 
-    public JobAbortResult TryAbortJob(Guid jobId)
+    public JobAbortRecordResult TryAbortJob(Guid jobId)
     {
         var job = masterJobsService.Get(jobId);
         if (job == null)
         {
-            return JobAbortResult.NotFound;
+            return JobAbortRecordResult.NotFound;
         }
 
         if (!job.CanAbort())
         {
-            return JobAbortResult.NotAccepted;
+            return JobAbortRecordResult.NotAccepted;
         }
 
         var resourceId = JobAbortSignals.ResourceId(job.Id);
         var data = JobAbortSignals.Data(job.ScheduledAt);
         signalService.Send(SignalType.JobAbort, resourceId, data);
-        return JobAbortResult.Accepted;
+        return JobAbortRecordResult.Accepted;
     }
 
     public async Task<bool> CancelRecurringAsync(Guid recurringScheduleId)

@@ -45,12 +45,12 @@ public interface IJobMasterSchedulerClusterAware : IJobMasterClusterAwareService
 
     /// <summary>
     /// Asks the worker running the job to abort it. Only for a job too late to cancel and not ended; see
-    /// <see cref="JobAbortResult"/>. Accepted = requested, never guaranteed.
+    /// <see cref="JobAbortRecordResult"/>. Accepted = requested, never guaranteed.
     /// </summary>
-    Task<JobAbortResult> TryAbortJobAsync(Guid jobId);
+    Task<JobAbortRecordResult> TryAbortJobAsync(Guid jobId);
 
     /// <inheritdoc cref="TryAbortJobAsync"/>
-    JobAbortResult TryAbortJob(Guid jobId);
+    JobAbortRecordResult TryAbortJob(Guid jobId);
 
     /// <summary>
     /// Cancels the recurring schedule, stopping future runs. <c>false</c> when it isn't found on master or had already

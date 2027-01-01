@@ -209,6 +209,24 @@ public interface IJobMasterScheduler
     bool CancelJob(Guid jobId, string? clusterId = null);
 
     /// <summary>
+    /// Asks the worker running the job to abort it: the handler's cancellation token is cancelled, and the job ends
+    /// <see cref="JobStatus.Aborted"/>, without retries. Only for a job too late to cancel (running, or about to start)
+    /// that hasn't ended; a job that can still be cancelled answers <see cref="JobAbortResult.NotAccepted"/>: cancel it
+    /// instead. <see cref="JobAbortResult.Accepted"/> means requested, never guaranteed: a handler that ignores its
+    /// token keeps running, and the job can still finish.
+    /// </summary>
+    /// <param name="jobId">ID of the job to abort.</param>
+    /// <param name="clusterId">
+    /// Cluster the job was scheduled on. When null, the default cluster is used — the handler's
+    /// <c>[JobMasterClusterId]</c> / <c>JobDefinitionConfig.ClusterId</c> is not looked up here (only the id is
+    /// known), so pass it explicitly for jobs on a non-default cluster (see <see cref="JobContext.ClusterId"/>).
+    /// </param>
+    Task<JobAbortResult> TryAbortJobAsync(Guid jobId, string? clusterId = null);
+
+    /// <summary>Synchronous version of <see cref="TryAbortJobAsync"/>.</summary>
+    JobAbortResult TryAbortJob(Guid jobId, string? clusterId = null);
+
+    /// <summary>
     /// Cancels the job from the receipt its scheduling call returned, on the cluster it was scheduled on.
     /// <para>
     /// Unlike cancelling by id, it also works right after scheduling, before the job reaches master

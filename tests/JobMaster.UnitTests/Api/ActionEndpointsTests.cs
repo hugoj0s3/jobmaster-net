@@ -59,10 +59,10 @@ public class ActionEndpointsTests
     }
 
     [Theory]
-    [InlineData(JobAbortResult.Accepted, StatusCodes.Status202Accepted)]
-    [InlineData(JobAbortResult.NotAccepted, StatusCodes.Status409Conflict)]
-    [InlineData(JobAbortResult.NotFound, StatusCodes.Status404NotFound)]
-    public async Task AbortJob_MapsTheResult(JobAbortResult abortResult, int expected)
+    [InlineData(JobAbortRecordResult.Accepted, StatusCodes.Status202Accepted)]
+    [InlineData(JobAbortRecordResult.NotAccepted, StatusCodes.Status409Conflict)]
+    [InlineData(JobAbortRecordResult.NotFound, StatusCodes.Status404NotFound)]
+    public async Task AbortJob_MapsTheResult(JobAbortRecordResult abortResult, int expected)
     {
         actions.Setup(a => a.TryAbortJobAsync(JobId)).ReturnsAsync(abortResult);
 

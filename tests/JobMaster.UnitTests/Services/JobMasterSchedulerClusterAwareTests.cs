@@ -834,7 +834,7 @@ public class JobMasterSchedulerClusterAwareTests
 
         var result = await mocks.CreateSut().TryAbortJobAsync(id);
 
-        result.Should().Be(JobAbortResult.NotFound);
+        result.Should().Be(JobAbortRecordResult.NotFound);
     }
 
     [Fact]
@@ -847,7 +847,7 @@ public class JobMasterSchedulerClusterAwareTests
 
         var result = await mocks.CreateSut().TryAbortJobAsync(id);
 
-        result.Should().Be(JobAbortResult.NotAccepted);
+        result.Should().Be(JobAbortRecordResult.NotAccepted);
     }
 
     [Theory]
@@ -865,7 +865,7 @@ public class JobMasterSchedulerClusterAwareTests
 
         var result = await mocks.CreateSut().TryAbortJobAsync(job.Id);
 
-        result.Should().Be(JobAbortResult.NotAccepted);
+        result.Should().Be(JobAbortRecordResult.NotAccepted);
     }
 
     [Theory]
@@ -890,7 +890,7 @@ public class JobMasterSchedulerClusterAwareTests
 
         var result = await mocks.CreateSut().TryAbortJobAsync(job.Id);
 
-        result.Should().Be(JobAbortResult.Accepted);
+        result.Should().Be(JobAbortRecordResult.Accepted);
         mocks.Signals.Verify();
     }
 
@@ -1083,9 +1083,9 @@ public class JobMasterSchedulerClusterAwareTests
     }
 
     [Theory]
-    [InlineData(JobRecordStatus.Processing, JobAbortResult.Accepted)]
-    [InlineData(JobRecordStatus.Succeeded, JobAbortResult.NotAccepted)]
-    public void TryAbortJob_DecidesLikeTheAsyncOne_AndSendsWithTheSyncSend(JobRecordStatus status, JobAbortResult expected)
+    [InlineData(JobRecordStatus.Processing, JobAbortRecordResult.Accepted)]
+    [InlineData(JobRecordStatus.Succeeded, JobAbortRecordResult.NotAccepted)]
+    public void TryAbortJob_DecidesLikeTheAsyncOne_AndSendsWithTheSyncSend(JobRecordStatus status, JobAbortRecordResult expected)
     {
         var clusterId = NewClusterId();
         var mocks = new Mocks(clusterId, ClusterMode.Active);
@@ -1100,7 +1100,7 @@ public class JobMasterSchedulerClusterAwareTests
         var result = mocks.CreateSut().TryAbortJob(job.Id);
 
         result.Should().Be(expected);
-        var sends = expected == JobAbortResult.Accepted ? Times.Once() : Times.Never();
+        var sends = expected == JobAbortRecordResult.Accepted ? Times.Once() : Times.Never();
         mocks.Signals.Verify(x => x.Send(SignalType.JobAbort, resourceId, It.IsAny<IDictionary<string, string>>()), sends);
     }
 

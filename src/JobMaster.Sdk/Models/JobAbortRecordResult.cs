@@ -1,7 +1,7 @@
 namespace JobMaster.Sdk.Models;
 
-/// <summary>The answer to a request to abort a job.</summary>
-public enum JobAbortResult
+/// <summary>The answer to a request to abort a stored job. Same values as <c>JobMaster.JobAbortResult</c>.</summary>
+public enum JobAbortRecordResult
 {
     /// <summary>No such job on master.</summary>
     NotFound = 1,

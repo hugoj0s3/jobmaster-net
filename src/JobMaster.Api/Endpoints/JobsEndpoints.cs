@@ -216,8 +216,8 @@ internal static class JobsEndpoints
         var result = await actions.TryAbortJobAsync(jobId.Value);
         return result switch
         {
-            JobAbortResult.Accepted => Results.Accepted(),
-            JobAbortResult.NotAccepted => Results.Conflict(CantAbortMessage),
+            JobAbortRecordResult.Accepted => Results.Accepted(),
+            JobAbortRecordResult.NotAccepted => Results.Conflict(CantAbortMessage),
             _ => Results.NotFound(),
         };
     }

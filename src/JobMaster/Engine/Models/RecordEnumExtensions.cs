@@ -11,6 +11,8 @@ internal static class RecordEnumExtensions
     public static JobRecordStatus ToRecord(this JobStatus status) => (JobRecordStatus)status;
     public static JobStatus ToPublic(this JobRecordStatus status) => (JobStatus)status;
 
+    public static JobAbortResult ToPublic(this JobAbortRecordResult result) => (JobAbortResult)result;
+
     public static JobRecordPriority ToRecord(this JobPriority priority) => (JobRecordPriority)priority;
     public static JobPriority ToPublic(this JobRecordPriority priority) => (JobPriority)priority;
 
